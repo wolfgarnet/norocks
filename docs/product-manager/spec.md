@@ -607,6 +607,12 @@ Asked for before phase 12.
   takes over, and what it needs of the rest it sees in the files.
 - The project's file is version 11.
 
+**Changing project,** asked for after trying it: the project on show is named
+at the top, on a button that lists the others and begins a new one. When a
+project with something in it is given another folder, the user says whether it is
+another app, which begins a new project, or the same one in a new place. The
+steps at the top wrap in a narrow window.
+
 ## Open questions
 None now.
 
@@ -641,3 +647,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: phase 10 built.
 - 2026-12-28: phase 11 built.
 - 2026-12-28: settings for a project: account, program and model.
+- 2026-12-28: the project named at the top, and asked about when its folder changes.

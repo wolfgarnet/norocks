@@ -81,7 +81,12 @@ func (app *app) makeQuick() *widget.Container {
 	app.kit.Background(row, func(float64) *image.NineSlice {
 		return image.NewNineSliceColor(mix(theme.HeaderBackground, theme.Background, 0.5))
 	})
-	var quick []widget.PreferredSizeLocateableWidget
+	var projects *widget.Button
+	projects = app.button(cut(app.project.Name(), 30)+" ▼", "The project on show. Its description, spec, answers and builds are its own", theme.Button, theme.Strong, func() {
+		rect := projects.GetWidget().Rect
+		app.popup.Open(app.projectItems(), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
+	})
+	quick := []widget.PreferredSizeLocateableWidget{projects}
 	for index, template := range app.questions.Starred() {
 		tip := template.Input
 		if index < 9 {
@@ -114,6 +119,7 @@ func (app *app) makeQuick() *widget.Container {
 		}
 		quick = append(quick, app.button(label, "What you asked outside the spec (Ctrl+3)", fill, ink, func() { app.show(onQuestions) }))
 	}
+	app.asked.quick.width = app.stripWidth.width
 	row.AddChild(app.flow(&app.asked.quick, quick...))
 	return row
 }
@@ -159,9 +165,7 @@ func shortPath(path string) string {
 // chooseFolder asks where the application's files are.
 func (app *app) chooseFolder() {
 	app.leaveEditors()
-	app.picker.Open(files.Request{Kind: files.PickFolder, Title: "The application's folder: the agent may read all in it", Folder: app.project.Folder}, func(path string) {
-		app.useFolder(path)
-	})
+	app.picker.Open(files.Request{Kind: files.PickFolder, Title: "The application's folder: the agent may read all in it", Folder: app.project.Folder}, app.moveTo)
 }
 
 // newFolder makes the folder a new application will be built in: where it
@@ -178,7 +182,7 @@ func (app *app) newFolder() {
 				app.window.Notices.Notify(sentence(err.Error()))
 				return
 			}
-			app.useFolder(path)
+			app.moveTo(path)
 		})
 	})
 }
@@ -189,6 +193,40 @@ func folderProblem(name string) string {
 		return "a name, not a path"
 	}
 	return ""
+}
+
+// What a project's folder can be changed for.
+const (
+	otherApp = "Another app: begin a new project for it"
+	movedApp = "The same app, in a new place"
+)
+
+// moveTo connects the project to a folder. When it is about the application
+// in another one, the user says whether this is a new project: all that was
+// asked and settled belongs to the project, not to the folder.
+func (app *app) moveTo(path string) {
+	before := app.project.Folder
+	if before == "" || before == path || holdsHome(path) || !app.hasContent() {
+		app.useFolder(path)
+		return
+	}
+	app.forms.Open(form.Form{
+		Title: "Is " + filepath.Base(path) + " another app?", Submit: "Go on",
+		Fields: []form.Field{{
+			Name: "what", Label: "It is", Kind: form.Choice, Choices: []string{otherApp, movedApp}, Value: otherApp, Required: true,
+			Description: cut(app.project.Name(), 40) + " keeps its description, spec, answers and builds, whichever you choose. In a new project you begin without them.",
+		}},
+	}, func(values form.Values) {
+		if values["what"] == otherApp && !app.newProject() {
+			return
+		}
+		app.useFolder(path)
+	})
+}
+
+// hasContent says there is something in the project besides its folder.
+func (app *app) hasContent() bool {
+	return len(app.board.Parts)+len(app.project.Answers)+len(app.project.Builds) > 0 || strings.TrimSpace(app.describe.editor.GetText()) != ""
 }
 
 // useFolder lets the agent read a folder; "" lets it read none.

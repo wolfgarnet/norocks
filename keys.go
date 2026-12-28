@@ -160,7 +160,7 @@ func (app *app) menuList() []menu.Menu {
 			action("Send", "Ctrl+Enter", app.send),
 			action("Recap", "Ctrl+R", app.recap),
 			menu.Separator,
-			action("New project", "Ctrl+N", app.newProject),
+			action("New project", "Ctrl+N", func() { app.newProject() }),
 			{Name: "Open", Items: app.openItems()},
 			action("Rename…", "", app.rename),
 			action("Settings…", "Ctrl+,", func() { app.show(onSettings) }),

@@ -108,6 +108,8 @@ type app struct {
 	working *working
 	// examined is the work last looked at in a review.
 	examined work
+	// stripWidth is the width of the steps at the top.
+	stripWidth slot
 	// library is what documents are picked from.
 	library library
 
@@ -528,25 +530,21 @@ func (app *app) escape() bool {
 // makeStrip is the project's steps, the one shown lit.
 func (app *app) makeStrip() *widget.Container {
 	theme := app.palette
-	row := widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(image.NewNineSliceColor(theme.HeaderBackground)),
-		widget.ContainerOpts.Layout(app.kit.RowLayout(8,
-			widget.RowLayoutOpts.Direction(widget.DirectionHorizontal),
-			widget.RowLayoutOpts.Padding(app.kit.Insets(16, 16, 8, 8)),
-		)),
-	)
+	row := app.column(0, app.kit.Insets(16, 16, 8, 8))
+	row.SetBackgroundImage(image.NewNineSliceColor(theme.HeaderBackground))
+	var steps []widget.PreferredSizeLocateableWidget
 	step := func(label string, tip string, lit bool, run func()) {
 		fill, ink := theme.HeaderBackground, theme.Text
 		if lit {
 			fill, ink = theme.Accent, theme.OnKind
 		}
-		row.AddChild(app.button(label, tip, fill, ink, run))
+		steps = append(steps, app.button(label, tip, fill, ink, run))
 	}
 	arrow := func() {
-		row.AddChild(widget.NewText(
-			widget.TextOpts.Text("→", app.kit.TextFace(), theme.Dim),
-			widget.TextOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Position: widget.RowLayoutPositionCenter})),
-		))
+		// As tall as a button, so it stands in their middle.
+		label := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewRowLayout(widget.RowLayoutOpts.Padding(app.kit.Insets(0, 0, 4, 4)))))
+		label.AddChild(widget.NewText(widget.TextOpts.Text("→", app.kit.TextFace(), theme.Dim)))
+		steps = append(steps, label)
 	}
 	begun := app.project.Begun
 	describe, specify := "Describe", "Specify"
@@ -606,5 +604,10 @@ func (app *app) makeStrip() *widget.Container {
 		arrow()
 		step(cut(app.board.ScopeName(scope), 40), "Its plan", true, func() { app.showScope(scope) })
 	}
+	if root := app.root; root != nil {
+		// Told how wide it will be, it is as tall at once as it will be.
+		app.stripWidth.width = max(0, root.GetWidget().Rect.Dx()-int(32*app.kit.Factor()))
+	}
+	row.AddChild(app.flow(&app.stripWidth, steps...))
 	return row
 }

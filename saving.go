@@ -155,14 +155,16 @@ func (app *app) leave() bool {
 	return app.flush() == nil
 }
 
-// newProject begins another project; the one on show is kept.
-func (app *app) newProject() {
+// newProject begins another project; the one on show is kept. False says it
+// can't be left now, and the user is told why.
+func (app *app) newProject() bool {
 	if !app.leave() {
-		return
+		return false
 	}
 	app.list()
 	app.use(app.store.New(app.now()), nil)
 	app.focusSoon(app.describe.editor)
+	return true
 }
 
 // open shows a project kept.
@@ -206,6 +208,19 @@ func (app *app) openItems() []menu.Item {
 	if len(items) == 0 {
 		return []menu.Item{{Name: "No other projects", Off: true}}
 	}
+	return items
+}
+
+// projectItems are what can be done with projects, for the button that names
+// the one on show.
+func (app *app) projectItems() []menu.Item {
+	if app.demo {
+		return []menu.Item{{Name: "The demo keeps no projects", Off: true}}
+	}
+	items := append(app.openItems(), menu.Separator,
+		menu.Item{Name: "New project", Run: func() { app.newProject() }},
+		menu.Item{Name: "Rename…", Run: app.rename},
+		menu.Item{Name: "Settings…", Run: func() { app.show(onSettings) }})
 	return items
 }
 
