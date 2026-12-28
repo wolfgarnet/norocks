@@ -1,0 +1,145 @@
+// Package sample is a made-up project with made-up replies, for judging
+// the window before an agent is behind it.
+package sample
+
+import "github.com/wolfgarnet/productmanager/part"
+
+// Title is the made-up project's name.
+const Title = "Invoices for small workshops"
+
+// Description is what a product manager might write first.
+const Description = `An app for small workshops (a bike mechanic, a carpenter) to write and send
+invoices from a phone, on the spot, while the customer is still there.
+
+Who it is for
+- The owner, who does the work and the paperwork.
+- One or two employees, who should be able to write an invoice too.
+
+What it must do
+- Write an invoice in under a minute.
+- Send it by email, and see which ones are paid.
+
+What it must never do
+- Lose an invoice because the phone had no signal.
+`
+
+// Iterations are the made-up steps after the spec.
+var Iterations = []string{"Write an invoice", "Send it", "Get paid"}
+
+// NoAgent is the reply where nothing was made up.
+const NoAgent = "There is no agent behind this window yet, so nothing answers here. The agent's reply will show in this place, and the part above stays as it is until you change it."
+
+// Rounds are the agent's made-up replies, one a round.
+func Rounds() [][]part.Part {
+	return [][]part.Part{{
+		{
+			ID: "note-shape", Kind: part.Note, Title: "How I read it",
+			Body: "Speed on the spot matters most, and an invoice must survive having no signal. I have two questions, and three choices I would like your word on before going further.",
+		},
+		{
+			ID: "question-approve", Kind: part.Question, Title: "May an employee send an invoice without the owner seeing it?",
+			Body:    "It decides whether there is a waiting step between writing and sending, which costs time while the customer waits.",
+			Choices: []string{"Yes, always", "Only below an amount", "No, the owner approves"},
+		},
+		{
+			ID: "decision-offline", Kind: part.Decision, Title: "Keep every invoice on the phone first, and send it when there is signal",
+			Why:     "You said an invoice must never be lost. Writing to the phone first makes that true even in a basement.",
+			Affects: "Sending, invoice numbers, and what happens when a phone is lost.",
+			Choices: []string{"Need signal to finish an invoice", "Keep drafts only on the phone"},
+		},
+		{
+			ID: "requirement-minute", Kind: part.Requirement, Topic: "Writing an invoice", Title: "An invoice with one customer and three lines can be written in under a minute",
+			Body: "Measured from opening the app, for a customer who is already known.",
+		},
+		{
+			ID: "requirement-customers", Kind: part.Requirement, Topic: "Writing an invoice", Title: "Customers and common work are remembered, suggested while typing, and can be corrected afterwards",
+		},
+		{
+			ID: "decision-numbers", Kind: part.Decision, Title: "Give an invoice its number when it is sent, not when it is written",
+			Why:     "Two phones without signal could otherwise give two invoices the same number.",
+			Affects: "Offline work, and what the customer sees before sending.",
+			Choices: []string{"A number series per phone"},
+		},
+		{
+			ID: "risk-lost", Kind: part.Risk, Title: "A phone lost before it had signal takes its invoices with it",
+			Body: "Keeping invoices on the phone first protects against no signal, but not against a lost phone. The window is short, but it is there.",
+		},
+		{
+			ID: "question-paid", Kind: part.Question, Title: "How does the app learn that an invoice is paid?",
+			Body:    "Your text says you want to see which are paid, but not where that comes from.",
+			Choices: []string{"Someone marks it by hand", "From the bank"},
+		},
+	}, {
+		{
+			ID: "note-second", Kind: part.Note, Title: "Thank you, that settles the shape",
+			Body: "One thing follows from your answers, and one requirement was missing.",
+		},
+		{
+			ID: "decision-reminders", Kind: part.Decision, Title: "Leave payment reminders out of the first version",
+			Why:     "You did not ask for them, and they need rules for when and how often. I would rather ask than add them.",
+			Affects: "What an unpaid invoice shows.",
+			Choices: []string{"One reminder, sent by hand", "Automatic reminders"},
+		},
+		{
+			ID: "requirement-overview", Kind: part.Requirement, Topic: "Getting paid", Title: "The first screen shows unpaid invoices, the oldest first",
+		},
+	}}
+}
+
+// Replies are the made-up answers to something asked about a part, by the
+// part's ID and the question asked.
+var replies = map[string]map[string]string{
+	"decision-offline": {
+		"Explain in depth": "Finishing an invoice saves it in the phone's own storage, and the screen says \"Saved\". A queue then sends it as soon as there is signal, trying again until the server confirms it. The invoice shows \"Waiting to send\" until then, so nobody believes a customer has it before they do. The price is that two phones can briefly disagree about what exists.",
+		"Explain simply":   "The phone writes it down first, like a paper pad. It posts it later, when it can.",
+	},
+	"decision-numbers": {
+		"Explain simply": "It is like taking a queue ticket at the counter, not at home: nobody else can have the same one.",
+	},
+	"question-approve": {
+		"Explain simply": "Should the boss say yes before a customer gets the bill?",
+	},
+}
+
+// Reply is the made-up answer to what was asked about a part.
+func Reply(id string, asked string) string {
+	if reply, ok := replies[id][asked]; ok {
+		return reply
+	}
+	return NoAgent
+}
+
+// Pieces are the smaller parts a part divides into; none when none were
+// made up.
+func Pieces(id string) []part.Part {
+	if id != "requirement-customers" {
+		return nil
+	}
+	return []part.Part{
+		{ID: "requirement-remember", Kind: part.Requirement, Topic: "Writing an invoice", Title: "Customers are remembered and suggested while typing"},
+		{ID: "requirement-work", Kind: part.Requirement, Topic: "Writing an invoice", Title: "Common work is remembered with its price, and suggested while typing"},
+		{ID: "requirement-correct", Kind: part.Requirement, Topic: "Writing an invoice", Title: "A remembered customer or price can be corrected without changing invoices already sent"},
+	}
+}
+
+// Proposal is the decision the agent proposes for a question left to it;
+// false when none was made up.
+func Proposal(id string) (part.Part, bool) {
+	switch id {
+	case "question-approve":
+		return part.Part{
+			ID: "decision-approve", Kind: part.Decision, Title: "Employees send without approval, and the owner sees every invoice sent",
+			Why:     "Waiting for approval breaks the one minute you asked for. Seeing them afterwards still catches mistakes the same day.",
+			Affects: "Sending, and what the owner's first screen shows.",
+			Choices: []string{"The owner approves above an amount", "The owner approves all"},
+		}, true
+	case "question-paid":
+		return part.Part{
+			ID: "decision-paid", Kind: part.Decision, Title: "Mark invoices paid by hand in the first version",
+			Why:     "A bank connection needs an agreement and a sign-in per workshop. By hand is one tap, and the bank can come later.",
+			Affects: "The invoice list.",
+			Choices: []string{"Connect to the bank from the start"},
+		}, true
+	}
+	return part.Part{}, false
+}

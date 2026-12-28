@@ -1,0 +1,138 @@
+package main
+
+import (
+	stdimage "image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+
+	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/help"
+	"github.com/wolfgarnet/pixframe/keys"
+	"github.com/wolfgarnet/pixframe/menu"
+)
+
+// keySections are the keys on the help page.
+var keySections = []help.Section{
+	{Name: "Parts", Keys: []help.Key{
+		{Key: "↑ ↓", Does: "pick the part before or after"},
+		{Key: "Enter", Does: "accept it, or write an answer"},
+		{Key: "x", Does: "explain it: a list of what to ask"},
+		{Key: "p", Does: "write a prompt about this part only"},
+		{Key: "o", Does: "object, with a reason"},
+		{Key: "e", Does: "edit a requirement"},
+		{Key: "y", Does: "let the agent propose an answer to a question"},
+		{Key: "d", Does: "divide it into smaller parts"},
+		{Key: "Delete", Does: "drop it"},
+		{Key: "r", Does: "reopen it"},
+	}},
+	{Name: "Writing", Keys: []help.Key{
+		{Key: "Enter", Does: "take what was written on a part"},
+		{Key: "Shift+Enter", Does: "a new line"},
+		{Key: "Escape", Does: "cancel"},
+	}},
+	{Name: "Window", Keys: []help.Key{
+		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
+		{Key: "Ctrl+1, Ctrl+2", Does: "Describe, Specify"},
+		{Key: "Ctrl+T", Does: "switch between light and dark"},
+		{Key: "? or F1", Does: "this page"},
+		{Key: "Ctrl+Q", Does: "quit"},
+	}},
+}
+
+// keys runs the window's keys while nothing is open over it.
+func (app *app) keys(typing bool) {
+	if typing {
+		return
+	}
+	switch {
+	case keys.ControlPressed(ebiten.KeyEnter):
+		app.send()
+	case keys.ControlPressed(ebiten.KeyDigit1):
+		app.show(false)
+	case keys.ControlPressed(ebiten.KeyDigit2):
+		app.show(true)
+	case keys.ControlPressed(ebiten.KeyT):
+		app.switchTheme()
+	case controlHeld() || !app.specifying:
+	default:
+		for _, key := range partKeys() {
+			if inpututil.IsKeyJustPressed(key) {
+				app.partKey(key)
+				return
+			}
+		}
+	}
+}
+
+// partKeys are the keys that act on the picked part.
+func partKeys() []ebiten.Key {
+	used := []ebiten.Key{ebiten.KeyArrowUp, ebiten.KeyArrowDown, ebiten.KeyX, ebiten.KeyEnter}
+	for _, each := range otherCommands {
+		used = append(used, each.key)
+	}
+	return used
+}
+
+// partKey acts on a key pressed on the Specify page.
+func (app *app) partKey(key ebiten.Key) {
+	page := app.specify
+	switch key {
+	case ebiten.KeyArrowUp:
+		page.step(-1)
+		return
+	case ebiten.KeyArrowDown:
+		page.step(1)
+		return
+	}
+	picked, shown := app.board.Find(page.picked), page.shown[page.picked]
+	if picked == nil || shown == nil {
+		return
+	}
+	if key == ebiten.KeyX {
+		rect := shown.container.GetWidget().Rect
+		page.openPrompts(picked.ID, stdimage.Pt(rect.Min.X+rect.Dx()/3, max(rect.Min.Y, 0)), true)
+		return
+	}
+	for _, each := range commandsOf(picked) {
+		if each.key == key {
+			page.act(picked.ID, each.action)
+			return
+		}
+	}
+}
+
+// menuList is the menu bar's menus, the Part menu for the part picked.
+func (app *app) menuList() []menu.Menu {
+	action := func(name string, key string, run func()) menu.Item {
+		return menu.Action(pixframe.Action{Name: name, Key: key, Run: run})
+	}
+	return []menu.Menu{
+		{Name: "&Project", Items: []menu.Item{
+			action("Send", "Ctrl+Enter", app.send),
+			action("Start again…", "", app.restart),
+			menu.Separator,
+			action("Quit", "Ctrl+Q", app.window.Quit),
+		}},
+		{Name: "P&art", Items: app.partItems()},
+		{Name: "&View", Items: []menu.Item{
+			action("Describe", "Ctrl+1", func() { app.show(false) }),
+			action("Specify", "Ctrl+2", func() { app.show(true) }),
+			menu.Separator,
+			action("Switch theme", "Ctrl+T", app.switchTheme),
+		}},
+		{Name: "&Help", Items: []menu.Item{action("Keys", "?", app.help.Open)}},
+	}
+}
+
+func (app *app) partItems() []menu.Item {
+	picked := app.board.Find(app.specify.picked)
+	if picked == nil || !app.specifying {
+		return []menu.Item{{Name: "No part is picked", Off: true}}
+	}
+	var items []menu.Item
+	for _, each := range commandsOf(picked) {
+		items = append(items, menu.Action(pixframe.Action{Name: each.label, Key: each.keyName, Run: func() { app.specify.act(picked.ID, each.action) }}))
+	}
+	return append(items, menu.Separator, menu.Item{Name: "Explain", Items: app.specify.promptItems(picked.ID)})
+}
