@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/wolfgarnet/productmanager/agent"
@@ -83,6 +84,8 @@ type Project struct {
 	Changed []string
 	// Folder is where the application's code is; "" for nowhere.
 	Folder string
+	// Built are the iterations whose work is in the application.
+	Built []string
 }
 
 // reading lets the agent read the application's code for a request, and
@@ -110,6 +113,7 @@ type told struct {
 	Belongs string          `json:"belongs_to,omitempty"`
 	State   string          `json:"state"`
 	Outcome string          `json:"outcome,omitempty"`
+	Built   bool            `json:"built_and_in_the_application,omitempty"`
 	Changed bool            `json:"changed_since_last_round,omitempty"`
 	Refused []part.Version  `json:"refused_versions,omitempty"`
 	Asked   []part.Exchange `json:"asked,omitempty"`
@@ -135,6 +139,7 @@ func (project Project) write() string {
 	for _, each := range project.Parts {
 		parts = append(parts, told{
 			ID: each.ID, Version: each.Version(), Kind: each.Kind, State: states[each.State], Outcome: each.Outcome,
+			Built:   slices.Contains(project.Built, each.ID),
 			Belongs: belongs(each.Scope), Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded,
 		})
 	}

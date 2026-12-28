@@ -28,6 +28,7 @@ func (app *app) collect() {
 	app.project.Description = app.describe.editor.GetText()
 	app.project.Parts = app.board.Parts
 	app.project.Unsent = app.board.Changed()
+	app.project.Conclusions = app.talk.waiting()
 }
 
 // changed is the project as it is to be written; nil when the disk has it.
@@ -117,8 +118,14 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	clear(app.unanswered)
 	app.asked.reset()
 	app.talk.reset()
+	for key, conclusion := range opened.Conclusions {
+		if _, ok := app.topic(key); ok {
+			app.talk.drafts[key] = conclusion
+		}
+	}
 	app.browser.reset()
 	app.works.reset()
+	app.keeping.reset()
 	app.examined = work{}
 	for _, answer := range opened.Answers {
 		for _, turn := range answer.Turns {
@@ -146,6 +153,10 @@ func (app *app) use(opened *project.Project, saved []byte) {
 func (app *app) leave() bool {
 	if app.working != nil {
 		app.window.Notices.Notify("The agent is building in this project: stop it first")
+		return false
+	}
+	if app.keeping.doing != nil {
+		app.window.Notices.Notify("Wait: " + app.keeping.doing.what)
 		return false
 	}
 	if app.asking != nil || len(app.asides)+len(app.answering)+len(app.talks) > 0 {

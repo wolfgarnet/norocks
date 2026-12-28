@@ -92,8 +92,48 @@ func TestAConclusionUnderACardAndAsAnAnswer(t *testing.T) {
 	app.talk.open(partTopic("part-1"))
 	tick(t, app, 1280, 820)
 	require.NotNil(t, app.talk.draft, "the conclusion is kept")
+	assert.True(t, shows(app.talk.footer, "leave the question open"))
 	press(t, app, app.talk.footer, "Use it as my answer")
 	assert.Equal(t, "Fixed ones", app.board.Find("part-1").Outcome)
+}
+
+// shows says a text is somewhere in what a container holds.
+func shows(under *widget.Container, words string) bool {
+	found := false
+	walk(under, func(child widget.PreferredSizeLocateableWidget, _ stdimage.Rectangle) {
+		if text, ok := child.(*widget.Text); ok && strings.Contains(text.Label, words) {
+			found = true
+		}
+	})
+	return found
+}
+
+func TestAConclusionWaitsUntilItIsUsed(t *testing.T) {
+	const waits = "Conclusion waiting"
+	app := begun(t)
+	assert.False(t, shows(app.specify.cards, waits))
+	click(t, app, "part-1", "Discuss…")
+	says(t, app, "Two are enough", `{"answer":"Fixed, then?"}`)
+	concludes(t, app, `{"title":"Fixed ones"}`)
+	app.talk.draft.SetText("Two fixed ones")
+	require.NoError(t, app.close(), "the window is closed while it is edited")
+
+	loaded, err := app.store.Load(app.project.ID)
+	require.NoError(t, err)
+	loaded.Conclusions["part:gone"] = "About nothing"
+	again := opened(t, options{store: app.store})
+	again.use(loaded, nil)
+	tick(t, again, 1280, 820)
+	assert.Len(t, again.talk.drafts, 1, "one about something gone is dropped")
+	assert.True(t, shows(again.specify.cards, waits))
+	again.talk.open(partTopic("part-1"))
+	tick(t, again, 1280, 820)
+	press(t, again, again.talk.footer, "Use it as my answer")
+	tick(t, again, 1280, 820)
+	assert.Equal(t, "Two fixed ones", again.board.Find("part-1").Outcome)
+	assert.False(t, shows(again.specify.cards, waits))
+	again.collect()
+	assert.Empty(t, again.project.Conclusions)
 }
 
 func TestTalkingAboutASection(t *testing.T) {
@@ -198,6 +238,7 @@ func TestAConversationHoldsWhatIsInIt(t *testing.T) {
 			app := specified(t)
 			tick(t, app, size[0], size[1])
 			found := app.board.Find("decision-offline")
+			found.Kind = part.Question // its conclusion has the most under it
 			found.Thread = []part.Exchange{
 				{Asked: "Why?", Reply: "Because:\n\n- one\n- two\n\n```\n" + strings.Repeat("code", 70) + "\n```"},
 				{Asked: strings.Repeat("path/", 80) + " " + strings.Repeat("and some words ", 40), Reply: "Yes"},

@@ -187,6 +187,24 @@ func (talk *talkWindow) reset() {
 	clear(talk.failures)
 }
 
+// waiting are the conclusions not taken back yet, the one being edited as it
+// is now.
+func (talk *talkWindow) waiting() map[string]string {
+	conclusions := maps.Clone(talk.drafts)
+	if talk.isOpen() && talk.draft != nil {
+		conclusions[talk.key] = talk.draft.GetText()
+	}
+	return conclusions
+}
+
+// addWaiting says on a card that a conclusion about it isn't used yet.
+func (app *app) addWaiting(onto *widget.Container, key string, room *slot) {
+	about, ok := app.topic(key)
+	if _, waits := app.talk.drafts[key]; ok && waits && about.stands() {
+		onto.AddChild(app.wrapped(app.kit, "Conclusion waiting: not used yet", app.palette.Requirement, room))
+	}
+}
+
 // forget drops what is kept about topics whose keys begin so.
 func (talk *talkWindow) forget(prefix string) {
 	begins := func(key string) bool { return strings.HasPrefix(key, prefix) }
@@ -550,6 +568,13 @@ func (talk *talkWindow) makeConclusion(about topic, conclusion string) {
 		app.focusSoon(talk.editor)
 	}))
 	talk.footer.AddChild(app.flow(&talk.width, buttons...))
+	if about.part != nil && about.part.Allows(part.Answer) {
+		note := "“Change the card to this” and “Put it under the card” leave the question open."
+		if about.part.Proposal != nil {
+			note = "“Put it under the card” leaves the question open."
+		}
+		talk.footer.AddChild(app.wrapped(app.kit, note, theme.Dim, &talk.width))
+	}
 }
 
 // takeBack takes the conclusion to what the conversation is about, and

@@ -133,6 +133,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 			})))
 		}
 	}
+	app.addWaiting(made.container, partTopic(shown.ID), &page.inside)
 	if count := len(shown.Thread); count > 0 && !settled {
 		// The last is enough here: the whole is the conversation.
 		made.container.AddChild(page.makeExchange(shown.Thread[count-1]))

@@ -121,6 +121,9 @@ func (page *buildPage) look() {
 		}
 		return
 	}
+	if made.Removed {
+		return
+	}
 	changes, err := made.Changes()
 	if err != nil {
 		page.problem = sentence(err.Error())
@@ -196,7 +199,9 @@ func (page *buildPage) rebuild() {
 		return
 	}
 	where := "Built in the application's folder, " + shortPath(made.Folder)
-	if made.Tree != "" {
+	if made.Removed {
+		where = "Built in a copy, which is merged and removed"
+	} else if made.Tree != "" {
 		where = "Built in a copy, " + shortPath(made.Tree) + ", on the branch " + made.Branch
 	}
 	page.header.AddChild(app.wrapped(app.kit, where, theme.Dim, &page.bar))
@@ -477,6 +482,11 @@ func (page *buildPage) makeFooter(made *build.Build) {
 	if page.problem != "" {
 		page.footer.AddChild(app.wrapped(app.kit, page.problem, theme.Risk, &page.bar))
 	}
+	if made.Removed {
+		page.footer.AddChild(app.flow(&page.bar, app.button(app.reviewLabel(made), "Ctrl+8", theme.Button, theme.Text, func() { app.showReview(made.Iteration) }),
+			app.button(app.keepLabel(made), "Ctrl+9", theme.Button, theme.Text, func() { app.showKeep(made.Iteration) })))
+		return
+	}
 	page.footer.AddChild(page.editor)
 	buttons = append(buttons, app.button("Send", "Enter. The agent goes on, with this", theme.Accent, theme.OnKind, page.submit))
 	if !made.Ended {
@@ -506,7 +516,7 @@ func (page *buildPage) discard(made *build.Build) {
 		text = "Only the log goes. What was changed in " + shortPath(made.Folder) + " stays there: take it back with git if you don't want it."
 	}
 	app.window.Ask(widgets.Question{Title: "Throw this build away?", Text: text + "\n\nWhat you answered on the way stays in the plan. The review goes.", Yes: "Throw it away", No: "Keep it", Risky: true}, func() {
-		if page.running() || app.asking != nil && app.asking.scope == part.Review(made.Iteration) {
+		if page.running() || app.keeping.doing != nil || app.asking != nil && app.asking.scope == part.Review(made.Iteration) {
 			app.window.Notices.Notify("The agent is at work on it: stop it first")
 			return
 		}

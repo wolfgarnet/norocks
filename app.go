@@ -68,6 +68,8 @@ const (
 	onBuild
 	// onSettings is what is chosen for the project.
 	onSettings
+	// onKeep is accepted work committed, merged and pushed.
+	onKeep
 )
 
 // app is the window and the project it shows.
@@ -104,6 +106,8 @@ type app struct {
 	ready  *readyPage
 	works  *buildPage
 	setup  *settingsPage
+	// keeping is the page where accepted work is kept.
+	keeping *keepPage
 	// working is the build under way; nil for none.
 	working *working
 	// examined is the work last looked at in a review.
@@ -245,6 +249,7 @@ func newApp(given options) (*app, error) {
 	result.browser, result.ready = newCodePage(result), newReadyPage(result)
 	result.works = newBuildPage(result)
 	result.setup = newSettingsPage(result)
+	result.keeping = newKeepPage(result)
 	result.box, result.reader = &askBox{app: result}, &reader{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
@@ -325,6 +330,9 @@ func (app *app) show(page page) {
 	case onSettings:
 		app.setup.look()
 		app.body.AddChild(app.setup.container)
+	case onKeep:
+		app.keeping.look()
+		app.body.AddChild(app.keeping.container)
 	}
 	app.refresh()
 }
@@ -339,6 +347,7 @@ func (app *app) refresh() {
 	app.ready.rebuild()
 	app.works.rebuild()
 	app.setup.rebuild()
+	app.keeping.rebuild()
 	app.talk.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
@@ -412,6 +421,35 @@ func (app *app) send() {
 	}
 }
 
+// addWorkSteps are the steps of the iteration on show: its plan, build,
+// review and keeping, as far as they are reached.
+func (app *app) addWorkSteps(step func(label string, tip string, lit bool, run func())) {
+	id, reviewed := part.Reviewed(app.specify.scope)
+	planned := false
+	switch {
+	case app.page == onBuild:
+		id, reviewed = app.works.iteration, false
+	case app.page == onKeep:
+		id, reviewed = app.keeping.iteration, false
+	case app.page != onSpecify || app.specify.scope == "" || app.specify.scope == part.Listed:
+		return
+	case !reviewed:
+		id, planned = app.specify.scope, true
+	}
+	step(cut(app.board.ScopeName(id), 30), "Its plan", planned, func() { app.showScope(id) })
+	made := app.build(id)
+	if app.page == onBuild || made != nil && !app.building(id) {
+		step(app.buildLabel(id), "What the agent did (Ctrl+7)", app.page == onBuild, func() { app.showBuild(id) })
+	}
+	if made == nil {
+		return
+	}
+	step(app.reviewLabel(made), "What was decided in the work without you (Ctrl+8)", app.page == onSpecify && reviewed, func() { app.showReview(id) })
+	if app.approved(made) || app.page == onKeep {
+		step(app.keepLabel(made), "Commit, merge and push, each when you say so (Ctrl+9)", app.page == onKeep, func() { app.showKeep(id) })
+	}
+}
+
 // sendDemo shows the next made-up reply.
 func (app *app) sendDemo(scope string) {
 	app.board.Send(scope)
@@ -468,6 +506,7 @@ func (app *app) poll() {
 	app.pollBuild()
 	app.works.poll()
 	app.setup.poll()
+	app.keeping.poll()
 }
 
 // focusSoon gives an editor the keys once the key that opened it has been
@@ -483,6 +522,9 @@ func (app *app) focused() *editor.Editor {
 	}
 	if app.works.editor.IsFocused() {
 		return app.works.editor
+	}
+	if app.keeping.message.IsFocused() {
+		return app.keeping.message
 	}
 	if app.box.editor != nil && app.box.editor.IsFocused() {
 		return app.box.editor
@@ -579,31 +621,10 @@ func (app *app) makeStrip() *widget.Container {
 		id := app.working.build.Iteration
 		step(app.buildLabel(id), "The iteration being built (Ctrl+7)", len(app.working.waiting) > 0, func() { app.showBuild(id) })
 	}
-	if app.page == onBuild {
+	app.addWorkSteps(func(label string, tip string, lit bool, run func()) {
 		arrow()
-		step(cut(app.board.ScopeName(app.works.iteration), 40), "Its plan", false, func() { app.showScope(app.works.iteration) })
-		arrow()
-		step(app.buildLabel(app.works.iteration), "", true, func() {})
-		if made := app.build(app.works.iteration); made != nil {
-			arrow()
-			step(app.reviewLabel(made), "What was decided in the work without you (Ctrl+8)", false, func() { app.showReview(made.Iteration) })
-		}
-	}
-	if id, reviewed := part.Reviewed(scope); app.page == onSpecify && reviewed {
-		arrow()
-		step(cut(app.board.ScopeName(id), 40), "Its plan", false, func() { app.showScope(id) })
-		if made := app.build(id); made != nil {
-			if !app.building(id) {
-				arrow()
-				step(app.buildLabel(id), "What the agent did (Ctrl+7)", false, func() { app.showBuild(id) })
-			}
-			arrow()
-			step(app.reviewLabel(made), "", true, func() {})
-		}
-	} else if app.page == onSpecify && scope != "" && scope != part.Listed {
-		arrow()
-		step(cut(app.board.ScopeName(scope), 40), "Its plan", true, func() { app.showScope(scope) })
-	}
+		step(label, tip, lit, run)
+	})
 	if root := app.root; root != nil {
 		// Told how wide it will be, it is as tall at once as it will be.
 		app.stripWidth.width = max(0, root.GetWidget().Rect.Dx()-int(32*app.kit.Factor()))

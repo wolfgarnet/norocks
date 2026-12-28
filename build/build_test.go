@@ -61,7 +61,7 @@ func TestACopyIsApart(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(inside, "old.go")))
 	changes, err := made.Changes()
 	require.NoError(t, err)
-	assert.Equal(t, []Change{{"main.go", "changed"}, {"old.go", "gone"}, {"new.go", "new"}}, changes)
+	assert.Equal(t, []Change{{Path: "main.go", How: "changed"}, {Path: "old.go", How: "gone"}, {Path: "new.go", How: "new"}}, changes)
 	diff, err := made.Diff(changes[0])
 	require.NoError(t, err)
 	assert.Contains(t, diff, "-two\n+2\n")

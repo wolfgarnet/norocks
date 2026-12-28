@@ -90,6 +90,10 @@ func (app *app) canBuild(id string) string {
 		return "A round on the plan is on its way: wait for it"
 	case app.asking != nil && app.asking.check != nil:
 		return "The work is being checked: wait for it"
+	case app.keeping.doing != nil:
+		return "Wait: " + app.keeping.doing.what
+	case app.build(id) != nil && app.build(id).Removed:
+		return "The work is merged and its copy removed: plan another iteration for more"
 	case !app.board.Planned(id):
 		return "The plan isn't settled: settle it, and send its round"
 	}
@@ -111,7 +115,7 @@ func (app *app) startBuild(id string, copied bool) {
 	}
 	made := &build.Build{
 		Iteration: id, Source: app.project.Folder, Folder: app.project.Folder, Base: state.Head,
-		Mode: app.mode(), Session: sessionID(), Started: app.now(), Account: app.agent().Folder(),
+		Mode: app.mode(), Session: sessionID(), Started: app.now(), Account: app.agent().Folder(), Into: state.Branch,
 	}
 	if copied {
 		tree, inside, branch, err := build.Copy(app.project.Folder, cutName(folderName(app.board.Find(id).Title)))
@@ -120,6 +124,15 @@ func (app *app) startBuild(id string, copied bool) {
 			return
 		}
 		made.Tree, made.Folder, made.Branch = tree, inside, branch
+	} else {
+		pending, err := build.Pending(made.Folder)
+		if err != nil {
+			app.window.Notices.Notify(sentence(err.Error()))
+			return
+		}
+		for _, each := range pending {
+			made.Mine = append(made.Mine, each.Path)
+		}
 	}
 	app.project.Builds = append(app.project.Builds, made)
 	app.work(made, prompt.Build(app.toldToBuild(id), id))
@@ -179,7 +192,11 @@ func (app *app) goOn(made *build.Build, said string) bool {
 
 func (app *app) work(made *build.Build, said string) bool {
 	made.Ended = false
-	made.Approved, made.Kept = time.Time{}, "" // it was for the work as it was
+	// They were for the work as it was.
+	made.Approved, made.Kept, made.Committed, made.Merged = time.Time{}, "", time.Time{}, time.Time{}
+	if app.keeping.iteration == made.Iteration {
+		app.keeping.reset()
+	}
 	session, err := agent.Begin(app.agent(), agent.Work{
 		Folder: made.Folder, Mode: made.Mode, Session: made.Session, Resume: made.Begun, Rules: prompt.BuildRules, Said: said,
 	})

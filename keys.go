@@ -46,7 +46,7 @@ var keySections = []help.Section{
 	}},
 	{Name: "Window", Keys: []help.Key{
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
-		{Key: "Ctrl+1 to 8", Does: "Describe, Specify, the answers to your questions, the code, Ready, the iterations, the build, its review"},
+		{Key: "Ctrl+1 to 9", Does: "Describe, Specify, the answers to your questions, the code, Ready, the iterations, the build, its review, keeping it"},
 		{Key: "Ctrl+R", Does: "recap: what is agreed, and what is still needed"},
 		{Key: "Alt+1 to Alt+9", Does: "the starred questions, in order"},
 		{Key: "Ctrl+N", Does: "new project; the one on show is kept"},
@@ -86,6 +86,8 @@ func (app *app) keys(typing bool) {
 		app.showBuild("")
 	case keys.ControlPressed(ebiten.KeyDigit8):
 		app.showReview("")
+	case keys.ControlPressed(ebiten.KeyDigit9):
+		app.showKeep("")
 	case keys.ControlPressed(ebiten.KeyComma) && !app.demo:
 		app.show(onSettings)
 	case keys.ControlPressed(ebiten.KeyF) && app.page == onCode:
@@ -182,6 +184,7 @@ func (app *app) menuList() []menu.Menu {
 			action("Iterations", "Ctrl+6", func() { app.showScope(part.Listed) }),
 			action("Build", "Ctrl+7", func() { app.showBuild("") }),
 			action("Review", "Ctrl+8", func() { app.showReview("") }),
+			action("Keep it", "Ctrl+9", func() { app.showKeep("") }),
 			menu.Separator,
 			action("Switch theme", "Ctrl+T", app.switchTheme),
 		}},

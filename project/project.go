@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 11
+const version = 12
 
 const fileName = "project.json"
 
@@ -68,6 +68,9 @@ type Project struct {
 	Agent Agent `json:"agent,omitzero"`
 	// Answers are what was asked outside the spec, the oldest first.
 	Answers []*question.Answer `json:"answers,omitempty"`
+	// Conclusions are those of conversations not used or dropped yet, by
+	// what they are about.
+	Conclusions map[string]string `json:"conclusions,omitempty"`
 }
 
 // Agent is what a project says of the agent. What is "" is as the app's

@@ -856,6 +856,7 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
 	key := sectionTopic(answer.ID, path)
+	app.addWaiting(box, key, inside)
 	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(app.talkLabel(key, section.Thread), "A conversation about this section alone", func() { app.talk.open(key) })}
 	if app.board.Find(section.Part) != nil {
 		buttons = append(buttons, app.kit.FlatButton("√ In the spec", "Shows the part made of it", func() {

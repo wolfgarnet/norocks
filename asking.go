@@ -103,12 +103,17 @@ func (app *app) toldIn(scope string) prompt.Project {
 	}
 	if id, reviewed := part.Reviewed(scope); reviewed {
 		made.Parts = append(made.Parts, app.board.In(id).Parts...)
-		if built := app.build(id); built != nil {
+		if built := app.build(id); built != nil && !built.Removed {
 			made.Folder = built.Folder
 		}
 	}
 	if scope != "" && scope != part.Listed {
 		made.Parts = append(made.Parts, app.board.In(scope).Parts...)
+	}
+	for _, each := range app.project.Builds {
+		if kept(each) {
+			made.Built = append(made.Built, each.Iteration)
+		}
 	}
 	if scope == "" && app.redescribed() {
 		made.Before = app.project.Sent
@@ -545,6 +550,7 @@ func (app *app) cancelAside(id string) {
 // close stops the agent and saves, when the window has closed.
 func (app *app) close() error {
 	app.stopBuild("The app was closed")
+	app.keeping.close()
 	var running []*asking
 	if app.asking != nil {
 		running = append(running, app.asking)

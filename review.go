@@ -46,7 +46,7 @@ type work struct {
 func (app *app) examine(id string) {
 	made := app.build(id)
 	app.examined = work{build: made}
-	if made == nil {
+	if made == nil || made.Removed {
 		return
 	}
 	found := &app.examined
@@ -105,6 +105,8 @@ func (app *app) sendReview(id string) {
 		app.window.Notices.Notify("The build is gone")
 	case app.demo:
 		app.window.Notices.Notify("The demo builds nothing")
+	case made.Removed || app.keeping.doing != nil:
+		app.window.Notices.Notify("The work is being kept, or is merged and its copy removed")
 	case app.building(id):
 		app.window.Notices.Notify("The agent is still building: wait until it ends")
 	case len(app.toCarryOut(made)) > 0:
@@ -239,6 +241,9 @@ func (app *app) sendBack(made *build.Build) {
 // against it otherwise is told, and the user decides.
 func (app *app) approve(made *build.Build) {
 	id := made.Iteration
+	if made.Removed || app.keeping.doing != nil {
+		return
+	}
 	app.examine(id)
 	review := app.board.In(part.Review(id))
 	switch open := len(review.LeftOpen()); {
@@ -313,8 +318,12 @@ func (page *specifyPage) makeReviewHeading(id string) {
 	switch {
 	case app.approved(made):
 		page.heading.AddChild(app.wrapped(app.kit, "√ You accepted the work on "+made.Approved.Local().Format(time.DateOnly)+".", theme.Requirement, &page.bar))
-		if app.examined.build == made && app.examined.print != made.Kept {
+		if app.examined.build == made && app.examined.print != made.Kept && !made.Removed && made.Committed.IsZero() {
 			page.heading.AddChild(app.wrapped(app.kit, "The files have changed since.", theme.Risk, &page.bar))
+		}
+		buttons = append(buttons, app.button(app.keepLabel(made), "Commit, merge and push, each when you say so (Ctrl+9)", theme.Requirement, theme.OnKind, func() { app.showKeep(id) }))
+		if made.Removed {
+			break
 		}
 		buttons = append(buttons, app.kit.FlatButton("Take it back", "The work is not accepted then", func() {
 			made.Approved, made.Kept = time.Time{}, ""
@@ -398,6 +407,10 @@ func (app *app) reviewText(id string) string {
 	switch {
 	case found.problem != "":
 		line(found.problem)
+	case made.Removed:
+		line("Merged, and the copy it was built in removed. What changed is in git's history.")
+		out.WriteString(app.board.Decided(part.Review(id)))
+		return out.String()
 	case made.Checked == "":
 		line("Not checked for decisions you didn't approve.")
 	case !app.checked(made):

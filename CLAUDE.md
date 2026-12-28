@@ -39,6 +39,7 @@ specify.go   the Specify page: the parts beside the spec, what is written
 iterate.go   the same page on the iterations and their plans
 building.go  a build under way: starting, answering, stopping, going on
 buildpage.go the Build page
+keep.go      the Keep it page: commit, merge, push, and what comes next
 settings.go  the Settings page: account, program and model of the project
 review.go    the review of a build: the check, sending back, accepting
 card.go      a part's card, its actions, what can be asked about it
@@ -50,7 +51,8 @@ part/        parts, what can be done with them, the spec from them; no UI
 question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
-build/       a build's record, its copy in git and what changed; no UI
+build/       a build's record, its copy in git, what changed, and keeping
+             it: commit, merge, push; no UI
 codebase/    lists and reads the application's files, writes the spec; no UI
 material/    documents and other texts for the agent to go by; no UI
 prompt/      what the agent is asked, and its reply read into parts
@@ -98,6 +100,8 @@ docs/        living specs
   and from the Code page alike.
 - Apart from a build, which runs with the agent's own modes and the user's
   Claude Code settings (`agent.Begin`), the agent only reads.
+- Git is written to only when the user presses for it: a copy to build in, a
+  commit, a merge, a push. A failed one leaves all as it was.
 - The app writes one file in the application's folder, the spec, and only
   when the user asks (`codebase.WriteSpec`).
 - What the user wrote goes to the agent on standard input, never in its

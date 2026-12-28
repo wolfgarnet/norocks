@@ -156,6 +156,9 @@ func (page *specifyPage) iterationButtons(shown *part.Part, kind color.Color) []
 	if made := app.build(shown.ID); shown.Kind == part.Iteration && made != nil {
 		buttons = append(buttons, app.kit.FlatButton(app.reviewLabel(made), "What was decided in the work without you", func() { app.showReview(shown.ID) }), app.kit.FlatButton(app.buildLabel(shown.ID), "What the agent did, and where", func() { app.showBuild(shown.ID) }))
 	}
+	if made := app.build(shown.ID); shown.Kind == part.Iteration && made != nil && app.approved(made) {
+		buttons = append(buttons, app.kit.FlatButton(app.keepLabel(made), "Commit, merge and push, each when you say so", func() { app.showKeep(shown.ID) }))
+	}
 	if !shown.Allows(part.Move) {
 		return buttons
 	}

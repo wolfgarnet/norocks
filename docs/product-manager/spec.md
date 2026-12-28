@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 11 built, to be tried**. Phases wait for
+Status: **phase 12 built**. Phases wait for
 confirmation.
 
 ## Goal
@@ -255,7 +255,7 @@ Only the main package knows the UI, so the rest is tested without a display.
   manual, accepting edits or auto, and stops to ask.
 - [x] **Phase 11: The work reviewed.** The report, the changes in the code, the
   check for decisions no one approved; accepted or sent back.
-- [ ] **Phase 12: The work kept.** Commit, merge and push, each when asked; the
+- [x] **Phase 12: The work kept.** Commit, merge and push, each when asked; the
   spec updated, the next iteration begun.
 
 Phases 1 to 8 are a complete tool for writing specs.
@@ -586,6 +586,34 @@ a script in the app's place:
   seconds, and more. It is no proof that it finds all.
 - The project's file is version 10.
 
+### Phase 12, as built
+- **The page Keep it** (Ctrl+9), once the work is accepted: commit, merge and
+  push, each its own button, and what comes next.
+- **Commit** shows the message, to change, and every file, to leave out or take
+  in. The spec is written anew and goes along, unless left out. Only what is
+  chosen is committed, whatever else is staged. The repository's hooks run, and
+  when one refuses, all is as it was.
+- Left out unless taken in: files that tend to hold secrets, and in the app's
+  own folder those that had changes of the user's before the build.
+- When the files aren't as they were accepted, that is said before the commit.
+- **Merge** takes the copy's branch into the one the build began from, which the
+  app's folder has to be on. It is tried first without touching a file: at a
+  conflict the files are named and nothing is changed. Settling a conflict is
+  left to the user, in a terminal.
+- The spec as the app wrote it to the folder, not committed, gives way to the
+  one that comes with the merge. Nothing else of the user's does.
+- **Push** names the branch, the remote with its address and the commits, and
+  asks first. It is never forced, and takes no tags along. Before a merge the
+  iteration's own branch can be pushed, for a review elsewhere.
+- What a remote has is as last heard: the app fetches nothing.
+- **The copy** can be removed once merged. It stays if anything in it isn't
+  committed. The log and the review are kept.
+- **The next iteration** is offered, and the agent is told which are built.
+- **A conclusion not used yet** is saved with the project, and its card or
+  section says it is waiting. Under a question's conclusion it says which
+  buttons leave the question open.
+- The project's file is version 12.
+
 ### Settings for a project, as built
 Asked for before phase 12.
 
@@ -648,3 +676,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: phase 11 built.
 - 2026-12-28: settings for a project: account, program and model.
 - 2026-12-28: the project named at the top, and asked about when its folder changes.
+- 2026-12-28: phase 12 built, and waiting conclusions shown and saved.

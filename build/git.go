@@ -20,20 +20,48 @@ const gitWait = 60 * time.Second
 // ErrTaken is a folder or a branch there already.
 var ErrTaken = errors.New("it is there already")
 
-// git runs git in a folder.
+// git runs git in a folder, for something short.
 func git(folder string, arguments ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), gitWait)
+	return run(folder, gitWait, "", arguments...)
+}
+
+// reasonLines is how much of what git says of a failure is told.
+const reasonLines = 8
+
+func run(folder string, wait time.Duration, input string, arguments ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	command := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=false"}, arguments...)...)
 	command.Dir = folder
 	command.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	command.Stdin = strings.NewReader(input)
+	alone(command)
+	command.WaitDelay = time.Second
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
 	if err := command.Run(); err != nil {
-		reason, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
-		return stdout.String(), fmt.Errorf("git %s: %w: %s", arguments[0], err, reason)
+		if ctx.Err() != nil {
+			return stdout.String(), fmt.Errorf("git took longer than %s: %w", wait, ctx.Err())
+		}
+		lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+		if len(lines) > reasonLines {
+			lines = lines[len(lines)-reasonLines:] // the end says what failed
+		}
+		return stdout.String(), fmt.Errorf("git: %w: %s", err, strings.Join(lines, "\n"))
 	}
 	return stdout.String(), nil
+}
+
+// code is what git ended with; 0 for no error, -1 when it didn't run.
+func code(err error) int {
+	var ended *exec.ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &ended):
+		return ended.ExitCode()
+	}
+	return -1
 }
 
 // State is how a folder stands with git.
@@ -142,6 +170,8 @@ type Change struct {
 	Path string
 	// How is "new", "changed" or "gone".
 	How string
+	// unknown says git hasn't been told of it.
+	unknown bool
 }
 
 // Changes are the files changed since the build began, committed or not.

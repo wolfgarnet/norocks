@@ -69,6 +69,18 @@ type Build struct {
 	// Print then.
 	Approved time.Time `json:"approved,omitzero"`
 	Kept     string    `json:"kept,omitempty"`
+	// Into is the branch the application's folder was on when it began, and
+	// Mine the files there that weren't committed then, for a build in it.
+	Into string   `json:"into,omitempty"`
+	Mine []string `json:"mine,omitempty"`
+	// Committed and Merged are when that was last done, and Removed says the
+	// copy is gone since. Spec is the sum of the spec that went along, and
+	// SpecPath where it is.
+	Committed time.Time `json:"committed,omitzero"`
+	Merged    time.Time `json:"merged,omitzero"`
+	Removed   bool      `json:"removed,omitempty"`
+	Spec      string    `json:"spec,omitempty"`
+	SpecPath  string    `json:"spec_path,omitempty"`
 }
 
 // Worked says the agent has done something in it.
