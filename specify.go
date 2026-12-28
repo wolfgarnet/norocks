@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 
+	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 
 	"github.com/wolfgarnet/pixframe/markdown/document"
@@ -58,6 +59,8 @@ type specifyPage struct {
 	inside slot
 	thread slot
 	bar    slot
+	// progress says how the agent's run goes, while there is one.
+	progress *widget.Text
 }
 
 func newSpecifyPage(app *app) *specifyPage {
@@ -104,7 +107,8 @@ func (page *specifyPage) reset() {
 // visible are the parts the filter shows; the one written on stays.
 func (page *specifyPage) visible() []*part.Part {
 	var shown []*part.Part
-	for _, each := range page.app.board.Parts {
+	parts := page.app.board.Parts
+	for _, each := range parts[:len(parts)-min(page.app.hidden, len(parts))] {
 		written := page.writing != nil && page.writing.id == each.ID
 		switch page.filter.Value() {
 		case showOpen:
@@ -133,13 +137,20 @@ func (page *specifyPage) rebuild() {
 		page.shown[each.ID] = made
 		page.cards.AddChild(made.container)
 	}
-	if len(visible) == 0 {
+	page.progress = nil
+	switch {
+	case app.asking != nil:
+		page.cards.AddChild(page.makeProgress())
+	case app.failure != "":
+		page.cards.AddChild(page.makeFailure())
+	case len(visible) == 0:
 		page.cards.AddChild(app.wrapped(app.kit, page.emptyText(), app.palette.Dim, &page.bar))
 	}
+	// The cards are as tall at once as they will be, so the place holds.
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 	page.makeFooter()
 
-	spec := app.board.Spec(sample.Title)
+	spec := app.board.Spec(app.project.Name())
 	if len(app.board.Parts) == 0 || app.board.Spec("") == (&part.Board{}).Spec("") {
 		spec += "\nThe spec grows here, from what you accept, answer and write. Nothing else gets in.\n"
 	}
@@ -150,11 +161,49 @@ func (page *specifyPage) rebuild() {
 	}
 }
 
+// makeProgress is a card on how the agent's run goes.
+func (page *specifyPage) makeProgress() *widget.Container {
+	app := page.app
+	box := app.column(0, app.kit.InsetsSimple(16))
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(app.palette.Raised, app.palette.Accent, int(10*scale), int(5*scale))
+	})
+	holder := app.wrapped(app.kit, app.progress(), app.palette.Text, &page.inside)
+	page.progress, _ = holder.Children()[0].(*widget.Text)
+	box.AddChild(holder)
+	return box
+}
+
+// showProgress changes the text of the progress card in place, so the rest
+// of the page, and a press on Cancel, live on.
+func (page *specifyPage) showProgress(text string) {
+	if page.progress != nil && page.progress.Label != text {
+		page.progress.Label = text
+		page.app.relayout()
+	}
+}
+
+// makeFailure says what went wrong, and offers to try again.
+func (page *specifyPage) makeFailure() *widget.Container {
+	app, theme := page.app, page.app.palette
+	box := app.column(8, app.kit.InsetsSimple(16))
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Raised, theme.Risk, int(10*scale), int(5*scale))
+	})
+	box.AddChild(
+		app.wrapped(app.kit, "No reply this time. Your description is safe.", theme.Strong, &page.inside),
+		app.wrapped(app.kit, app.failure, theme.Text, &page.inside),
+		app.flow(&page.inside,
+			app.button("Try again", "Ctrl+Enter", theme.Accent, theme.OnKind, app.send),
+			app.button("Change the description", "Ctrl+1", theme.Button, theme.Text, func() { app.show(false) }),
+		),
+	)
+	return box
+}
+
 // emptyText says why no part shows.
 func (page *specifyPage) emptyText() string {
 	switch {
-	case len(page.app.arriving) > 0:
-		return "Reading your description…"
 	case len(page.app.board.Parts) == 0:
 		return "Describe the app first: the reply shows here, in parts."
 	case page.filter.Value() == showOpen:
@@ -168,8 +217,12 @@ func (page *specifyPage) makeFooter() {
 	app, board := page.app, page.app.board
 	theme := app.palette
 	page.footer.RemoveChildren()
+	if app.asking != nil {
+		page.footer.AddChild(app.flow(&page.bar, app.button("Cancel", "Stops the agent; nothing is changed", theme.Button, theme.Text, app.cancelAsking)))
+		return
+	}
 	label, fill, ink := "Send round", color.Color(theme.Button), color.Color(theme.Dim)
-	if unsent := board.Unsent(); unsent > 0 && len(app.arriving) == 0 {
+	if unsent := board.Unsent(); app.demo && unsent > 0 && app.settling() {
 		label, fill, ink = "Send round · "+counted(unsent, "change"), theme.Accent, theme.OnKind
 	}
 	parts := []widget.PreferredSizeLocateableWidget{
@@ -296,6 +349,10 @@ func (page *specifyPage) act(id string, action part.Action) {
 	case part.Divide:
 		page.divide(id)
 	case part.Delegate:
+		if !page.app.demo {
+			page.app.window.Notices.Notify("Asking for a proposal " + laterPhase)
+			return
+		}
 		proposal, ok := sample.Proposal(id)
 		if !ok {
 			page.ask(id, "Propose an answer yourself")
@@ -308,6 +365,10 @@ func (page *specifyPage) act(id string, action part.Action) {
 }
 
 func (page *specifyPage) divide(id string) {
+	if !page.app.demo {
+		page.app.window.Notices.Notify("Dividing " + laterPhase)
+		return
+	}
 	pieces := sample.Pieces(id)
 	if len(pieces) == 0 {
 		page.ask(id, "Divide this into smaller parts")
@@ -318,6 +379,10 @@ func (page *specifyPage) divide(id string) {
 
 // ask asks about a part; the reply shows under it.
 func (page *specifyPage) ask(id string, asked string) {
+	if !page.app.demo {
+		page.app.window.Notices.Notify("Asking about a part " + laterPhase)
+		return
+	}
 	if err := page.app.board.Ask(id, asked, sample.Reply(id, asked)); err != nil {
 		page.done(id, err)
 		return
@@ -331,6 +396,10 @@ func (page *specifyPage) ask(id string, asked string) {
 // write opens an editor on a part for an action that needs a text.
 func (page *specifyPage) write(id string, action part.Action) {
 	app := page.app
+	if action == part.Ask && !app.demo {
+		app.window.Notices.Notify("Asking about a part " + laterPhase)
+		return
+	}
 	found := app.board.Find(id)
 	if found == nil || !found.Allows(action) {
 		app.window.Notices.Notify("Not possible for this part")

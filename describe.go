@@ -67,8 +67,12 @@ func (page *describePage) rebuild() {
 		starters = append(starters, app.button("+ "+heading, "Adds this heading to your text", mix(kind, app.palette.Background, 0.16), app.palette.Text, func() { page.addHeading(heading) }))
 	}
 
+	label := "Ask the agent"
+	if len(app.board.Parts) > 0 {
+		label = "See the parts"
+	}
 	actions := app.flow(&page.width,
-		app.button("Ask the agent", "Ctrl+Enter", app.palette.Accent, app.palette.OnKind, app.send),
+		app.button(label, "Ctrl+Enter", app.palette.Accent, app.palette.OnKind, app.send),
 		app.button("Fill in an example", "", app.palette.Button, app.palette.Text, page.useExample),
 	)
 	page.container.AddChild(title, app.flow(&page.width, starters...), page.editor, actions)

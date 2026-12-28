@@ -1,0 +1,195 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+
+	"github.com/wolfgarnet/pixframe/form"
+	"github.com/wolfgarnet/pixframe/menu"
+
+	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/project"
+)
+
+// saveTicks is how often what changed is saved: twice a second.
+const saveTicks = 30
+
+// openLimit is how many projects the menu lists, the last changed first.
+const openLimit = 20
+
+// saving is a save under way: what is written, and how it ended.
+type saving struct {
+	data []byte
+	done chan error
+}
+
+// collect puts what the window holds in the project.
+func (app *app) collect() {
+	app.project.Description = app.describe.editor.GetText()
+	app.project.Parts = app.board.Parts
+	app.project.Unsent = app.board.Changed()
+}
+
+// changed is the project as it is to be written; nil when the disk has it.
+func (app *app) changed() ([]byte, error) {
+	if app.demo {
+		return nil, nil
+	}
+	app.collect()
+	if app.project.Empty() && app.saved == nil {
+		return nil, nil
+	}
+	data, err := app.project.Encode()
+	if err != nil || bytes.Equal(data, app.saved) {
+		return nil, err
+	}
+	app.project.Changed = app.now()
+	return app.project.Encode()
+}
+
+// pollSaving saves what changed, off the window's goroutine, one save at a
+// time.
+func (app *app) pollSaving() {
+	if app.saving != nil {
+		select {
+		case err := <-app.saving.done:
+			app.wrote(app.saving.data, err)
+			app.saving = nil
+		default:
+		}
+		return
+	}
+	if app.saveWait++; app.saveWait < saveTicks {
+		return
+	}
+	app.saveWait = 0
+	data, err := app.changed()
+	if err != nil {
+		app.wrote(nil, err)
+		return
+	}
+	if data == nil {
+		return
+	}
+	started := &saving{data: data, done: make(chan error, 1)}
+	app.saving = started
+	store, id := app.store, app.project.ID
+	go func() { started.done <- store.Write(id, data) }()
+}
+
+// wrote takes how a save ended. A failed one stays on show, and is tried
+// again.
+func (app *app) wrote(data []byte, err error) {
+	if err != nil {
+		app.saveFailed = true
+		app.window.Notices.SetProblem(sentence(err.Error()))
+		return
+	}
+	if app.saveFailed {
+		app.saveFailed = false
+		app.window.Notices.SetProblem("")
+	}
+	app.saved = data
+}
+
+// flush saves at once and waits, as before another project is opened.
+func (app *app) flush() error {
+	if app.saving != nil {
+		app.wrote(app.saving.data, <-app.saving.done)
+		app.saving = nil
+	}
+	data, err := app.changed()
+	if err == nil && data != nil {
+		err = app.store.Write(app.project.ID, data)
+	}
+	if data != nil || err != nil {
+		app.wrote(data, err)
+	}
+	return err
+}
+
+// use shows a project; saved is its file as it is on disk, nil for none.
+func (app *app) use(opened *project.Project, saved []byte) {
+	app.project, app.saved = opened, saved
+	app.board = part.Restore(opened.Parts, opened.Unsent)
+	app.hidden, app.failure = 0, ""
+	app.describe.editor.SetText(opened.Description)
+	app.specify.reset()
+	app.specify.pickNext()
+	app.show(len(opened.Parts) > 0)
+}
+
+// leave makes sure the project on show can be left: saved, and no agent
+// writing to it.
+func (app *app) leave() bool {
+	if app.asking != nil {
+		app.window.Notices.Notify("The agent is working on this project: cancel it first")
+		return false
+	}
+	return app.flush() == nil
+}
+
+// newProject begins another project; the one on show is kept.
+func (app *app) newProject() {
+	if !app.leave() {
+		return
+	}
+	app.list()
+	app.use(app.store.New(app.now()), nil)
+	app.focusSoon(app.describe.editor)
+}
+
+// open shows a project kept.
+func (app *app) open(id string) {
+	if !app.leave() {
+		return
+	}
+	opened, err := app.store.Load(id)
+	if err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+		return
+	}
+	saved, err := opened.Encode()
+	if err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+		return
+	}
+	app.list()
+	app.use(opened, saved)
+}
+
+// list reads which projects there are, for the menu.
+func (app *app) list() {
+	projects, err := app.store.List()
+	if err != nil {
+		app.window.Notices.Notify("Some projects can't be read: " + err.Error())
+	}
+	app.projects = projects
+}
+
+// openItems are the other projects, for the menu.
+func (app *app) openItems() []menu.Item {
+	var items []menu.Item
+	for _, each := range app.projects {
+		if each.ID == app.project.ID || len(items) == openLimit {
+			continue
+		}
+		name := fmt.Sprintf("%s  ·  %s", each.Name(), each.Changed.Local().Format("2 Jan 15:04"))
+		items = append(items, menu.Item{Name: name, Run: func() { app.open(each.ID) }})
+	}
+	if len(items) == 0 {
+		return []menu.Item{{Name: "No other projects", Off: true}}
+	}
+	return items
+}
+
+// rename asks for the project's title.
+func (app *app) rename() {
+	app.forms.Open(form.Form{
+		Title: "Name the project", Submit: "Rename",
+		Fields: []form.Field{{Name: "title", Label: "Name", Value: app.project.Title, Required: true}},
+	}, func(values form.Values) {
+		app.project.Title, app.project.Named = values["title"], true
+		app.refresh()
+	})
+}

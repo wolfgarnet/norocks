@@ -68,9 +68,38 @@ type Board struct {
 	unsent map[string]bool
 }
 
-// Add puts an agent's parts at the end.
+// Restore is a board of parts kept, and those of them not sent.
+func Restore(parts []*Part, unsent []string) *Board {
+	board := &Board{Parts: parts}
+	for _, id := range unsent {
+		if board.Find(id) != nil {
+			board.mark(id)
+		}
+	}
+	return board
+}
+
+// Changed are the parts changed since the last round, in order.
+func (board *Board) Changed() []string {
+	var changed []string
+	for _, part := range board.Parts {
+		if board.unsent[part.ID] {
+			changed = append(changed, part.ID)
+		}
+	}
+	return changed
+}
+
+// Add puts an agent's parts at the end, giving those without one an ID.
 func (board *Board) Add(parts ...Part) {
+	next := 1
 	for _, added := range parts {
+		for added.ID == "" {
+			if id := fmt.Sprintf("part-%d", next); board.Find(id) == nil {
+				added.ID = id
+			}
+			next++
+		}
 		board.Parts = append(board.Parts, &added)
 	}
 }

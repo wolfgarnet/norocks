@@ -1,0 +1,171 @@
+// Package project keeps projects on disk: each a folder with one JSON file,
+// written whole or not at all.
+package project
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/wolfgarnet/pixframe/atomicfile"
+
+	"github.com/wolfgarnet/productmanager/part"
+)
+
+// version is the file's format. A file of a later one is refused, as saving
+// it would lose what this app doesn't know.
+const version = 1
+
+const fileName = "project.json"
+
+// ErrNewer is a project saved by a later version of the app.
+var ErrNewer = errors.New("saved by a newer version of the app")
+
+// Project is one application being specified.
+type Project struct {
+	Version int    `json:"version"`
+	ID      string `json:"id"`
+	// Title names it; Named says the user gave the title, so a reply
+	// doesn't change it.
+	Title       string       `json:"title"`
+	Named       bool         `json:"named,omitempty"`
+	Description string       `json:"description"`
+	Created     time.Time    `json:"created"`
+	Changed     time.Time    `json:"changed"`
+	Parts       []*part.Part `json:"parts"`
+	// Unsent are the parts changed since the last round.
+	Unsent []string `json:"unsent,omitempty"`
+}
+
+// Untitled is a project with no title yet.
+const Untitled = "Untitled project"
+
+// Name is the project's title, or what there is of a description.
+func (project *Project) Name() string {
+	if project.Title != "" {
+		return project.Title
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(project.Description), "\n")
+	if line = strings.TrimSpace(line); line == "" {
+		return Untitled
+	}
+	if letters := []rune(line); len(letters) > 48 {
+		return strings.TrimSpace(string(letters[:47])) + "…"
+	}
+	return line
+}
+
+// Empty says there is nothing in it to keep.
+func (project *Project) Empty() bool {
+	return project.Title == "" && strings.TrimSpace(project.Description) == "" && len(project.Parts) == 0
+}
+
+// Store is the folder the projects are in.
+type Store struct{ Folder string }
+
+// DefaultStore is the user's own: $XDG_DATA_HOME, else ~/.local/share.
+func DefaultStore(app string) (Store, error) {
+	data := os.Getenv("XDG_DATA_HOME")
+	if !filepath.IsAbs(data) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return Store{}, fmt.Errorf("finding the projects' folder: %w", err)
+		}
+		data = filepath.Join(home, ".local", "share")
+	}
+	return Store{Folder: filepath.Join(data, app, "projects")}, nil
+}
+
+// New is a project not saved yet, its ID from the time it was made.
+func (store Store) New(now time.Time) *Project {
+	id := now.UTC().Format("20060102-150405")
+	for count := 2; ; count++ {
+		if _, err := os.Stat(store.Path(id)); err != nil {
+			break
+		}
+		id = fmt.Sprintf("%s-%d", now.UTC().Format("20060102-150405"), count)
+	}
+	return &Project{Version: version, ID: id, Created: now, Changed: now}
+}
+
+// Path is a project's folder.
+func (store Store) Path(id string) string { return filepath.Join(store.Folder, id) }
+
+// Encode is the project as its file has it.
+func (project *Project) Encode() ([]byte, error) {
+	data, err := json.MarshalIndent(project, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("writing the project %q: %w", project.Name(), err)
+	}
+	return append(data, '\n'), nil
+}
+
+// Write puts an encoded project on disk, the user's alone to read: it says
+// what they are planning.
+func (store Store) Write(id string, data []byte) error {
+	if err := os.MkdirAll(store.Path(id), 0o700); err != nil {
+		return fmt.Errorf("making the project's folder: %w", err)
+	}
+	if err := atomicfile.Write(filepath.Join(store.Path(id), fileName), data, 0o600); err != nil {
+		return fmt.Errorf("saving the project: %w", err)
+	}
+	return nil
+}
+
+// Load reads a project.
+func (store Store) Load(id string) (*Project, error) {
+	data, err := os.ReadFile(filepath.Join(store.Path(id), fileName))
+	if err != nil {
+		return nil, fmt.Errorf("opening the project %s: %w", id, err)
+	}
+	loaded := &Project{}
+	if err := json.Unmarshal(data, loaded); err != nil {
+		return nil, fmt.Errorf("reading the project %s: %w", id, err)
+	}
+	if loaded.Version > version {
+		return nil, fmt.Errorf("the project %s: %w", id, ErrNewer)
+	}
+	loaded.Parts = slices.DeleteFunc(loaded.Parts, func(each *part.Part) bool { return each == nil })
+	// The folder's name is where it is saved again.
+	loaded.ID = id
+	return loaded, nil
+}
+
+// List is every project that can be read, the last changed first, and what
+// was wrong with the others.
+func (store Store) List() ([]*Project, error) {
+	entries, err := os.ReadDir(store.Folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("listing the projects: %w", err)
+	}
+	var projects []*Project
+	var problems []error
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		loaded, err := store.Load(entry.Name())
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			// A folder with no project in it.
+		case err != nil:
+			problems = append(problems, err)
+		default:
+			projects = append(projects, loaded)
+		}
+	}
+	slices.SortFunc(projects, func(first *Project, second *Project) int {
+		return cmp.Or(second.Changed.Compare(first.Changed), cmp.Compare(second.ID, first.ID))
+	})
+	return projects, errors.Join(problems...)
+}

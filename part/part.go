@@ -3,6 +3,8 @@
 // accepted. It knows nothing of the UI or of any agent.
 package part
 
+import "fmt"
+
 // Kind is what a part is, and so how it is settled.
 type Kind int
 
@@ -25,6 +27,36 @@ var Kinds = []Kind{Question, Decision, Requirement, Risk, Note}
 // String is the kind's name, as shown.
 func (kind Kind) String() string {
 	return [...]string{"Question", "Decision", "Requirement", "Risk", "Note"}[kind]
+}
+
+// kindWords are the kinds as files and agents write them.
+var kindWords = []string{"question", "decision", "requirement", "risk", "note"}
+
+// MarshalText writes the kind as a word, so files don't rest on the order
+// here.
+func (kind Kind) MarshalText() ([]byte, error) { return marshal(int(kind), kindWords, "kind") }
+
+// UnmarshalText reads the word.
+func (kind *Kind) UnmarshalText(text []byte) error {
+	index, err := unmarshal(string(text), kindWords, "kind")
+	*kind = Kind(index)
+	return err
+}
+
+func marshal(index int, words []string, what string) ([]byte, error) {
+	if index < 0 || index >= len(words) {
+		return nil, fmt.Errorf("no such %s: %d", what, index)
+	}
+	return []byte(words[index]), nil
+}
+
+func unmarshal(text string, words []string, what string) (int, error) {
+	for index, word := range words {
+		if word == text {
+			return index, nil
+		}
+	}
+	return 0, fmt.Errorf("no such %s: %q", what, text)
 }
 
 // State is how far a part has come.
@@ -52,33 +84,46 @@ func (state State) String() string {
 	return [...]string{"open", "accepted", "answered", "objected", "agent proposes", "divided", "dropped"}[state]
 }
 
+// stateWords are the states as files write them.
+var stateWords = []string{"open", "accepted", "answered", "objected", "delegated", "divided", "dropped"}
+
+// MarshalText writes the state as a word.
+func (state State) MarshalText() ([]byte, error) { return marshal(int(state), stateWords, "state") }
+
+// UnmarshalText reads the word.
+func (state *State) UnmarshalText(text []byte) error {
+	index, err := unmarshal(string(text), stateWords, "state")
+	*state = State(index)
+	return err
+}
+
 // Exchange is something asked about a part and what came back. It changes
 // nothing in the part.
 type Exchange struct {
-	Asked string
-	Reply string
+	Asked string `json:"asked"`
+	Reply string `json:"reply"`
 }
 
 // Part is one piece of an agent's reply.
 type Part struct {
-	ID   string
-	Kind Kind
+	ID   string `json:"id"`
+	Kind Kind   `json:"kind"`
 	// Topic groups requirements in the spec.
-	Topic string
-	Title string
-	Body  string
+	Topic string `json:"topic,omitempty"`
+	Title string `json:"title"`
+	Body  string `json:"body,omitempty"`
 	// Why is a decision's reason, and Affects what it touches.
-	Why     string
-	Affects string
+	Why     string `json:"why,omitempty"`
+	Affects string `json:"affects,omitempty"`
 	// Choices are a question's suggested answers, or a decision's
 	// alternatives to what its title proposes.
-	Choices []string
+	Choices []string `json:"choices,omitempty"`
 
-	State   State
-	Outcome string
-	Thread  []Exchange
+	State   State      `json:"state"`
+	Outcome string     `json:"outcome,omitempty"`
+	Thread  []Exchange `json:"thread,omitempty"`
 	// Parent is the part this one was divided from or proposed for.
-	Parent string
+	Parent string `json:"parent,omitempty"`
 }
 
 // Settled says whether nothing more is asked of the product manager or the

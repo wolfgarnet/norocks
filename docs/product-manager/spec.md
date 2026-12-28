@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 1 built, waiting for the look to be checked**. Phases wait for
+Status: **phase 2 built, waiting to be tried**. Phases wait for
 confirmation.
 
 ## Goal
@@ -140,10 +140,10 @@ Only the main package knows the UI, so the rest is tested without a display.
   spec, what is open and what is ruled out. Edits by hand count at once, an
   old session can't bring back what was dropped, and the agent can be
   switched midway. The cost is longer prompts.
-- To check first in phase 2: that structured output, streaming and a fresh
-  session per round work together as assumed.
+- Checked in phase 2 with Claude Code 2.1.358: structured output, streaming
+  and a run with no session kept work together.
 
-### Storage (proposed)
+### Storage
 - `docs/<topic>/spec.md` in the target repository: the readable result, for
   agents and people.
 - The working state (parts, threads, rounds, log) as JSON in the user's data
@@ -153,7 +153,7 @@ Only the main package knows the UI, so the rest is tested without a display.
 - [x] **Phase 1: The window.** Module, theme, the describe page, cards of all
   kinds with their actions, the spec beside them, on a made-up reply. No
   agent. For judging look and feel before anything rests on it.
-- [ ] **Phase 2: The first round.** Projects on disk, the agent run, a real
+- [x] **Phase 2: The first round.** Projects on disk, the agent run, a real
   description turned into real parts; cancel; failures shown.
 - [ ] **Phase 3: Iterating.** All built-in actions, threads, old beside new,
   gathered rounds, ruled-out parts, undo.
@@ -181,16 +181,35 @@ Phases 1 to 5 are a complete tool for writing specs.
   text that wraps to its container, and a flow told its width before it is
   laid out (`pieces.go`).
 
+### Phase 2, as built
+- **A run stands alone:** no session is kept, the agent has no tools, and safe
+  mode keeps the user's hooks, plugins and `CLAUDE.md` out of it. All it knows
+  is in the prompt, given on standard input. Tools that read come with the
+  target repository.
+- **While it runs,** the page shows the parts' titles as they are written.
+  Nothing enters the project before the whole reply is there, so cancelling
+  or failing changes nothing.
+- **On disk:** `$XDG_DATA_HOME/productmanager/projects/<id>/project.json`,
+  else under `~/.local/share`, the user's alone to read. Saved twice a second
+  while something changes, on leaving a project and on closing. The project
+  last changed opens at the start.
+- **Settings:** `settings.json` in the user's config folder: the agent's
+  command, model and environment, as `CLAUDE_CONFIG_DIR` for another account.
+- **`-demo`** shows the made-up replies, asks no agent and saves nothing.
+- **Waiting for phase 3,** and saying so when pressed: sending a round,
+  explaining, prompting, dividing and "You propose".
+- Not in it: deleting a project.
+
 ## Open questions
-1. Where the spec and the working state live: as proposed above, or all of it
-   in the target repository, so it is shared and versioned?
-2. During a build, how far is the agent let loose: editing files and running
+1. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
    asking before each command?
-3. Do answers go in rounds (proposed: explanations at once, everything that
-   changes the spec gathered and sent together), or each at once?
-4. Claude only to begin with (proposed), or Codex and Gemini from the start?
+
+Settled when phase 2 began, as proposed: the spec goes to the target
+repository and the working state to the user's data folder; changes go in
+rounds and explanations at once; Claude only to begin with.
 
 ## Revision history
 - 2026-12-28: first draft.
 - 2026-12-28: phase 1 built.
+- 2026-12-28: phase 2 built; three open questions settled.

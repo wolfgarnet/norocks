@@ -21,6 +21,8 @@ The tests start ebiten and need a display.
 ```
 main.go      starts the window
 app.go       the window: steps, pages, sending, the reply arriving
+asking.go    a run of the agent in the window: progress, cancel, failure
+saving.go    saving as the user works; new, open and rename a project
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
 card.go      a part's card, its actions, what can be asked about it
@@ -29,7 +31,12 @@ pieces.go    wrapped text, flows, buttons, pills, editors
 theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
-sample/      made-up replies, until an agent is behind the window
+agent/       runs the agent's command line: one request, events back;
+             agenttest/, a stand-in for tests
+prompt/      what the agent is asked, and its reply read into parts
+project/     projects on disk
+config/      the user's settings file
+sample/      an example description, and the made-up replies of -demo
 docs/        living specs
 ```
 
@@ -51,10 +58,19 @@ docs/        living specs
 - Comments say why, briefly.
 - Only what the user accepted, answered or wrote enters the spec.
 
+## Data
+
+- Projects are in `$XDG_DATA_HOME/productmanager/projects/` (else
+  `~/.local/share/`), the user's alone (`0600`): they say what is planned.
+- Settings are in `os.UserConfigDir()/productmanager/settings.json`.
+- What the user wrote goes to the agent on standard input, never in its
+  arguments, which others on the computer can read.
+
 ## Testing
 
 - Use testify: `assert`, and `require` when a test cannot go on.
-- Never call a real AI agent in a test. Use a fake one.
+- Never call a real AI agent in a test. Use `agent/agenttest`.
+- Tests of the app give it a project store of their own (`build`).
 
 ## UI
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	stdimage "image"
 	"strings"
+	"time"
 
 	"github.com/ebitenui/ebitenui"
 	"github.com/ebitenui/ebitenui/image"
@@ -15,6 +16,7 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/help"
 	"github.com/wolfgarnet/pixframe/look"
 	"github.com/wolfgarnet/pixframe/menu"
@@ -22,7 +24,10 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
+	"github.com/wolfgarnet/productmanager/config"
 	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/project"
+	"github.com/wolfgarnet/productmanager/prompt"
 	"github.com/wolfgarnet/productmanager/sample"
 )
 
@@ -65,24 +70,66 @@ type app struct {
 	// specifying says the Specify page is shown rather than Describe.
 	specifying bool
 
-	board *part.Board
-	// rounds are the made-up replies not shown yet, and arriving the parts
-	// of the last still to show, one by one.
-	rounds   [][]part.Part
-	arriving []part.Part
-	wait     int
+	forms *form.Modal
+
+	// settings are the user's, read from settingsPath.
+	settings     config.Settings
+	settingsPath string
+	// demo shows made-up replies: no agent is asked and nothing is saved.
+	demo bool
+
+	store   project.Store
+	project *project.Project
+	board   *part.Board
+	// projects are those on disk, as last listed.
+	projects []*project.Project
+	// saved is the project's file as last written, nil for none; saving is
+	// a save under way, and saveFailed says the last one failed.
+	saved      []byte
+	saving     *saving
+	saveWait   int
+	saveFailed bool
+
+	// asking is the agent's run under way; nil for none. failure is why
+	// the last one failed, until the next.
+	asking  *asking
+	failure string
+	// rounds are the made-up replies not shown yet, in a demo.
+	rounds [][]part.Part
+	// hidden is how many of the last parts still wait to show, one by one.
+	hidden int
+	wait   int
+	now    func() time.Time
 
 	// focusing gets the keys once focusWait ticks have gone.
 	focusing  *editor.Editor
 	focusWait int
 }
 
-// newApp builds the window at a scale, copying to and pasting from a
-// clipboard: the system's, or a test's.
-func newApp(scale float64, clipboard widgets.Clipboard) (*app, error) {
+// options are what the window is built from.
+type options struct {
+	scale float64
+	// clipboard is the system's, or a test's.
+	clipboard    widgets.Clipboard
+	store        project.Store
+	settings     config.Settings
+	settingsPath string
+	demo         bool
+}
+
+// newApp builds the window, on the project last changed.
+func newApp(given options) (*app, error) {
 	palette := daylight
-	result := &app{palette: &palette, board: &part.Board{}, rounds: sample.Rounds()}
+	result := &app{
+		palette: &palette, board: &part.Board{}, now: time.Now,
+		store: given.store, settings: given.settings, settingsPath: given.settingsPath, demo: given.demo,
+	}
+	result.project = &project.Project{}
+	if result.demo {
+		result.rounds = sample.Rounds()
+	}
 	result.theme = look.Live(result.palette)
+	scale := given.scale
 
 	source, err := text.NewGoTextFaceSource(bytes.NewReader(goregular.TTF))
 	if err != nil {
@@ -92,19 +139,22 @@ func newApp(scale float64, clipboard widgets.Clipboard) (*app, error) {
 		return &text.GoTextFace{Source: source, Size: textSize * at}, nil
 	})
 	chrome := result.theme.Chrome()
-	result.kit = widgets.Kit{Theme: chrome, Scale: scale, Scaling: scaling, Clipboard: clipboard}
+	result.kit = widgets.Kit{Theme: chrome, Scale: scale, Scaling: scaling, Clipboard: given.clipboard}
 	result.large = widgets.NewZoom(result.kit)
 	result.large.Set(largeText)
 	result.window = &pixframe.Window{Theme: chrome, Face: result.kit.TextFace(), Scale: scale}
 	result.window.Follow(scaling)
 	result.window.Effect = func() look.Effect { return result.palette.Effect }
-	result.window.SetTitle("Product manager")
 	result.window.Unsaved = result.unsaved
 
 	result.status = status.New(result.kit)
 	result.status.Notices = &result.window.Notices
-	result.status.Right = "Made-up replies: no agent yet · ? for help"
+	result.status.Right = "Saved as you work · ? for help"
+	if result.demo {
+		result.status.Right = "Demo: made-up replies, nothing saved · ? for help"
+	}
 	result.popup = menu.NewPopup(result.kit)
+	result.forms = form.New(result.kit)
 	result.help = help.New(result.kit, keySections)
 	result.menus = menu.New(result.kit, nil)
 
@@ -129,22 +179,38 @@ func newApp(scale float64, clipboard widgets.Clipboard) (*app, error) {
 	result.menus.Register(result.window)
 	result.popup.Register(result.window)
 	result.help.Register(result.window)
+	result.forms.Register(result.window)
 	result.window.AddKeyTaker(func() bool { return result.focused() != nil })
 	result.window.AddEscape(result.escape)
 	result.window.AddOpener(result.keys)
 	result.window.AddPoll(result.poll)
+	if !result.demo {
+		result.list()
+		if len(result.projects) > 0 {
+			result.open(result.projects[0].ID)
+			return result, nil
+		}
+		result.project = result.store.New(result.now())
+	}
 	result.show(false)
 	return result, nil
 }
 
-// unsaved names what closing would lose: nothing is kept on disk yet.
+// unsaved names what closing would lose: all of a demo, and otherwise only
+// what couldn't be saved.
 func (app *app) unsaved() []string {
+	if app.saveFailed {
+		return []string{app.project.Name()}
+	}
 	written := strings.TrimSpace(app.describe.editor.GetText())
-	if len(app.board.Parts) == 0 && (written == "" || written == strings.TrimSpace(sample.Description)) {
+	if !app.demo || len(app.board.Parts) == 0 && (written == "" || written == strings.TrimSpace(sample.Description)) {
 		return nil
 	}
-	return []string{"This project (saving comes in a later phase)"}
+	return []string{"This demo"}
 }
+
+// settling says the reply is whole and shown: its parts can be judged.
+func (app *app) settling() bool { return app.asking == nil && app.hidden == 0 }
 
 // show shows the Specify page, or Describe.
 func (app *app) show(specifying bool) {
@@ -154,6 +220,7 @@ func (app *app) show(specifying bool) {
 	if specifying {
 		app.body.AddChild(app.specify.container)
 	} else {
+		app.describe.rebuild()
 		app.body.AddChild(app.describe.container)
 	}
 	app.refresh()
@@ -165,11 +232,14 @@ func (app *app) refresh() {
 	app.strip.AddChild(app.makeStrip())
 	app.specify.rebuild()
 	app.menus.SetMenus(app.menuList())
+	app.window.SetTitle(app.project.Name() + " — Product manager")
 	settled, total := app.board.Progress()
 	switch {
+	case app.asking != nil:
+		app.status.Left = "The agent is working"
 	case total == 0:
 		app.status.Left = "Nothing asked yet"
-	case app.board.Ready() && len(app.arriving) == 0:
+	case app.board.Ready() && app.settling():
 		app.status.Left = fmt.Sprintf("Every question and decision is settled · %d of %d parts", settled, total)
 	default:
 		app.status.Left = fmt.Sprintf("%d of %d settled · %s and %s open", settled, total,
@@ -198,62 +268,59 @@ func (app *app) switchTheme() {
 	app.refresh()
 }
 
-// send sends the description, or the round: here, the next made-up reply
-// begins to arrive.
+// send sends the description, or the round.
 func (app *app) send() {
 	switch {
-	case len(app.arriving) > 0:
-		app.window.Notices.Notify("The reply is still arriving")
-		return
+	case !app.settling():
+		app.window.Notices.Notify("The reply is still on its way")
 	case len(app.board.Parts) > 0 && !app.specifying:
 		app.show(true)
-		return
 	case strings.TrimSpace(app.describe.editor.GetText()) == "":
 		app.window.Notices.Notify("Write a few words first, or fill in the example")
-		return
-	case app.specifying && app.board.Unsent() == 0:
+	case app.demo:
+		app.sendDemo()
+	case len(app.board.Parts) > 0:
+		app.window.Notices.Notify("Sending rounds " + laterPhase)
+	default:
+		app.ask(prompt.First(app.describe.editor.GetText()))
+		app.show(true)
+	}
+}
+
+// laterPhase says what isn't built yet.
+const laterPhase = "comes in the next phase. What you settle is kept until then."
+
+// sendDemo shows the next made-up reply.
+func (app *app) sendDemo() {
+	if len(app.board.Parts) > 0 && app.board.Unsent() == 0 {
 		app.window.Notices.Notify("Settle or change something first: there is nothing new to send")
 		return
 	}
 	app.board.Sent()
+	app.show(true)
 	if len(app.rounds) == 0 {
 		app.window.Notices.Notify("The made-up agent has nothing more to add")
-	} else {
-		app.arriving, app.rounds = app.rounds[0], app.rounds[1:]
-	}
-	app.show(true)
-}
-
-// restart begins the project again, asking first.
-func (app *app) restart() {
-	begin := func() {
-		app.board, app.rounds, app.arriving = &part.Board{}, sample.Rounds(), nil
-		app.specify.reset()
-		app.describe.editor.SetText("")
-		app.show(false)
-	}
-	if app.unsaved() == nil {
-		begin()
+		app.refresh()
 		return
 	}
-	app.window.Ask(widgets.Question{
-		Title: "Start again?", Text: "The description, the parts and the spec are cleared.",
-		Yes: "Clear", No: "Keep", Risky: true,
-	}, begin)
+	reply := prompt.Reply{Title: sample.Title, Parts: app.rounds[0]}
+	app.rounds = app.rounds[1:]
+	app.receive(reply)
 }
 
 // poll runs every tick: parts arrive, an editor gets its keys, and one
 // pressed outside gives them back.
 func (app *app) poll() {
-	if len(app.arriving) > 0 {
+	app.pollAgent()
+	if app.hidden > 0 {
 		if app.wait++; app.wait >= revealTicks {
 			app.wait = 0
-			app.board.Add(app.arriving[0])
-			app.arriving = app.arriving[1:]
+			app.hidden--
 			app.specify.arrived()
 			app.refresh()
 		}
 	}
+	app.pollSaving()
 	if app.focusing != nil {
 		if app.focusWait--; app.focusWait <= 0 {
 			app.focusing.Focus(true)
@@ -330,12 +397,12 @@ func (app *app) makeStrip() *widget.Container {
 			widget.TextOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Position: widget.RowLayoutPositionCenter})),
 		))
 	}
-	begun := len(app.board.Parts) > 0 || len(app.arriving) > 0
+	begun := len(app.board.Parts) > 0
 	describe, specify := "Describe", "Specify"
 	if begun {
 		describe = "√ Describe"
 	}
-	if app.board.Ready() && len(app.arriving) == 0 {
+	if app.board.Ready() && app.settling() {
 		specify = "√ Specify"
 	}
 	step(describe, "What the app is, in your words", !app.specifying, false)

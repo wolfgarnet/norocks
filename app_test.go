@@ -25,7 +25,17 @@ func (clipboard *recorder) Read() (string, error)    { return clipboard.text, ni
 
 func newTestApp(t *testing.T) *app {
 	t.Helper()
-	made, err := newApp(1, &recorder{})
+	return build(t, options{demo: true})
+}
+
+// build makes the app, its projects in a folder of the test's own.
+func build(t *testing.T, given options) *app {
+	t.Helper()
+	given.scale, given.clipboard = 1, &recorder{}
+	if given.store.Folder == "" {
+		given.store.Folder = t.TempDir()
+	}
+	made, err := newApp(given)
 	require.NoError(t, err)
 	return made
 }
@@ -54,7 +64,7 @@ func specified(t *testing.T) *app {
 func arrive(t *testing.T, app *app) {
 	t.Helper()
 	for range 1000 {
-		if len(app.arriving) == 0 {
+		if app.settling() {
 			tick(t, app, 1280, 820)
 			return
 		}
@@ -104,7 +114,7 @@ func TestTheReplyArrivesInParts(t *testing.T) {
 	app.describe.editor.SetText("An app")
 	app.send()
 	assert.True(t, app.specifying)
-	assert.Empty(t, app.board.Parts, "one by one")
+	assert.Empty(t, app.specify.shown, "one by one")
 	arrive(t, app)
 	assert.Len(t, app.specify.shown, len(sample.Rounds()[0]))
 	assert.Equal(t, "question-approve", app.specify.picked, "the first that asks something")
@@ -169,7 +179,7 @@ func TestTheNextRoundFollowsASend(t *testing.T) {
 	app := specified(t)
 	first := len(app.board.Parts)
 	app.send()
-	assert.Empty(t, app.arriving, "nothing changed, nothing sent")
+	assert.Len(t, app.board.Parts, first, "nothing changed, nothing sent")
 	click(t, app, "decision-offline", "Accept")
 	app.send()
 	arrive(t, app)
@@ -233,7 +243,7 @@ func TestUnsavedWorkIsNamed(t *testing.T) {
 	app := newTestApp(t)
 	assert.Empty(t, app.unsaved())
 	app.describe.editor.SetText("An app")
-	assert.NotEmpty(t, app.unsaved())
+	assert.NotEmpty(t, app.unsaved(), "a demo is never saved")
 }
 
 // TestColoursRead checks text against what it is drawn on, by the WCAG

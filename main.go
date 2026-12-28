@@ -4,6 +4,7 @@
 package main
 
 import (
+	"flag"
 	"log"
 	"os"
 	"path/filepath"
@@ -13,24 +14,47 @@ import (
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/clip"
 	"github.com/wolfgarnet/pixframe/crash"
+
+	"github.com/wolfgarnet/productmanager/config"
+	"github.com/wolfgarnet/productmanager/project"
 )
 
-const appName = "productmanager"
-
 func main() {
-	app, err := newApp(ebiten.Monitor().DeviceScaleFactor(), clip.Open())
+	demo := flag.Bool("demo", false, "show made-up replies: no agent is asked and nothing is saved")
+	flag.Parse()
+
+	path, err := config.Path()
 	if err != nil {
 		log.Fatal(err)
 	}
+	settings, settingsErr := config.Load(path)
+	store, err := project.DefaultStore(config.AppName)
+	if err != nil {
+		log.Fatal(err)
+	}
+	app, err := newApp(options{
+		scale: ebiten.Monitor().DeviceScaleFactor(), clipboard: clip.Open(),
+		store: store, settings: settings, settingsPath: path, demo: *demo,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if settingsErr != nil {
+		app.window.Notices.SetProblem(sentence(settingsErr.Error()) + ". Using the defaults.")
+	}
 	// With no cache folder, a crash's report goes to stderr.
 	if cache, err := os.UserCacheDir(); err == nil {
-		crash.SetDirectory(filepath.Join(cache, appName, "crashes"))
+		crash.SetDirectory(filepath.Join(cache, config.AppName, "crashes"))
 	}
 	app.window.GuardCrashes()
 	ebiten.SetWindowSize(1280, 820)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	pixframe.SetIcon(appIcon())
-	if err := ebiten.RunGameWithOptions(app.window, &ebiten.RunGameOptions{X11ClassName: appName}); err != nil {
-		log.Fatal(err)
+	runErr := ebiten.RunGameWithOptions(app.window, &ebiten.RunGameOptions{X11ClassName: config.AppName})
+	if err := app.close(); err != nil {
+		log.Print(err)
+	}
+	if runErr != nil {
+		log.Fatal(runErr)
 	}
 }

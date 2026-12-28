@@ -34,6 +34,7 @@ var keySections = []help.Section{
 	{Name: "Window", Keys: []help.Key{
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
 		{Key: "Ctrl+1, Ctrl+2", Does: "Describe, Specify"},
+		{Key: "Ctrl+N", Does: "new project; the one on show is kept"},
 		{Key: "Ctrl+T", Does: "switch between light and dark"},
 		{Key: "? or F1", Does: "this page"},
 		{Key: "Ctrl+Q", Does: "quit"},
@@ -54,6 +55,8 @@ func (app *app) keys(typing bool) {
 		app.show(true)
 	case keys.ControlPressed(ebiten.KeyT):
 		app.switchTheme()
+	case keys.ControlPressed(ebiten.KeyN) && !app.demo:
+		app.newProject()
 	case controlHeld() || !app.specifying:
 	default:
 		for _, key := range partKeys() {
@@ -107,10 +110,13 @@ func (app *app) menuList() []menu.Menu {
 	action := func(name string, key string, run func()) menu.Item {
 		return menu.Action(pixframe.Action{Name: name, Key: key, Run: run})
 	}
-	return []menu.Menu{
+	list := []menu.Menu{
 		{Name: "&Project", Items: []menu.Item{
 			action("Send", "Ctrl+Enter", app.send),
-			action("Start again…", "", app.restart),
+			menu.Separator,
+			action("New project", "Ctrl+N", app.newProject),
+			{Name: "Open", Items: app.openItems()},
+			action("Rename…", "", app.rename),
 			menu.Separator,
 			action("Quit", "Ctrl+Q", app.window.Quit),
 		}},
@@ -123,6 +129,10 @@ func (app *app) menuList() []menu.Menu {
 		}},
 		{Name: "&Help", Items: []menu.Item{action("Keys", "?", app.help.Open)}},
 	}
+	if app.demo {
+		list[0].Items = []menu.Item{action("Send", "Ctrl+Enter", app.send), action("Quit", "Ctrl+Q", app.window.Quit)}
+	}
+	return list
 }
 
 func (app *app) partItems() []menu.Item {
