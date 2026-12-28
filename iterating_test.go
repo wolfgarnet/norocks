@@ -17,7 +17,7 @@ import (
 func begun(t *testing.T) *app {
 	t.Helper()
 	fake, _ := agenttest.Replies(t, clocks)
-	app := build(t, options{settings: runs(fake), store: project.Store{Folder: t.TempDir()}})
+	app := opened(t, options{settings: runs(fake), store: project.Store{Folder: t.TempDir()}})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	until(t, app, "the first round", app.settling)

@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 9 done, phase 10 begun**. Phases wait for
+Status: **phase 10 built, to be tried**. Phases wait for
 confirmation.
 
 ## Goal
@@ -251,7 +251,7 @@ Only the main package knows the UI, so the rest is tested without a display.
   open parts, the decision log.
 - [x] **Phase 9: Iterations planned.** The agent proposes them; each is
   planned and its decisions settled. Still read-only.
-- [ ] **Phase 10: Iterations built.** A settled plan is built in the mode chosen,
+- [x] **Phase 10: Iterations built.** A settled plan is built in the mode chosen,
   manual, accepting edits or auto, and stops to ask.
 - [ ] **Phase 11: The work reviewed.** The report, the changes in the code, the
   check for decisions no one approved; accepted or sent back.
@@ -525,6 +525,35 @@ a script in the app's place:
   **Push** names the remote and the branch, and is never part of another step.
 - The spec's file is written anew and goes in the same commit.
 
+### Phase 10, as built
+- **The Build page** (Ctrl+7), reached from a settled plan: the mode, where it
+  is built, what the agent says and does, and what it waits for. One build runs
+  at a time in the app.
+- **Manual, Accept edits and Auto** are Claude Code's own, passed to it. The
+  mode can be changed while it works, and shows as the agent confirms it.
+- **A permission** shows the command or the change: allow, allow from now on, or
+  no, with a reason. "From now on" covers what Claude Code suggests, listed on
+  the card, and lasts until the agent ends its turn. It writes nothing to any
+  settings file.
+- **The agent's questions** show as cards, and the answers become answered
+  questions in the plan, so they are in the decision log.
+- **A copy** is a git worktree beside the application's folder, as code may name
+  what lies next to it: `<app>-<iteration>`, on `iteration/<iteration>`.
+- **Stopped, failed or closed,** a build is gone on with in the same session,
+  and the plan is told again as it is then. Once it has ended, more can be said
+  to it.
+- **What changed** is told by git, not by the agent, as files and lines.
+- **Throwing it away** removes the copy and its branch, once confirmed. A build
+  in the application's own folder is left as it is.
+- A folder with no git history can be given one, with an empty first commit.
+- Claude Code keeps the sessions of builds on disk, among the user's others.
+- Not in it: the review, the check for unapproved decisions, commit, merge and
+  push. The agent is told not to commit; in auto, only that keeps it from it.
+- **Not tried yet:** a whole build by the real agent from the app. Its questions,
+  the change of mode, the lasting yes and going on in a session were, one by
+  one, with a script.
+- The project's file is version 9.
+
 ## Open questions
 None now.
 
@@ -556,3 +585,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: phase 10 proposed as three, building, reviewing and keeping.
 - 2026-12-28: the proposal changed: the agent's own modes, as Claude Code has
   them, in place of limits of the app's.
+- 2026-12-28: phase 10 built.

@@ -37,6 +37,8 @@ browse.go    the Code page: the files, the one picked, asking about it
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
 iterate.go   the same page on the iterations and their plans
+building.go  a build under way: starting, answering, stopping, going on
+buildpage.go the Build page
 card.go      a part's card, its actions, what can be asked about it
 keys.go      keys, menus and the help page's text
 pieces.go    wrapped text, flows, buttons, pills, editors
@@ -46,6 +48,7 @@ part/        parts, what can be done with them, the spec from them; no UI
 question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
+build/       a build's record, its copy in git and what changed; no UI
 codebase/    lists and reads the application's files, writes the spec; no UI
 material/    documents and other texts for the agent to go by; no UI
 prompt/      what the agent is asked, and its reply read into parts
@@ -83,10 +86,13 @@ docs/        living specs
   `~/.local/share/`), the user's alone (`0600`): they say what is planned.
 - Settings are in `os.UserConfigDir()/productmanager/settings.json`.
 - Question templates are in `questions.json` beside the settings.
-- The agent reads files only in the application's folder, connected by the
-  user, and only through `--restricted`. Every request goes with it.
+- Outside a build, the agent reads files only in the application's folder,
+  connected by the user, and only through `--restricted`. Every request goes
+  with it.
 - Files that tend to hold secrets (`agent.Unread`) are kept from the agent
   and from the Code page alike.
+- Apart from a build, which runs with the agent's own modes and the user's
+  Claude Code settings (`agent.Begin`), the agent only reads.
 - The app writes one file in the application's folder, the spec, and only
   when the user asks (`codebase.WriteSpec`).
 - What the user wrote goes to the agent on standard input, never in its
@@ -96,7 +102,7 @@ docs/        living specs
 
 - Use testify: `assert`, and `require` when a test cannot go on.
 - Never call a real AI agent in a test. Use `agent/agenttest`.
-- Tests of the app give it a project store of their own (`build`).
+- Tests of the app give it a project store of their own (`opened`).
 
 ## UI
 

@@ -27,11 +27,11 @@ func (clipboard *recorder) Read() (string, error)    { return clipboard.text, ni
 
 func newTestApp(t *testing.T) *app {
 	t.Helper()
-	return build(t, options{demo: true})
+	return opened(t, options{demo: true})
 }
 
 // build makes the app, its projects in a folder of the test's own.
-func build(t *testing.T, given options) *app {
+func opened(t *testing.T, given options) *app {
 	t.Helper()
 	given.scale, given.clipboard = 1, &recorder{}
 	if given.store.Folder == "" {

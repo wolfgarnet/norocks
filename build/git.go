@@ -1,0 +1,205 @@
+package build
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// gitWait is how long git gets.
+const gitWait = 60 * time.Second
+
+// ErrTaken is a folder or a branch there already.
+var ErrTaken = errors.New("it is there already")
+
+// git runs git in a folder.
+func git(folder string, arguments ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), gitWait)
+	defer cancel()
+	command := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=false"}, arguments...)...)
+	command.Dir = folder
+	command.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	var stdout, stderr bytes.Buffer
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		reason, _, _ := strings.Cut(strings.TrimSpace(stderr.String()), "\n")
+		return stdout.String(), fmt.Errorf("git %s: %w: %s", arguments[0], err, reason)
+	}
+	return stdout.String(), nil
+}
+
+// State is how a folder stands with git.
+type State struct {
+	// Repository says it is in one, and Head is the last commit, "" for
+	// none.
+	Repository bool
+	Head       string
+	Branch     string
+	// Uncommitted is how many files differ from the last commit.
+	Uncommitted int
+	top         string
+}
+
+// Look finds how a folder stands with git.
+func Look(folder string) State {
+	var state State
+	top, err := git(folder, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return state
+	}
+	state.Repository, state.top = true, strings.TrimSuffix(top, "\n")
+	if head, err := git(folder, "rev-parse", "--verify", "--quiet", "HEAD"); err == nil {
+		state.Head = strings.TrimSpace(head)
+	}
+	if branch, err := git(folder, "branch", "--show-current"); err == nil {
+		state.Branch = strings.TrimSpace(branch)
+	}
+	if status, err := git(folder, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"); err == nil {
+		state.Uncommitted = strings.Count(status, "\x00")
+	}
+	return state
+}
+
+// Found begins a repository in a folder that is in none, with a first
+// commit that has nothing in it.
+func Found(folder string) error {
+	if !Look(folder).Repository {
+		if _, err := git(folder, "init"); err != nil {
+			return err
+		}
+	}
+	_, err := git(folder, "commit", "--allow-empty", "--only", "-m", "Begin")
+	return err
+}
+
+// Copy makes a worktree of the last commit beside the repository, on a
+// branch of its own. Beside it, as code may name what lies next to it. It
+// says where in it the folder is.
+func Copy(folder string, name string) (tree string, inside string, branch string, err error) {
+	state := Look(folder)
+	if state.Head == "" {
+		return "", "", "", errors.New("there is no commit to copy")
+	}
+	prefix, err := git(folder, "rev-parse", "--show-prefix")
+	if err != nil {
+		return "", "", "", err
+	}
+	branch = "iteration/" + name
+	for count := 2; ; count++ {
+		tree = filepath.Join(filepath.Dir(state.top), filepath.Base(state.top)+"-"+strings.ReplaceAll(strings.TrimPrefix(branch, "iteration/"), "/", "-"))
+		_, missing := os.Lstat(tree)
+		_, known := git(folder, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+		if errors.Is(missing, fs.ErrNotExist) && known != nil {
+			break
+		}
+		if count > 50 {
+			return "", "", "", fmt.Errorf("making a copy at %s: %w", tree, ErrTaken)
+		}
+		branch = "iteration/" + name + "-" + strconv.Itoa(count)
+	}
+	if _, err := git(folder, "worktree", "add", "-b", branch, tree, state.Head); err != nil {
+		return "", "", "", fmt.Errorf("making a copy to build in: %w", err)
+	}
+	inside = filepath.Join(tree, filepath.FromSlash(strings.TrimSuffix(prefix, "\n")))
+	if err := os.MkdirAll(inside, 0o755); err != nil {
+		return "", "", "", fmt.Errorf("making a copy to build in: %w", err)
+	}
+	return tree, inside, branch, nil
+}
+
+// Discard removes a build's copy and its branch, with all that is in them. A
+// build in the application's own folder has none, and nothing is touched.
+func (build *Build) Discard() error {
+	if build.Tree == "" || build.Branch == "" {
+		return nil
+	}
+	if _, err := os.Lstat(build.Tree); err == nil {
+		if _, err := git(build.Source, "worktree", "remove", "--force", build.Tree); err != nil {
+			return fmt.Errorf("removing the copy: %w", err)
+		}
+	} else if _, err := git(build.Source, "worktree", "prune"); err != nil {
+		return fmt.Errorf("removing the copy: %w", err)
+	}
+	if _, err := git(build.Source, "show-ref", "--verify", "--quiet", "refs/heads/"+build.Branch); err != nil {
+		return nil // gone already
+	}
+	if _, err := git(build.Source, "branch", "-D", build.Branch); err != nil {
+		return fmt.Errorf("removing the branch: %w", err)
+	}
+	return nil
+}
+
+// Change is a file that isn't as it was when the build began.
+type Change struct {
+	Path string
+	// How is "new", "changed" or "gone".
+	How string
+}
+
+// Changes are the files changed since the build began, committed or not.
+func (build *Build) Changes() ([]Change, error) {
+	listed, err := git(build.Folder, "diff", "--no-ext-diff", "--no-renames", "--name-status", "-z", "--relative", build.Base, "--", ".")
+	if err != nil {
+		return nil, fmt.Errorf("finding what changed: %w", err)
+	}
+	var changes []Change
+	fields := strings.Split(strings.TrimSuffix(listed, "\x00"), "\x00")
+	for index := 0; index+1 < len(fields); index += 2 {
+		how := map[string]string{"A": "new", "D": "gone"}[fields[index]]
+		if how == "" {
+			how = "changed"
+		}
+		changes = append(changes, Change{Path: fields[index+1], How: how})
+	}
+	fresh, err := git(build.Folder, "ls-files", "-z", "--others", "--exclude-standard", "--", ".")
+	if err != nil {
+		return nil, fmt.Errorf("finding what changed: %w", err)
+	}
+	for each := range strings.SplitSeq(strings.TrimSuffix(fresh, "\x00"), "\x00") {
+		if each != "" {
+			changes = append(changes, Change{Path: each, How: "new"})
+		}
+	}
+	return changes, nil
+}
+
+// freshLimit is the largest new file shown whole, in bytes.
+const freshLimit = 200 << 10
+
+// Diff is a change as lines taken away and added.
+func (build *Build) Diff(change Change) (string, error) {
+	text, err := git(build.Folder, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--relative", build.Base, "--", ":(literal)"+change.Path)
+	if err != nil {
+		return "", fmt.Errorf("reading the changes to %s: %w", change.Path, err)
+	}
+	if text != "" {
+		return text, nil
+	}
+	// One git doesn't know yet.
+	path := filepath.Join(build.Folder, filepath.FromSlash(change.Path))
+	info, err := os.Lstat(path)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("reading %s: %w", change.Path, err)
+	case !info.Mode().IsRegular():
+		return "no plain file\n", nil
+	case info.Size() > freshLimit:
+		return "too large to show\n", nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", change.Path, err)
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		return "not text\n", nil
+	}
+	return "+" + strings.ReplaceAll(strings.TrimSuffix(strings.ToValidUTF8(string(data), "?"), "\n"), "\n", "\n+") + "\n", nil
+}

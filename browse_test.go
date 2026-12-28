@@ -124,7 +124,7 @@ func TestAskingAboutCode(t *testing.T) {
 	assert.True(t, app.box.isOpen(), "the user's own question needs words")
 	app.box.close()
 	require.NoError(t, app.close())
-	again := build(t, options{store: app.store})
+	again := opened(t, options{store: app.store})
 	assert.Equal(t, "func Total", again.project.Answers[0].About.Name)
 }
 

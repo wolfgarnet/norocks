@@ -64,6 +64,8 @@ const (
 	// onReady checks the spec, writes it to the repository, and shows the
 	// decisions made.
 	onReady
+	// onBuild is an iteration being built.
+	onBuild
 )
 
 // app is the window and the project it shows.
@@ -98,6 +100,9 @@ type app struct {
 	talk   *talkWindow
 	reader *reader
 	ready  *readyPage
+	works  *buildPage
+	// working is the build under way; nil for none.
+	working *working
 	// library is what documents are picked from.
 	library library
 
@@ -231,6 +236,7 @@ func newApp(given options) (*app, error) {
 	result.asked = newQuestionsPage(result)
 	result.editing = newTemplatesPage(result)
 	result.browser, result.ready = newCodePage(result), newReadyPage(result)
+	result.works = newBuildPage(result)
 	result.box, result.reader = &askBox{app: result}, &reader{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
@@ -305,6 +311,9 @@ func (app *app) show(page page) {
 		app.body.AddChild(app.browser.container)
 	case onReady:
 		app.body.AddChild(app.ready.container)
+	case onBuild:
+		app.works.look()
+		app.body.AddChild(app.works.container)
 	}
 	app.refresh()
 }
@@ -317,6 +326,7 @@ func (app *app) refresh() {
 	app.asked.rebuild()
 	app.browser.rebuild()
 	app.ready.rebuild()
+	app.works.rebuild()
 	app.talk.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
@@ -440,6 +450,8 @@ func (app *app) poll() {
 	app.asked.poll()
 	app.editing.poll()
 	app.browser.poll()
+	app.pollBuild()
+	app.works.poll()
 }
 
 // focusSoon gives an editor the keys once the key that opened it has been
@@ -452,6 +464,9 @@ func (app *app) focusSoon(target *editor.Editor) {
 func (app *app) focused() *editor.Editor {
 	if app.describe.editor.IsFocused() {
 		return app.describe.editor
+	}
+	if app.works.editor.IsFocused() {
+		return app.works.editor
 	}
 	if app.box.editor != nil && app.box.editor.IsFocused() {
 		return app.box.editor
@@ -547,6 +562,17 @@ func (app *app) makeStrip() *widget.Container {
 		name = "√ Iterations"
 	}
 	step(name, "What is built, and in which order, each planned before it is built (Ctrl+6)", app.page == onSpecify && scope == part.Listed, func() { app.showScope(part.Listed) })
+	if app.working != nil && app.page != onBuild {
+		arrow()
+		id := app.working.build.Iteration
+		step(app.buildLabel(id), "The iteration being built (Ctrl+7)", len(app.working.waiting) > 0, func() { app.showBuild(id) })
+	}
+	if app.page == onBuild {
+		arrow()
+		step(cut(app.board.ScopeName(app.works.iteration), 40), "Its plan", false, func() { app.showScope(app.works.iteration) })
+		arrow()
+		step(app.buildLabel(app.works.iteration), "", true, func() {})
+	}
 	if app.page == onSpecify && scope != "" && scope != part.Listed {
 		arrow()
 		step(cut(app.board.ScopeName(scope), 40), "Its plan", true, func() { app.showScope(scope) })

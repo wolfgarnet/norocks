@@ -525,6 +525,7 @@ func (app *app) cancelAside(id string) {
 
 // close stops the agent and saves, when the window has closed.
 func (app *app) close() error {
+	app.stopBuild("The app was closed")
 	var running []*asking
 	if app.asking != nil {
 		running = append(running, app.asking)

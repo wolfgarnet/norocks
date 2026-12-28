@@ -121,7 +121,7 @@ func TestTalkingAboutASection(t *testing.T) {
 	assert.Nil(t, answer.Section(0, 1, 0))
 
 	require.NoError(t, app.close())
-	again := build(t, options{store: app.store})
+	again := opened(t, options{store: app.store})
 	assert.Len(t, again.project.Answers[0].Section(0, 1).Thread, 1)
 }
 

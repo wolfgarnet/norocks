@@ -77,9 +77,13 @@ func (page *specifyPage) makeHeading() {
 		return
 	}
 	if app.board.Planned(page.scope) {
-		page.heading.AddChild(app.wrapped(app.kit, "√ The plan is settled. Building it from here isn't possible yet.", theme.Requirement, &page.bar))
+		page.heading.AddChild(app.wrapped(app.kit, "√ The plan is settled: it can be built.", theme.Requirement, &page.bar))
 	}
-	page.heading.AddChild(app.flow(&page.bar, app.kit.FlatButton("◄ All iterations", "Ctrl+6", func() { app.showScope(part.Listed) })))
+	var buttons []widget.PreferredSizeLocateableWidget
+	if app.board.Planned(page.scope) || app.build(page.scope) != nil {
+		buttons = append(buttons, app.button(app.buildLabel(page.scope), "Ctrl+7", theme.Accent, theme.OnKind, func() { app.showBuild(page.scope) }))
+	}
+	page.heading.AddChild(app.flow(&page.bar, append(buttons, app.kit.FlatButton("◄ All iterations", "Ctrl+6", func() { app.showScope(part.Listed) }))...))
 }
 
 // makeBeginning is what an empty scope shows: what comes here, and the
@@ -138,6 +142,9 @@ func (page *specifyPage) iterationButtons(shown *part.Part, kind color.Color) []
 	var buttons []widget.PreferredSizeLocateableWidget
 	if shown.Kind == part.Iteration && (shown.State == part.Accepted || len(app.board.In(shown.ID).Parts) > 0) {
 		buttons = append(buttons, app.button(app.planLabel(shown.ID), "What is done in it, and the decisions it takes", kind, app.palette.OnKind, func() { app.showScope(shown.ID) }))
+	}
+	if shown.Kind == part.Iteration && app.build(shown.ID) != nil {
+		buttons = append(buttons, app.kit.FlatButton(app.buildLabel(shown.ID), "What the agent did, and where", func() { app.showBuild(shown.ID) }))
 	}
 	if !shown.Allows(part.Move) {
 		return buttons

@@ -118,6 +118,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.asked.reset()
 	app.talk.reset()
 	app.browser.reset()
+	app.works.reset()
 	for _, answer := range opened.Answers {
 		for _, turn := range answer.Turns {
 			for index := range turn.Sections {
@@ -142,6 +143,10 @@ func (app *app) use(opened *project.Project, saved []byte) {
 // leave makes sure the project on show can be left: saved, and no agent
 // writing to it.
 func (app *app) leave() bool {
+	if app.working != nil {
+		app.window.Notices.Notify("The agent is building in this project: stop it first")
+		return false
+	}
 	if app.asking != nil || len(app.asides)+len(app.answering)+len(app.talks) > 0 {
 		app.window.Notices.Notify("The agent is working on this project: cancel it first")
 		return false

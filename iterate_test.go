@@ -74,7 +74,7 @@ func TestIterationsAreProposedAndPlanned(t *testing.T) {
 	assert.Contains(t, app.specText(), "| Iteration 1: Show the time | Draw with the system font |")
 
 	require.NoError(t, app.close())
-	again := build(t, options{store: app.store})
+	again := opened(t, options{store: app.store})
 	assert.True(t, again.board.Planned(first))
 	assert.Equal(t, 1, again.changes(part.Listed))
 	again.goToPart(parts[0].ID)

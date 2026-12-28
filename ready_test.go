@@ -106,7 +106,7 @@ func TestWritingTheSpec(t *testing.T) {
 	assert.Equal(t, "mine", string(data))
 
 	require.NoError(t, app.close())
-	again := build(t, options{store: app.store})
+	again := opened(t, options{store: app.store})
 	assert.Equal(t, app.project.Written.Sum, again.project.Written.Sum)
 }
 

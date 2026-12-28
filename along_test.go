@@ -84,7 +84,7 @@ func TestChoosingWhatGoesAlong(t *testing.T) {
 	app.box.close()
 
 	require.NoError(t, app.close())
-	again := build(t, options{store: app.store})
+	again := opened(t, options{store: app.store})
 	assert.Len(t, again.project.Materials, 2)
 	assert.Len(t, again.project.Answers[0].Goes.Materials, 2)
 }

@@ -1,0 +1,85 @@
+// Package build keeps what is done in building an iteration: where it is
+// built, what was said and done, and what changed. It knows nothing of the UI
+// or of any agent.
+package build
+
+import (
+	"strings"
+	"time"
+)
+
+// Kind is what an entry in a build's log is.
+type Kind string
+
+const (
+	// Says is something the agent says, and Did something it does.
+	Says Kind = "says"
+	Did  Kind = "did"
+	// You is something the product manager says, allows, refuses or answers.
+	You Kind = "you"
+	// Problem is something that went wrong.
+	Problem Kind = "problem"
+)
+
+// Entry is a line of the log.
+type Entry struct {
+	Kind Kind   `json:"kind"`
+	Text string `json:"text"`
+	// Detail is all of what was done, and Result how it went.
+	Detail string    `json:"detail,omitempty"`
+	Result string    `json:"result,omitempty"`
+	Failed bool      `json:"failed,omitempty"`
+	When   time.Time `json:"when"`
+	// ID is the agent's, to know how it went by.
+	ID string `json:"id,omitempty"`
+}
+
+// Build is an iteration being built.
+type Build struct {
+	Iteration string `json:"iteration"`
+	// Source is the application's folder, and Folder where the agent works:
+	// the same, or a copy with a branch of its own.
+	Source string `json:"source"`
+	Folder string `json:"folder"`
+	// Tree is the copy's top folder and Branch its branch; "" for none.
+	Tree   string `json:"tree,omitempty"`
+	Branch string `json:"branch,omitempty"`
+	// Base is the commit it began from.
+	Base string `json:"base"`
+	Mode string `json:"mode"`
+	// Session names the agent's conversation; Begun says it knows it.
+	Session string    `json:"session"`
+	Begun   bool      `json:"begun,omitempty"`
+	Started time.Time `json:"started"`
+	Log     []Entry   `json:"log,omitempty"`
+	// Ended says the agent ended its last turn by itself, rather than being
+	// stopped or failing.
+	Ended bool `json:"ended,omitempty"`
+}
+
+// detailLimit is how much is kept of what was done, or came of it.
+const detailLimit = 4000
+
+// Add puts an entry in the log.
+func (build *Build) Add(entry Entry) {
+	entry.Detail, entry.Result = clip(entry.Detail), clip(entry.Result)
+	build.Log = append(build.Log, entry)
+}
+
+// End notes how something done went.
+func (build *Build) End(id string, failed bool, result string) {
+	for index := len(build.Log) - 1; index >= 0; index-- {
+		if each := &build.Log[index]; each.ID == id && each.Kind == Did {
+			each.Failed, each.Result = failed, clip(result)
+			return
+		}
+	}
+}
+
+func clip(text string) string {
+	text = strings.ToValidUTF8(text, "?")
+	if letters := []rune(text); len(letters) > detailLimit {
+		return string(letters[:detailLimit]) + "\n… the rest is left out here"
+	}
+	return text
+}

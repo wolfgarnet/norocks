@@ -16,6 +16,7 @@ import (
 
 	"github.com/wolfgarnet/pixframe/atomicfile"
 
+	"github.com/wolfgarnet/productmanager/build"
 	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/question"
@@ -23,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 8
+const version = 9
 
 const fileName = "project.json"
 
@@ -58,6 +59,10 @@ type Project struct {
 	NoPicking bool `json:"no_picking,omitempty"`
 	// Written is the spec as last written to the application's folder.
 	Written Written `json:"written,omitzero"`
+	// Builds are the iterations built or being built, and Mode how much the
+	// agent does in one without asking, "" for its asking for everything.
+	Builds []*build.Build `json:"builds,omitempty"`
+	Mode   string         `json:"mode,omitempty"`
 	// Answers are what was asked outside the spec, the oldest first.
 	Answers []*question.Answer `json:"answers,omitempty"`
 }
@@ -162,6 +167,7 @@ func (store Store) Load(id string) (*Project, error) {
 		return nil, fmt.Errorf("the project %s: %w", id, ErrNewer)
 	}
 	loaded.Parts = slices.DeleteFunc(loaded.Parts, func(each *part.Part) bool { return each == nil })
+	loaded.Builds = slices.DeleteFunc(loaded.Builds, func(each *build.Build) bool { return each == nil })
 	loaded.Answers = slices.DeleteFunc(loaded.Answers, func(each *question.Answer) bool { return each == nil || len(each.Turns) == 0 })
 	if loaded.Version < 3 {
 		// Until then, parts came only with a reply.

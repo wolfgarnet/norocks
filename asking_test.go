@@ -43,7 +43,7 @@ func until(t *testing.T, app *app, what string, holds func() bool) {
 func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 	fake, folder := agenttest.Replies(t, clocks)
 	store := project.Store{Folder: t.TempDir()}
-	app := build(t, options{store: store, settings: runs(fake)})
+	app := opened(t, options{store: store, settings: runs(fake)})
 	assert.False(t, app.page == onSpecify)
 	app.describe.editor.SetText("Shows the time in two cities")
 	app.send()
@@ -64,7 +64,7 @@ func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 	assert.Empty(t, app.unsaved())
 	require.NoError(t, app.close())
 
-	again := build(t, options{store: store, settings: runs(fake)})
+	again := opened(t, options{store: store, settings: runs(fake)})
 	assert.True(t, again.page == onSpecify, "the last project opens")
 	assert.Equal(t, "Shows the time in two cities", again.describe.editor.GetText())
 	assert.Equal(t, app.specify.document.Source(), again.specify.document.Source())
@@ -74,7 +74,7 @@ func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 
 func TestAFailureSaysWhyAndCanBeTriedAgain(t *testing.T) {
 	broken, _ := agenttest.Script(t, "echo 'no connection' >&2; exit 1")
-	app := build(t, options{settings: runs(broken)})
+	app := opened(t, options{settings: runs(broken)})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	until(t, app, "the failure", func() bool { return app.asking == nil })
@@ -94,7 +94,7 @@ func TestAFailureSaysWhyAndCanBeTriedAgain(t *testing.T) {
 }
 
 func TestAMissingAgentSaysWhatToDo(t *testing.T) {
-	app := build(t, options{settings: runs(agent.Settings{Command: []string{"no-such-agent-here"}}), settingsPath: "/somewhere/settings.json"})
+	app := opened(t, options{settings: runs(agent.Settings{Command: []string{"no-such-agent-here"}}), settingsPath: "/somewhere/settings.json"})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	until(t, app, "the failure", func() bool { return app.asking == nil })
@@ -104,7 +104,7 @@ func TestAMissingAgentSaysWhatToDo(t *testing.T) {
 
 func TestCancellingChangesNothing(t *testing.T) {
 	slow, _ := agenttest.Script(t, agenttest.Lines(t, agenttest.Partial(`{"title":"T","parts":[{"title":"The first part"}`))+"sleep 30")
-	app := build(t, options{settings: runs(slow)})
+	app := opened(t, options{settings: runs(slow)})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	until(t, app, "a title", func() bool {
@@ -127,7 +127,7 @@ func TestCancellingChangesNothing(t *testing.T) {
 
 func TestClosingStopsTheAgent(t *testing.T) {
 	slow, _ := agenttest.Script(t, "sleep 30")
-	app := build(t, options{settings: runs(slow)})
+	app := opened(t, options{settings: runs(slow)})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	started := time.Now()
@@ -139,7 +139,7 @@ func TestClosingStopsTheAgent(t *testing.T) {
 }
 
 func TestSavingAsYouWork(t *testing.T) {
-	app := build(t, options{})
+	app := opened(t, options{})
 	for range 3 * saveTicks {
 		app.poll()
 	}
@@ -165,7 +165,7 @@ func TestSavingAsYouWork(t *testing.T) {
 func TestAFailedSaveStaysOnShow(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file")
 	require.NoError(t, os.WriteFile(file, nil, 0o600))
-	app := build(t, options{store: project.Store{Folder: filepath.Join(t.TempDir(), "projects")}})
+	app := opened(t, options{store: project.Store{Folder: filepath.Join(t.TempDir(), "projects")}})
 	good := app.store
 	app.store = project.Store{Folder: file}
 	app.describe.editor.SetText("First")
@@ -182,7 +182,7 @@ func TestAFailedSaveStaysOnShow(t *testing.T) {
 
 func TestRenaming(t *testing.T) {
 	fake, _ := agenttest.Replies(t, clocks)
-	app := build(t, options{settings: runs(fake)})
+	app := opened(t, options{settings: runs(fake)})
 	app.rename()
 	for _, character := range "Mine" {
 		app.forms.Typed(character)

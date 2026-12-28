@@ -25,7 +25,7 @@ const cause = `{"sections":[{"title":"What happened","body":"It **stopped**."},{
 func asker(t *testing.T, reply string) (*app, string) {
 	t.Helper()
 	fake, folder := agenttest.Replies(t, reply)
-	return build(t, options{settings: runs(fake), store: project.Store{Folder: t.TempDir()}, questionsPath: filepath.Join(t.TempDir(), "questions.json")}), folder
+	return opened(t, options{settings: runs(fake), store: project.Store{Folder: t.TempDir()}, questionsPath: filepath.Join(t.TempDir(), "questions.json")}), folder
 }
 
 // fillIn writes in the box of a starred question and sends it.
@@ -82,7 +82,7 @@ func TestExplainingAnError(t *testing.T) {
 	assert.Empty(t, app.board.Parts, "the spec is another matter")
 
 	require.NoError(t, app.close())
-	again := build(t, options{store: app.store})
+	again := opened(t, options{store: app.store})
 	assert.Equal(t, code, again.project.Folder)
 	assert.Len(t, again.project.Answers, 1)
 }
@@ -192,7 +192,7 @@ func TestEditingTheQuestions(t *testing.T) {
 func TestAQuestionsFileThatCantBeReadIsLeftAlone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "questions.json")
 	require.NoError(t, os.WriteFile(path, []byte("{mine"), 0o600))
-	app := build(t, options{questionsPath: path})
+	app := opened(t, options{questionsPath: path})
 	app.show(onTemplates)
 	app.editing.title.SetText("Changed")
 	require.NoError(t, app.saveQuestions())
