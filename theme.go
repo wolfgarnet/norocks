@@ -17,6 +17,8 @@ type colours struct {
 	Requirement color.Color
 	Risk        color.Color
 	Note        color.Color
+	Iteration   color.Color
+	Step        color.Color
 	// OnKind is text on a kind's colour.
 	OnKind color.Color
 }
@@ -26,7 +28,7 @@ func (theme *colours) Chrome() *look.Theme { return &theme.Theme }
 
 // kind is a kind's colour.
 func (theme *colours) kind(kind part.Kind) color.Color {
-	return [...]color.Color{theme.Question, theme.Decision, theme.Requirement, theme.Risk, theme.Note}[kind]
+	return [...]color.Color{theme.Question, theme.Decision, theme.Requirement, theme.Risk, theme.Note, theme.Iteration, theme.Step}[kind]
 }
 
 func hex(value uint32) color.NRGBA {
@@ -39,7 +41,7 @@ var daylight = func() colours {
 	theme := colours{
 		Theme:    look.Light,
 		Question: hex(0x1769d2), Decision: hex(0x8a3fd1), Requirement: hex(0x0b7049),
-		Risk: hex(0xb5391a), Note: hex(0x8a6200), OnKind: hex(0xffffff),
+		Risk: hex(0xb5391a), Note: hex(0x8a6200), Iteration: hex(0x0a6880), Step: hex(0x4b57a6), OnKind: hex(0xffffff),
 	}
 	theme.Background = hex(0xf7f5fc)
 	theme.HeaderBackground = hex(0xebe6f8)
@@ -61,7 +63,7 @@ var evening = func() colours {
 	theme := colours{
 		Theme:    look.Dark,
 		Question: hex(0x6cb6ff), Decision: hex(0xc99bff), Requirement: hex(0x5fd6a2),
-		Risk: hex(0xff9270), Note: hex(0xf2c95c), OnKind: hex(0x17112b),
+		Risk: hex(0xff9270), Note: hex(0xf2c95c), Iteration: hex(0x63d2e6), Step: hex(0xaab8ff), OnKind: hex(0x17112b),
 	}
 	theme.Background = hex(0x17132a)
 	theme.HeaderBackground = hex(0x211b3b)

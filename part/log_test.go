@@ -31,7 +31,7 @@ func TestTheDecisionLog(t *testing.T) {
 	document := board.Document("App")
 	assert.Contains(t, document, "# App\n\n**Status:** Written with 2 still open: see Left open.\n")
 	assert.Contains(t, document, "## Left open\n\n- **Requirement:** It is quick\n- **Risk:** It may break\n")
-	assert.Contains(t, document, `| 2026-12-28 | Store in a file \| or two |  |  | The agent proposed it, the product manager accepted it |`)
+	assert.Contains(t, document, `| 2026-12-28 | The spec | Store in a file \| or two |  |  | The agent proposed it, the product manager accepted it |`)
 	assert.Contains(t, document, "Ruled out: Sell it")
 
 	require.NoError(t, board.Reopen("second"))

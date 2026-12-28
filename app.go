@@ -129,6 +129,8 @@ type app struct {
 	// the last one failed, until the next.
 	asking  *asking
 	failure string
+	// failedIn is the scope of the round that failed.
+	failedIn string
 	// asides are what is asked about parts, and failures what got no
 	// reply, by the part's ID.
 	asides   map[string]*asking
@@ -318,17 +320,18 @@ func (app *app) refresh() {
 	app.talk.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
-	settled, total := app.board.Progress()
+	within := app.board.In(app.scope())
+	settled, total := within.Progress()
 	switch {
 	case app.asking != nil:
 		app.status.Left = "The agent is working"
 	case total == 0:
 		app.status.Left = "Nothing asked yet"
-	case app.board.Ready() && app.settling():
+	case within.Ready() && app.settling():
 		app.status.Left = fmt.Sprintf("Every question and decision is settled · %d of %d parts", settled, total)
 	default:
 		app.status.Left = fmt.Sprintf("%d of %d settled · %s and %s open", settled, total,
-			counted(app.board.Waiting(part.Question), "question"), counted(app.board.Waiting(part.Decision), "decision"))
+			counted(within.Waiting(part.Question), "question"), counted(within.Waiting(part.Decision), "decision"))
 	}
 }
 
@@ -358,40 +361,55 @@ func (app *app) switchTheme() {
 
 // send sends the description, or the round.
 func (app *app) send() {
-	begun := app.project.Begun
+	begun, scope := app.project.Begun, app.scope()
 	switch {
 	case !app.settling():
 		app.window.Notices.Notify("The reply is still on its way")
 	case strings.TrimSpace(app.describe.editor.GetText()) == "":
 		app.window.Notices.Notify("Write a few words first, or fill in the example")
 	case begun && app.page != onSpecify && !app.redescribed():
-		app.show(onSpecify)
-	case begun && app.changes() == 0:
+		app.showScope("")
+	case scope != "" && len(app.board.In("").Parts) == 0:
+		app.window.Notices.Notify("There is no spec to build from yet")
+	case scope != "" && scope != part.Listed && !app.accepted(scope):
+		app.window.Notices.Notify("Accept the iteration first: then it can be planned")
+	case scope == "" && begun && app.changes("") == 0:
 		app.window.Notices.Notify("Settle or change something first: there is nothing new to send")
 	case app.specify.writing != nil:
 		app.window.Notices.Notify("Finish what you are writing first, or press Escape")
 	case len(app.asides) > 0:
 		app.window.Notices.Notify("The agent is working on a part: wait for it, or cancel it")
 	case app.demo:
-		app.sendDemo()
+		app.sendDemo(scope)
 	default:
-		app.startRound()
-		app.show(onSpecify)
+		app.startRound(scope)
+		app.showScope(scope)
 	}
 }
 
 // sendDemo shows the next made-up reply.
-func (app *app) sendDemo() {
-	app.board.Send()
+func (app *app) sendDemo(scope string) {
+	app.board.Send(scope)
 	app.board.Sent(true)
+	if scope != "" {
+		reply := prompt.Reply{}
+		if len(app.board.In(scope).Parts) == 0 {
+			reply.Parts = sample.Iterations()
+			if scope != part.Listed {
+				reply.Parts = sample.Plan(scope)
+			}
+		}
+		app.receive(reply, scope)
+		return
+	}
 	app.project.Sent, app.project.Begun = app.describe.editor.GetText(), true
-	app.show(onSpecify)
+	app.showScope("")
 	reply := prompt.Reply{Title: sample.Title}
 	if len(app.rounds) > 0 {
 		reply.Parts = app.rounds[0]
 		app.rounds = app.rounds[1:]
 	}
-	app.receive(reply)
+	app.receive(reply, "")
 }
 
 // poll runs every tick: parts arrive, an editor gets its keys, and one
@@ -478,8 +496,7 @@ func (app *app) escape() bool {
 	return app.page == onCode && app.browser.stopFinding()
 }
 
-// makeStrip is the project's steps, the one shown lit; the iterations are
-// dim until they can be begun.
+// makeStrip is the project's steps, the one shown lit.
 func (app *app) makeStrip() *widget.Container {
 	theme := app.palette
 	row := widget.NewContainer(
@@ -489,12 +506,12 @@ func (app *app) makeStrip() *widget.Container {
 			widget.RowLayoutOpts.Padding(app.kit.Insets(16, 16, 8, 8)),
 		)),
 	)
-	step := func(label string, tip string, lit bool, opens page) {
+	step := func(label string, tip string, lit bool, run func()) {
 		fill, ink := theme.HeaderBackground, theme.Text
 		if lit {
 			fill, ink = theme.Accent, theme.OnKind
 		}
-		row.AddChild(app.button(label, tip, fill, ink, func() { app.show(opens) }))
+		row.AddChild(app.button(label, tip, fill, ink, run))
 	}
 	arrow := func() {
 		row.AddChild(widget.NewText(
@@ -507,27 +524,32 @@ func (app *app) makeStrip() *widget.Container {
 	if begun {
 		describe = "√ Describe"
 	}
-	if app.board.Ready() && app.settling() {
+	if app.board.In("").Ready() && app.settling() {
 		specify = "√ Specify"
 	}
-	step(describe, "What the app is, in your words", app.page == onDescribe, onDescribe)
+	step(describe, "What the app is, in your words", app.page == onDescribe, func() { app.show(onDescribe) })
 	arrow()
-	step(specify, "The reply in parts, and the spec that grows from them", app.page == onSpecify, onSpecify)
+	step(specify, "The reply in parts, and the spec that grows from them", app.page == onSpecify && app.specify.scope == "", func() { app.showScope("") })
 	ready := "Ready"
 	if app.specWritten() {
 		ready = "√ Ready"
 	}
 	arrow()
-	step(ready, "What is still open, the spec in the repository, and every decision made (Ctrl+5)", app.page == onReady, onReady)
-	for index, name := range sample.Iterations {
+	step(ready, "What is still open, the spec in the repository, and every decision made (Ctrl+5)", app.page == onReady, func() { app.show(onReady) })
+	arrow()
+	scope, iterations := app.specify.scope, app.board.Iterations()
+	planned := len(iterations) > 0
+	for _, each := range iterations {
+		planned = planned && app.board.Planned(each.ID)
+	}
+	name := "Iterations"
+	if planned {
+		name = "√ Iterations"
+	}
+	step(name, "What is built, and in which order, each planned before it is built (Ctrl+6)", app.page == onSpecify && scope == part.Listed, func() { app.showScope(part.Listed) })
+	if app.page == onSpecify && scope != "" && scope != part.Listed {
 		arrow()
-		row.AddChild(widget.NewText(
-			widget.TextOpts.Text(fmt.Sprintf("%d  %s", index+1, name), app.kit.TextFace(), theme.Dim),
-			widget.TextOpts.WidgetOpts(
-				widget.WidgetOpts.LayoutData(widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}),
-				widget.WidgetOpts.ToolTip(app.kit.Tooltip("Iterations begin once the spec is ready. They come in a later phase.")),
-			),
-		))
+		step(cut(app.board.ScopeName(scope), 40), "Its plan", true, func() { app.showScope(scope) })
 	}
 	return row
 }

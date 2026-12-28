@@ -36,6 +36,7 @@ templates.go the page where the questions are changed
 browse.go    the Code page: the files, the one picked, asking about it
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
+iterate.go   the same page on the iterations and their plans
 card.go      a part's card, its actions, what can be asked about it
 keys.go      keys, menus and the help page's text
 pieces.go    wrapped text, flows, buttons, pills, editors
@@ -72,6 +73,8 @@ docs/        living specs
 - Comments say why, briefly.
 - Only what the user accepted, answered or wrote enters the spec. A change
   the agent wants to make is a `part.Proposal` until the user takes it.
+- A part belongs to a scope: the spec, the list of iterations or a plan.
+  Look at one with `board.In(scope)`; change through the whole board.
 - A change to the board goes through `app.change`, so it can be undone.
 
 ## Data

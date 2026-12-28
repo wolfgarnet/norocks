@@ -26,8 +26,23 @@ What it must never do
 - Lose an invoice because the phone had no signal.
 `
 
-// Iterations are the made-up steps after the spec.
-var Iterations = []string{"Write an invoice", "Send it", "Get paid"}
+// Iterations are the made-up list of what to build, in order.
+func Iterations() []part.Part {
+	return []part.Part{
+		{ID: "iteration-write", Kind: part.Iteration, Title: "Write an invoice", Body: "One customer, any number of lines, kept on the phone. Sending comes later.", Why: "It is of use by itself: the invoice can be shown to the customer.", Affects: "Writing an invoice"},
+		{ID: "iteration-send", Kind: part.Iteration, Title: "Send it", Body: "By email, once there is signal, with a number of its own.", Why: "Rests on invoices being there.", Affects: "Sending, invoice numbers"},
+		{ID: "iteration-paid", Kind: part.Iteration, Title: "See what is paid", Body: "A list of what was sent, and a mark for what is paid.", Why: "Needs sent invoices to follow.", Affects: "Payment"},
+	}
+}
+
+// Plan is the made-up plan of any iteration.
+func Plan(id string) []part.Part {
+	return []part.Part{
+		{ID: id + "-store", Kind: part.Decision, Title: "Keep invoices in one file each", Why: "One that is damaged takes no other with it.", Affects: "Everything that reads invoices", Choices: []string{"One database on the phone"}},
+		{ID: id + "-screen", Kind: part.Step, Title: "A screen to do it on", Body: "It opens in under a second."},
+		{ID: id + "-check", Kind: part.Step, Title: "Try it without signal", Body: "Nothing is lost when the phone is turned off halfway."},
+	}
+}
 
 // NoAgent is the reply where nothing was made up.
 const NoAgent = "There is no agent behind this window yet, so nothing answers here. The agent's reply will show in this place, and the part above stays as it is until you change it."

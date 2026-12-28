@@ -24,6 +24,8 @@ type Entry struct {
 	When   time.Time
 	// Out says it was ruled out.
 	Out bool
+	// Scope is where it was decided.
+	Scope string
 	// Under are the parts that came of it, which go when it is reopened.
 	Under []*Part
 }
@@ -33,7 +35,7 @@ type Entry struct {
 func (board *Board) Log() []Entry {
 	var entries []Entry
 	for _, part := range board.Parts {
-		entry := Entry{ID: part.ID, Decided: part.Outcome, About: part.Title, Why: part.Why, Source: part.Source, When: part.When}
+		entry := Entry{ID: part.ID, Decided: part.Outcome, About: part.Title, Why: part.Why, Source: part.Source, When: part.When, Scope: part.Scope}
 		switch {
 		case part.Kind == Decision && part.State == Accepted:
 			entry.By = "The agent proposed it, you accepted it"
@@ -93,7 +95,7 @@ func (board *Board) LeftOpen() []*Part {
 // open, and the decision log.
 func (board *Board) Document(title string) string {
 	heading, body, _ := strings.Cut(board.Spec(title), "\n")
-	open := board.LeftOpen()
+	open := board.In("").LeftOpen()
 	status := "Every question and decision is settled."
 	if len(open) > 0 {
 		status = fmt.Sprintf("Written with %d still open: see Left open.", len(open))
@@ -118,7 +120,7 @@ func (board *Board) Document(title string) string {
 	if len(entries) == 0 {
 		return out.String()
 	}
-	out.WriteString("\n## Decision log\n\n| When | Decided | About | Instead of | Who |\n|---|---|---|---|---|\n")
+	out.WriteString("\n## Decision log\n\n| When | Where | Decided | About | Instead of | Who |\n|---|---|---|---|---|---|\n")
 	for _, each := range entries {
 		when, decided := "", each.Decided
 		if !each.When.IsZero() {
@@ -127,7 +129,7 @@ func (board *Board) Document(title string) string {
 		if each.Out {
 			decided = "Ruled out: " + decided
 		}
-		cells := []string{when, decided, each.About, strings.Join(each.Instead, "; "), strings.ReplaceAll(strings.ReplaceAll(each.By, "You", "The product manager"), "you", "the product manager")}
+		cells := []string{when, board.ScopeName(each.Scope), decided, each.About, strings.Join(each.Instead, "; "), strings.ReplaceAll(strings.ReplaceAll(each.By, "You", "The product manager"), "you", "the product manager")}
 		for index, cell := range cells {
 			cells[index] = strings.ReplaceAll(strings.ReplaceAll(oneLine(cell), `\`, `\\`), "|", `\|`)
 		}

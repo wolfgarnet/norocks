@@ -20,10 +20,11 @@ var keySections = []help.Section{
 		{Key: "↑ ↓", Does: "pick the part before or after"},
 		{Key: "Enter", Does: "accept it, or write an answer"},
 		{Key: "x", Does: "explain it: a list of what to ask"},
+		{Key: "Right click", Does: "begin talking about it with a message, or act on it"},
 		{Key: "t", Does: "talk about it, in a window of its own"},
 		{Key: "p", Does: "write a prompt about this part only"},
 		{Key: "o", Does: "object, with a reason"},
-		{Key: "e", Does: "edit a requirement"},
+		{Key: "e", Does: "edit a requirement, an iteration or a step"},
 		{Key: "y", Does: "let the agent propose an answer to a question"},
 		{Key: "d", Does: "divide it into smaller parts"},
 		{Key: "Delete", Does: "drop it"},
@@ -45,7 +46,7 @@ var keySections = []help.Section{
 	}},
 	{Name: "Window", Keys: []help.Key{
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
-		{Key: "Ctrl+1 to 5", Does: "Describe, Specify, the answers to your questions, the code, Ready"},
+		{Key: "Ctrl+1 to 6", Does: "Describe, Specify, the answers to your questions, the code, Ready, the iterations"},
 		{Key: "Ctrl+R", Does: "recap: what is agreed, and what is still needed"},
 		{Key: "Alt+1 to Alt+9", Does: "the starred questions, in order"},
 		{Key: "Ctrl+N", Does: "new project; the one on show is kept"},
@@ -72,13 +73,15 @@ func (app *app) keys(typing bool) {
 	case keys.ControlPressed(ebiten.KeyDigit1):
 		app.show(onDescribe)
 	case keys.ControlPressed(ebiten.KeyDigit2):
-		app.show(onSpecify)
+		app.showScope("")
 	case keys.ControlPressed(ebiten.KeyDigit3):
 		app.show(onQuestions)
 	case keys.ControlPressed(ebiten.KeyDigit4):
 		app.show(onCode)
 	case keys.ControlPressed(ebiten.KeyDigit5):
 		app.show(onReady)
+	case keys.ControlPressed(ebiten.KeyDigit6):
+		app.showScope(part.Listed)
 	case keys.ControlPressed(ebiten.KeyF) && app.page == onCode:
 		app.focusSoon(app.browser.find)
 	case keys.ControlPressed(ebiten.KeyR):
@@ -165,10 +168,11 @@ func (app *app) menuList() []menu.Menu {
 		{Name: "&Questions", Items: app.questionItems()},
 		{Name: "&View", Items: []menu.Item{
 			action("Describe", "Ctrl+1", func() { app.show(onDescribe) }),
-			action("Specify", "Ctrl+2", func() { app.show(onSpecify) }),
+			action("Specify", "Ctrl+2", func() { app.showScope("") }),
 			action("Answers", "Ctrl+3", func() { app.show(onQuestions) }),
 			action("Code", "Ctrl+4", func() { app.show(onCode) }),
 			action("Ready", "Ctrl+5", func() { app.show(onReady) }),
+			action("Iterations", "Ctrl+6", func() { app.showScope(part.Listed) }),
 			menu.Separator,
 			action("Switch theme", "Ctrl+T", app.switchTheme),
 		}},
@@ -188,6 +192,10 @@ func (app *app) partItems() []menu.Item {
 	var items []menu.Item
 	for _, each := range commandsOf(picked) {
 		items = append(items, menu.Action(pixframe.Action{Name: each.label, Key: each.keyName, Run: func() { app.specify.act(picked.ID, each.action) }}))
+	}
+	if picked.Kind == part.Iteration {
+		items = append(items, menu.Separator)
+		items = append(items, app.specify.iterationItems(picked.ID)...)
 	}
 	items = append(items, menu.Separator, menu.Action(pixframe.Action{Name: "Discuss…", Key: "t", Run: func() { app.talk.open(partTopic(picked.ID)) }}))
 	return append(items, menu.Item{Name: "Explain", Items: app.specify.promptItems(picked.ID)})

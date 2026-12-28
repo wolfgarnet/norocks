@@ -2,6 +2,7 @@ package main
 
 import (
 	stdimage "image"
+	"slices"
 	"testing"
 
 	"github.com/ebitenui/ebitenui/event"
@@ -261,7 +262,7 @@ func TestColoursRead(t *testing.T) {
 		assert.GreaterOrEqual(t, contrast(theme.Text, theme.Background), 4.5, name)
 		assert.GreaterOrEqual(t, contrast(theme.Dim, theme.Background), 4.5, name)
 		assert.GreaterOrEqual(t, contrast(theme.OnKind, theme.Accent), 4.5, name)
-		for _, kind := range part.Kinds {
+		for _, kind := range append(slices.Clone(part.Kinds), part.Iteration, part.Step) {
 			fill := mix(theme.kind(kind), theme.Raised, 0.10)
 			assert.GreaterOrEqual(t, contrast(theme.OnKind, theme.kind(kind)), 4.5, "%s: on %s", name, kind)
 			assert.GreaterOrEqual(t, contrast(theme.kind(kind), fill), 4.5, "%s: %s on its card", name, kind)

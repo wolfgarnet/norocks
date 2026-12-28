@@ -35,6 +35,7 @@ const (
 	Ask
 	Use
 	Refuse
+	Move
 )
 
 // Allows says whether an action applies to a part as it is now.
@@ -55,7 +56,7 @@ func (part *Part) Allows(action Action) bool {
 	case Divide:
 		return waiting && part.Kind != Note
 	case Accept:
-		return waiting && (part.Kind == Decision || part.Kind == Requirement || part.Kind == Risk)
+		return waiting && (part.Kind == Decision || part.Kind == Risk || part.states())
 	case Choose, Answer:
 		if action == Choose && len(part.Choices) == 0 {
 			return false
@@ -64,11 +65,19 @@ func (part *Part) Allows(action Action) bool {
 	case Delegate:
 		return waiting && part.Kind == Question
 	case Object:
-		return waiting && (part.Kind == Decision || part.Kind == Requirement || part.Kind == Risk)
+		return waiting && (part.Kind == Decision || part.Kind == Risk || part.states())
 	case Edit:
-		return waiting && part.Kind == Requirement
+		return waiting && part.states()
+	case Move:
+		return part.Kind == Iteration && part.Stands()
 	}
 	return false
+}
+
+// states says it says what is to be, in the product manager's words if
+// they like.
+func (part *Part) states() bool {
+	return part.Kind == Requirement || part.Kind == Iteration || part.Kind == Step
 }
 
 // Board is a project's parts, in the order they are shown.
@@ -239,6 +248,11 @@ func (board *Board) Edit(id string, text string) error {
 	if text != found.Title {
 		version := found.Version()
 		version.Title, version.Body = text, ""
+		if found.Kind != Requirement {
+			// Their titles name them elsewhere, so they are kept short.
+			title, body, _ := strings.Cut(text, "\n")
+			version.Title, version.Body = strings.TrimSpace(title), strings.TrimSpace(body)
+		}
 		found.become(version)
 	}
 	return board.settle(id, Edit, Accepted, "")
@@ -265,9 +279,10 @@ func (board *Board) replace(id string, action Action, state State, pieces []Part
 	if err := board.settle(id, action, state, ""); err != nil {
 		return err
 	}
-	at := board.index(id) + 1
+	at, scope := board.index(id)+1, board.Find(id).Scope
 	for offset, piece := range pieces {
 		piece.Parent = id
+		piece.fit(scope)
 		board.insert(at+offset, piece)
 	}
 	return nil
@@ -284,14 +299,21 @@ func (board *Board) Reopen(id string) error {
 }
 
 func (board *Board) removeUnder(id string) {
+	board.remove(func(each *Part) bool { return each.Parent == id })
+}
+
+// remove takes parts away with all that came of them, an iteration's plan
+// too.
+func (board *Board) remove(goes func(each *Part) bool) {
 	for _, child := range slices.Clone(board.Parts) {
-		if child.Parent != id {
+		at := board.index(child.ID)
+		if at < 0 || !goes(child) {
 			continue
 		}
-		board.removeUnder(child.ID)
+		board.Parts = slices.Delete(board.Parts, at, at+1)
 		delete(board.unsent, child.ID)
 		delete(board.sending, child.ID)
-		board.Parts = slices.Delete(board.Parts, board.index(child.ID), board.index(child.ID)+1)
+		board.remove(func(each *Part) bool { return each.Parent == child.ID || each.Scope == child.ID })
 	}
 }
 
@@ -428,11 +450,17 @@ func (board *Board) Refuse(id string) error {
 // Unsent is how many parts changed since the last round answered.
 func (board *Board) Unsent() int { return len(board.Changed()) }
 
-// Send begins a round: what changed so far goes with it, and what changes
-// from now goes with the next.
-func (board *Board) Send() {
+// Send begins a round of a scope: what changed in it so far goes with it,
+// and what changes from now goes with the next.
+func (board *Board) Send(scope string) {
 	board.unsend()
-	board.sending, board.unsent = board.unsent, nil
+	board.sending = map[string]bool{}
+	for id := range board.unsent {
+		if found := board.Find(id); found != nil && found.Scope == scope {
+			board.sending[id] = true
+			delete(board.unsent, id)
+		}
+	}
 }
 
 // Sent ends the round: answered, or not, when what went with it waits again.

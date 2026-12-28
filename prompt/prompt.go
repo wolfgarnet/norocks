@@ -107,6 +107,7 @@ type told struct {
 	ID string `json:"id"`
 	part.Version
 	Kind    part.Kind       `json:"kind"`
+	Belongs string          `json:"belongs_to,omitempty"`
 	State   string          `json:"state"`
 	Outcome string          `json:"outcome,omitempty"`
 	Changed bool            `json:"changed_since_last_round,omitempty"`
@@ -134,7 +135,7 @@ func (project Project) write() string {
 	for _, each := range project.Parts {
 		parts = append(parts, told{
 			ID: each.ID, Version: each.Version(), Kind: each.Kind, State: states[each.State], Outcome: each.Outcome,
-			Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded,
+			Belongs: belongs(each.Scope), Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded,
 		})
 	}
 	data, err := json.MarshalIndent(struct {
@@ -165,6 +166,17 @@ Rules for this round:
 `}, project.Folder)
 }
 
+// belongs says where a part belongs, to the agent: nothing for the spec.
+func belongs(scope string) string {
+	switch scope {
+	case "":
+		return ""
+	case part.Listed:
+		return "the list of iterations"
+	}
+	return "the plan of the iteration " + scope
+}
+
 // about begins a request on one part.
 func about(project Project, id string) string {
 	return project.write() + "\nThis is only about the part with the id " + id + ". The rest is there for context.\n"
@@ -175,7 +187,7 @@ func Explain(project Project, id string, asked string, instructions string) agen
 	if instructions = strings.TrimSpace(instructions); instructions != "" {
 		instructions = "How to answer it: " + instructions + "\n"
 	}
-	return reading(agent.Request{System: system, Schema: answerSchema, Prompt: about(project, id) + `
+	return reading(agent.Request{System: systemOf(project.scope(id)), Schema: schemaOf(answerSchema, project.scope(id)), Prompt: about(project, id) + `
 The product manager asks the question below. Answer it in plain text, in the language it is about, without jargon and no longer than it needs. Propose no changes.
 
 ` + quoted(asked) + instructions}, project.Folder)
@@ -184,7 +196,7 @@ The product manager asks the question below. Answer it in plain text, in the lan
 // Prompt gives the agent the product manager's own words about a part. A
 // change comes back beside the answer, to be used or refused.
 func Prompt(project Project, id string, asked string) agent.Request {
-	return reading(agent.Request{System: system, Schema: promptSchema, Prompt: about(project, id) + `
+	return reading(agent.Request{System: systemOf(project.scope(id)), Schema: schemaOf(promptSchema, project.scope(id)), Prompt: about(project, id) + `
 The product manager writes the message below. Answer it in "answer", in plain text and briefly. If, and only if, the message asks for the part to be different, put the whole new version of the part in "change", of the same kind, and say in "answer" what is different. The product manager sees the old and the new and chooses.
 
 ` + quoted(asked)}, project.Folder)
@@ -192,14 +204,14 @@ The product manager writes the message below. Answer it in "answer", in plain te
 
 // Divide asks for a part cut into smaller ones.
 func Divide(project Project, id string) agent.Request {
-	return reading(agent.Request{System: system, Schema: piecesSchema, Prompt: about(project, id) + `
+	return reading(agent.Request{System: systemOf(project.scope(id)), Schema: schemaOf(piecesSchema, project.scope(id)), Prompt: about(project, id) + `
 Cut this part into 2 to 5 smaller parts that can be settled separately, together saying what it says and nothing more. Keep a requirement's topic. If it is one matter that can't usefully be divided, reply with no parts and say why in "answer".
 `}, project.Folder)
 }
 
 // Propose asks for the agent's own answer to a question, as a decision.
 func Propose(project Project, id string) agent.Request {
-	return reading(agent.Request{System: system, Schema: piecesSchema, Prompt: about(project, id) + `
+	return reading(agent.Request{System: systemOf(project.scope(id)), Schema: schemaOf(piecesSchema, project.scope(id)), Prompt: about(project, id) + `
 The product manager leaves this question to you. Reply with exactly one part: a decision that answers it, with the reason in "why", what it touches in "affects", and the real alternatives in "choices". They will accept it or not.
 `}, project.Folder)
 }

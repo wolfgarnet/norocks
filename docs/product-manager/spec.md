@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 8 done, phase 9 begun**. Phases wait for
+Status: **phase 9 done, phase 10 proposed**. Phases wait for
 confirmation.
 
 ## Goal
@@ -249,7 +249,7 @@ Only the main package knows the UI, so the rest is tested without a display.
   what is presented, recap, and the template's own.
 - [x] **Phase 8: The spec ready.** Written to the repository, the check for
   open parts, the decision log.
-- [ ] **Phase 9: Iterations planned.** The agent proposes them; each is
+- [x] **Phase 9: Iterations planned.** The agent proposes them; each is
   planned and its decisions settled. Still read-only.
 - [ ] **Phase 10: Iterations built.** Building, stopping to ask, the report,
   the check for unapproved decisions; commit and push.
@@ -435,6 +435,31 @@ works from the description to the build.
 - Decisions settled before this phase have no time in the log.
 - The project's file is version 7.
 
+### Phase 9, as built
+- **Iterations and their plans are parts,** each belonging to the spec, the
+  list of iterations or one iteration's plan (`part.Part.Scope`). So they
+  are settled, discussed, divided, undone and sent in rounds as the spec's
+  parts are. Two kinds came: Iteration and Step.
+- **The Iterations page** (Ctrl+6) is the Specify page on other parts, the
+  plan as far as it is settled beside them. An iteration is moved earlier or
+  later, and planned once it is accepted.
+- **Rounds are apart:** what is settled in a plan waits for the plan's own
+  round. A change to something elsewhere, as the spec, is proposed there.
+  With nothing changed, a round asks whether it still fits the spec.
+- **A plan is settled** when a step is accepted, nothing is open, and the
+  agent has answered what was settled last.
+- Going on with the spec partly open is possible, and said.
+- **In the spec's file:** the accepted iterations with their steps, and in the
+  decision log where each decision was made. What is open in a plan isn't
+  counted against the spec.
+- **A right click on a card,** in the spec, a plan or an answer, asked for on
+  2026-12-28: messages to begin a conversation with, as "Explain it more
+  simply", the user's own questions about a part, and what the card's buttons
+  do. The messages it always has are fixed; the rest are the templates.
+- **Folders come first** in the code browser, asked for then too.
+- Not in it: building, so a settled plan leads nowhere yet.
+- The project's file is version 8.
+
 ## Open questions
 1. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
@@ -460,3 +485,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: phase 6 built.
 - 2026-12-28: phase 7 built, what goes along with a question added to it.
 - 2026-12-28: phase 8 built; documents picked for a question, asked for then, added to it.
+- 2026-12-28: phase 9 built; the right-click menu and folders first added.

@@ -50,7 +50,7 @@ func TestARoundCarriesWhatWasSettled(t *testing.T) {
 	sent, err := os.ReadFile(filepath.Join(folder, "prompt"))
 	require.NoError(t, err)
 	assert.Contains(t, string(sent), "People type codes")
-	assert.Zero(t, app.changes())
+	assert.Zero(t, app.changes(""))
 	assert.Equal(t, "Use the names of cities", app.board.Find("part-2").Title, "only proposed")
 	assert.Equal(t, "part-2", app.specify.picked)
 	assert.NotNil(t, app.board.Find("part-4"))
@@ -58,7 +58,7 @@ func TestARoundCarriesWhatWasSettled(t *testing.T) {
 
 	click(t, app, "part-2", "Use the change")
 	assert.Equal(t, "Use names and codes", app.board.Find("part-2").Title)
-	assert.Equal(t, 1, app.changes())
+	assert.Equal(t, 1, app.changes(""))
 	app.steps.Undo()
 	assert.NotNil(t, app.board.Find("part-2").Proposal)
 	click(t, app, "part-2", "Keep it as it is")
@@ -74,7 +74,7 @@ func TestARoundThatFailsKeepsWhatWasToBeSent(t *testing.T) {
 	until(t, app, "the failure", idle(app))
 	tick(t, app, 1280, 820)
 	assert.Contains(t, app.failure, "offline")
-	assert.Equal(t, 1, app.changes())
+	assert.Equal(t, 1, app.changes(""))
 	assert.Len(t, app.specify.shown, 3, "the parts stay on show")
 	assert.NotNil(t, buttons(app.specify.footer)["Try again"])
 }
@@ -87,22 +87,22 @@ func TestNothingMoreIsAnAnswer(t *testing.T) {
 	until(t, app, "the round", idle(app))
 	assert.Empty(t, app.failure)
 	assert.Contains(t, app.window.Notices.Notice(), "Nothing more")
-	assert.Zero(t, app.changes())
+	assert.Zero(t, app.changes(""))
 }
 
 func TestAChangedDescriptionIsARound(t *testing.T) {
 	app := begun(t)
-	assert.Zero(t, app.changes())
+	assert.Zero(t, app.changes(""))
 	app.show(onDescribe)
 	app.describe.editor.SetText("Shows the time and the weather")
-	assert.Equal(t, 1, app.changes())
+	assert.Equal(t, 1, app.changes(""))
 	folder := next(t, app, `{"title":"Two clocks","parts":[{"kind":"question","title":"Which weather?"}]}`)
 	app.send()
 	until(t, app, "the round", idle(app))
 	sent, err := os.ReadFile(filepath.Join(folder, "prompt"))
 	require.NoError(t, err)
 	assert.Contains(t, string(sent), `"description_before": "Shows the time"`)
-	assert.Zero(t, app.changes())
+	assert.Zero(t, app.changes(""))
 }
 
 func TestExplainingAPart(t *testing.T) {
@@ -202,7 +202,7 @@ func TestUndoingWhatWasSettled(t *testing.T) {
 	app.steps.Undo()
 	app.steps.Undo()
 	assert.Equal(t, part.Open, app.board.Find("part-3").State)
-	assert.Zero(t, app.changes())
+	assert.Zero(t, app.changes(""))
 	app.steps.Redo()
 	assert.Equal(t, part.Accepted, app.board.Find("part-3").State)
 }

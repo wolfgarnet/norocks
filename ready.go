@@ -94,13 +94,13 @@ func (page *readyPage) rebuild() {
 	page.cards.RemoveChildren()
 	title := "The spec is ready"
 	switch {
-	case len(app.board.Parts) == 0:
+	case len(app.board.In("").Parts) == 0:
 		title = "There is no spec yet"
-	case !app.board.Ready():
+	case !app.board.In("").Ready():
 		title = "Not ready yet"
 	}
 	page.cards.AddChild(app.wrapped(app.large.Kit(), title, theme.Strong, &page.width))
-	if len(app.board.Parts) > 0 {
+	if len(app.board.In("").Parts) > 0 {
 		page.addCheck()
 		page.addWriting()
 	} else {
@@ -114,21 +114,21 @@ func (page *readyPage) rebuild() {
 func (page *readyPage) addCheck() {
 	app, theme := page.app, page.app.palette
 	edge := theme.Requirement
-	if !app.board.Ready() {
+	if !app.board.In("").Ready() {
 		edge = theme.Question
 	}
 	box := page.box(edge)
 	say := func(text string, ink color.Color) { box.AddChild(app.wrapped(app.kit, text, ink, &page.inside)) }
 	say("The check", theme.Dim)
 	for _, kind := range []part.Kind{part.Question, part.Decision, part.Requirement, part.Risk} {
-		open, name := app.board.Waiting(kind), kind.String()+"s"
+		open, name := app.board.In("").Waiting(kind), kind.String()+"s"
 		if open == 0 {
 			say("√ "+name+": all settled", theme.Text)
 			continue
 		}
 		say(name+": "+counted(open, lower(kind))+" open", theme.kind(kind))
 	}
-	unsent := app.changes()
+	unsent := app.changes("")
 	if unsent > 0 {
 		say(sentence(counted(unsent, "change"))+" not sent to the agent: something may still follow from what you settled.", theme.Note)
 	}
@@ -136,7 +136,7 @@ func (page *readyPage) addCheck() {
 		say("A round is on its way.", theme.Note)
 	}
 	var buttons []widget.PreferredSizeLocateableWidget
-	for _, each := range app.board.Parts {
+	for _, each := range app.board.In("").Parts {
 		if each.Asks() {
 			buttons = append(buttons, app.button("Go to the first that needs you", "", theme.Accent, theme.OnKind, func() { app.goToPart(each.ID) }))
 			break
@@ -144,18 +144,27 @@ func (page *readyPage) addCheck() {
 	}
 	if unsent > 0 && app.settling() {
 		buttons = append(buttons, app.button("Send round · "+counted(unsent, "change"), "Shows the reply on the Specify page", theme.Button, theme.Text, func() {
-			app.show(onSpecify)
+			app.showScope("")
 			app.send()
 		}))
+	}
+	if app.board.In("").Ready() {
+		buttons = append(buttons, app.button("The iterations…", "What is built, and in which order (Ctrl+6)", theme.Iteration, theme.OnKind, func() { app.showScope(part.Listed) }))
 	}
 	box.AddChild(app.flow(&page.inside, append(buttons, app.kit.FlatButton("Recap", "", app.recap))...))
 }
 
 // goToPart shows a part among the others.
 func (app *app) goToPart(id string) {
+	found := app.board.Find(id)
+	if found == nil {
+		app.window.Notices.Notify("It is gone")
+		return
+	}
+	app.showScope(found.Scope)
 	app.specify.filter.Show(showAll)
 	app.specify.picked, app.specify.scrollWait = id, scrollTicks
-	app.show(onSpecify)
+	app.refresh()
 }
 
 // addWriting is the spec in the repository: where, whether it is as it is
@@ -199,7 +208,7 @@ func (page *readyPage) addWriting() {
 		say("Written on "+written.When.Local().Format("2 Jan 15:04")+". The spec has changed since.", theme.Note)
 	}
 	label, fill, ink := "Write the spec", color.Color(theme.Requirement), color.Color(theme.OnKind)
-	if open := len(app.board.LeftOpen()); open > 0 {
+	if open := len(app.board.In("").LeftOpen()); open > 0 {
 		label, fill, ink = "Write it with "+counted(open, "part")+" open…", theme.Button, theme.Text
 	}
 	var buttons []widget.PreferredSizeLocateableWidget
@@ -229,7 +238,7 @@ func (app *app) placeSpec() {
 
 // writeSpec writes the spec, asking first when something is left open.
 func (app *app) writeSpec() {
-	open := app.board.LeftOpen()
+	open := app.board.In("").LeftOpen()
 	if len(open) == 0 {
 		app.putSpec(false)
 		return
@@ -263,7 +272,7 @@ func (app *app) putSpec(replace bool) {
 		app.window.Notices.Notify(sentence(err.Error()))
 		return
 	}
-	app.project.Written = project.Written{Path: path, Sum: codebase.Sum(text), Open: len(app.board.LeftOpen()), When: app.now()}
+	app.project.Written = project.Written{Path: path, Sum: codebase.Sum(text), Open: len(app.board.In("").LeftOpen()), When: app.now()}
 	app.window.Notices.Notify("Written to " + path)
 	app.refresh()
 }
@@ -304,6 +313,9 @@ func (page *readyPage) addLog() {
 		}
 		if each.Source != "" {
 			by += " · From: " + each.Source
+		}
+		if each.Scope != "" {
+			by += " · " + app.board.ScopeName(each.Scope)
 		}
 		say(by, theme.Dim)
 		for _, under := range each.Under {

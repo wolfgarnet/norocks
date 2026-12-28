@@ -804,6 +804,15 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
 		return widgets.RoundedImage(theme.Raised, colour, int(10*scale), int(5*scale))
 	})
+	var below []*widget.Container
+	onRightPress(box, func(point stdimage.Point) {
+		for _, each := range below {
+			if point.In(each.GetWidget().Rect) {
+				return // the press is for the one under this
+			}
+		}
+		app.popup.Open(page.sectionItems(section, sectionTopic(answer.ID, path)), point, app.root.GetWidget().Rect, false)
+	})
 	if section.Title != "" {
 		box.AddChild(app.wrapped(app.kit, section.Title, colour, inside))
 	}
@@ -817,12 +826,8 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	} else {
 		var send *widget.Button
 		send = app.kit.FlatButton("To the spec ▼", "Makes a part of this, for you to settle", func() {
-			var items []menu.Item
-			for _, kind := range part.Kinds {
-				items = append(items, menu.Item{Name: "As a " + lower(kind), Run: func() { app.toSpec(section, kind) }})
-			}
 			rect := send.GetWidget().Rect
-			app.popup.Open(items, stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
+			app.popup.Open(page.specItems(section), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
 		})
 		buttons = append(buttons, send)
 	}
@@ -841,9 +846,32 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	}
 	box.AddChild(app.flow(inside, buttons...))
 	for under := range section.Under {
-		box.AddChild(page.makeSection(answer, append(slices.Clone(path), under)))
+		made := page.makeSection(answer, append(slices.Clone(path), under))
+		below = append(below, made)
+		box.AddChild(made)
 	}
 	return box
+}
+
+// specItems are the kinds of part a section can become.
+func (page *questionsPage) specItems(section *question.Section) []menu.Item {
+	var items []menu.Item
+	for _, kind := range part.Kinds {
+		items = append(items, menu.Item{Name: "As a " + lower(kind), Run: func() { page.app.toSpec(section, kind) }})
+	}
+	return items
+}
+
+// sectionItems are a section's menu, as a card's is.
+func (page *questionsPage) sectionItems(section *question.Section, key string) []menu.Item {
+	app := page.app
+	items := append(app.starters(key, part.Note), menu.Separator)
+	if app.board.Find(section.Part) == nil {
+		items = append(items, menu.Item{Name: "To the spec", Items: page.specItems(section)})
+	}
+	return append(items, menu.Item{Name: "Copy", Run: func() {
+		app.kit.Copy(strings.TrimSpace(section.Title+"\n\n"+section.Body), &app.window.Notices)
+	}})
 }
 
 // makeFooter is what is natural to ask next, once there is an answer.

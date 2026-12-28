@@ -277,7 +277,25 @@ func rowsOf(name string, files []string) *tree.Row {
 			Lazy: slices.Contains(outlined, path.Ext(each)), Value: node{path: each},
 		})
 	}
+	foldersFirst(top)
 	return top
+}
+
+// foldersFirst has the folders over the files at every depth, each in the
+// order they came.
+func foldersFirst(row *tree.Row) {
+	slices.SortStableFunc(row.Children, func(first *tree.Row, second *tree.Row) int {
+		switch {
+		case first.Folder == second.Folder:
+			return 0
+		case first.Folder:
+			return -1
+		}
+		return 1
+	})
+	for _, each := range row.Children {
+		foldersFirst(each)
+	}
 }
 
 // outline are a file's functions and types, as rows under it.

@@ -179,7 +179,7 @@ func TestEverythingAskedCanReadTheCode(t *testing.T) {
 	click(t, app, "part-3", "Accept")
 	app.send()
 	assert.Contains(t, app.failure, "can't be read")
-	assert.Equal(t, 1, app.changes())
+	assert.Equal(t, 1, app.changes(""))
 }
 
 func TestAFolderForANewApp(t *testing.T) {

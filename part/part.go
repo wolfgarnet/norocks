@@ -23,18 +23,22 @@ const (
 	Risk
 	// Note is context: it needs nothing.
 	Note
+	// Iteration is a piece of the application to build at a time, and Step
+	// something done in one.
+	Iteration
+	Step
 )
 
-// Kinds are every kind, in the order they are listed.
+// Kinds are those of the spec, in the order they are listed.
 var Kinds = []Kind{Question, Decision, Requirement, Risk, Note}
 
 // String is the kind's name, as shown.
 func (kind Kind) String() string {
-	return [...]string{"Question", "Decision", "Requirement", "Risk", "Note"}[kind]
+	return [...]string{"Question", "Decision", "Requirement", "Risk", "Note", "Iteration", "Step"}[kind]
 }
 
 // kindWords are the kinds as files and agents write them.
-var kindWords = []string{"question", "decision", "requirement", "risk", "note"}
+var kindWords = []string{"question", "decision", "requirement", "risk", "note", "iteration", "step"}
 
 // MarshalText writes the kind as a word, so files don't rest on the order
 // here.
@@ -112,6 +116,8 @@ type Exchange struct {
 type Part struct {
 	ID   string `json:"id"`
 	Kind Kind   `json:"kind"`
+	// Scope is where it belongs: "" for the spec, Listed, or an iteration.
+	Scope string `json:"scope,omitempty"`
 	// Topic groups requirements in the spec.
 	Topic string `json:"topic,omitempty"`
 	Title string `json:"title"`

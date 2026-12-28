@@ -36,6 +36,8 @@ type asking struct {
 	// partial is the reply so far, and titles its parts' as read from it.
 	partial strings.Builder
 	titles  []string
+	// scope is what a round is about, as part.Part has it.
+	scope string
 	// sent is the description a round went with.
 	sent string
 	// activity is what the agent does before it writes, as reading a file.
@@ -87,10 +89,20 @@ func (app *app) start(request agent.Request, materials []material.Material) (*as
 	}, nil
 }
 
-// told is the project as the agent is told of it.
-func (app *app) told() prompt.Project {
-	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.Parts, Changed: app.board.Changed(), Folder: app.project.Folder}
-	if app.redescribed() {
+// told is the project as the agent is told of it for the spec's sake.
+func (app *app) told() prompt.Project { return app.toldIn("") }
+
+// toldIn is the project as the agent is told of it for a scope's sake: the
+// spec, and for an iteration the others too, but not how they are planned.
+func (app *app) toldIn(scope string) prompt.Project {
+	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.In("").Parts, Changed: app.board.In(scope).Changed(), Folder: app.project.Folder}
+	if scope != "" {
+		made.Parts = append(made.Parts, app.board.In(part.Listed).Parts...)
+	}
+	if scope != "" && scope != part.Listed {
+		made.Parts = append(made.Parts, app.board.In(scope).Parts...)
+	}
+	if scope == "" && app.redescribed() {
 		made.Before = app.project.Sent
 	}
 	return made
@@ -102,31 +114,41 @@ func (app *app) redescribed() bool {
 		strings.TrimSpace(app.describe.editor.GetText()) != strings.TrimSpace(app.project.Sent)
 }
 
-// changes is how much there is to send in a round.
-func (app *app) changes() int {
-	count := app.board.Unsent()
-	if app.redescribed() {
+// changes is how much there is to send in a round of a scope.
+func (app *app) changes(scope string) int {
+	count := app.board.In(scope).Unsent()
+	if scope == "" && app.redescribed() {
 		count++
 	}
 	return count
 }
 
-// startRound sends the description, or all that changed since the last
-// round.
-func (app *app) startRound() {
-	request := prompt.First(app.told())
-	if app.project.Begun {
-		request = prompt.Round(app.told())
+// startRound sends the description, or all that changed in a scope since
+// its last round.
+func (app *app) startRound(scope string) {
+	told, begun := app.toldIn(scope), len(app.board.In(scope).Parts) > 0
+	var request agent.Request
+	switch {
+	case scope == "" && app.project.Begun:
+		request = prompt.Round(told)
+	case scope == "":
+		request = prompt.First(told)
+	case begun:
+		request = prompt.RoundIn(told, scope)
+	case scope == part.Listed:
+		request = prompt.Iterations(told)
+	default:
+		request = prompt.Plan(told, scope)
 	}
-	app.failure = ""
+	app.failure, app.failedIn = "", scope
 	started, err := app.start(request, app.project.Materials)
 	if err != nil {
 		app.failure = sentence(err.Error())
 		return
 	}
-	started.sent = app.describe.editor.GetText()
+	started.sent, started.scope = app.describe.editor.GetText(), scope
 	app.asking = started
-	app.board.Send()
+	app.board.Send(scope)
 }
 
 // askAbout asks something about a part: to explain it, a prompt, to divide
@@ -168,7 +190,7 @@ func (app *app) askAbout(id string, asked about) bool {
 
 // aboutPart is the request for something asked about a part.
 func (app *app) aboutPart(found *part.Part, asked about) agent.Request {
-	told := app.told()
+	told := app.toldIn(found.Scope)
 	if asked.choice != nil && asked.choice.NoFolder {
 		told.Folder = ""
 	}
@@ -258,13 +280,17 @@ func (app *app) seconds(asking *asking) int { return int(app.now().Sub(asking.st
 // progress says how a round goes: how long, and what has been written.
 func (app *app) progress() string {
 	seconds, titles := app.seconds(app.asking), app.asking.titles
-	first := !app.project.Begun
+	scope := app.asking.scope
+	first := scope == "" && !app.project.Begun
 	if len(titles) == 0 {
 		if app.asking.activity != "" {
 			return fmt.Sprintf("%s… %d s", app.asking.activity, seconds)
 		}
 		if first {
 			return fmt.Sprintf("Reading your description… %d s", seconds)
+		}
+		if len(app.board.In(scope).Parts) == 0 {
+			return fmt.Sprintf("Reading the spec… %d s", seconds)
 		}
 		return fmt.Sprintf("Reading what you settled… %d s", seconds)
 	}
@@ -295,8 +321,8 @@ func (app *app) asideProgress(aside *asking) string {
 // finishRound takes the end of a round: the parts, or what went wrong. A
 // failure leaves the project as it was, all of it still to send.
 func (app *app) finishRound(last agent.Event) {
-	sent := app.asking.sent
-	first := !app.project.Begun
+	sent, scope := app.asking.sent, app.asking.scope
+	first := scope == "" && !app.project.Begun
 	app.asking = nil
 	reply, err := prompt.Reply{}, last.Err
 	switch {
@@ -304,7 +330,10 @@ func (app *app) finishRound(last agent.Event) {
 	case first:
 		reply, err = prompt.Read(last)
 	default:
-		reply, err = prompt.ReadRound(last, app.board.Parts)
+		reply, err = prompt.ReadRound(last, app.toldIn(scope).Parts)
+		if err == nil && len(app.board.In(scope).Parts) == 0 && len(reply.Parts) == 0 {
+			err = prompt.ErrNoParts
+		}
 	}
 	app.board.Sent(err == nil)
 	if err != nil {
@@ -312,8 +341,10 @@ func (app *app) finishRound(last agent.Event) {
 		app.refresh()
 		return
 	}
-	app.project.Sent, app.project.Begun = sent, true
-	app.receive(reply)
+	if scope == "" {
+		app.project.Sent, app.project.Begun = sent, true
+	}
+	app.receive(reply, scope)
 }
 
 // explain is an agent's failure as the user can act on it.
@@ -328,24 +359,31 @@ func (app *app) explain(err error) string {
 // receive puts a round's reply in the project; its parts then show one by
 // one, and changes wait on the parts they are for. Undo reaches back to
 // here: what came before is what the reply rests on.
-func (app *app) receive(reply prompt.Reply) {
-	if reply.Title != "" && !app.project.Named {
+func (app *app) receive(reply prompt.Reply, scope string) {
+	if scope == "" && reply.Title != "" && !app.project.Named {
 		app.project.Title = reply.Title
 	}
-	app.board.Add(reply.Parts...)
+	app.board.AddTo(scope, reply.Parts...)
+	elsewhere := ""
 	for id, change := range reply.Changes {
+		if found := app.board.Find(id); found != nil && found.Scope != scope {
+			elsewhere = app.board.ScopeName(found.Scope)
+		}
 		if err := app.board.Propose(id, change); err != nil {
 			// The part went while the round ran; what was to take its
 			// place is still worth seeing.
 			app.window.Notices.Notify("A change was for a part that is gone")
 		}
 	}
+	if elsewhere != "" {
+		app.window.Notices.Notify("A change is proposed elsewhere too, to settle there: " + elsewhere)
+	}
 	if len(reply.Parts) == 0 && len(reply.Changes) == 0 {
 		app.window.Notices.Notify("Nothing more follows from what you settled")
 	}
 	app.steps.Clear()
 	app.hidden, app.wait = len(reply.Parts), 0
-	for _, each := range app.board.Parts {
+	for _, each := range app.board.In(app.specify.scope).Parts {
 		if each.Proposal != nil {
 			// What answers the user's own objections comes first.
 			app.specify.picked, app.specify.scrollWait = each.ID, scrollTicks
@@ -464,12 +502,13 @@ func (app *app) cancelAsking() {
 	if app.asking == nil {
 		return
 	}
+	scope := app.asking.scope
 	app.asking.cancel()
 	app.asking = nil
 	app.board.Sent(false)
 	app.window.Notices.Notify("Cancelled: nothing was changed")
 	if len(app.board.Parts) > 0 {
-		app.show(onSpecify)
+		app.showScope(scope)
 	} else {
 		app.show(onDescribe)
 	}

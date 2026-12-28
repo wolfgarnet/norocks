@@ -13,14 +13,39 @@ const generalTopic = "General"
 func (board *Board) Spec(title string) string {
 	var out strings.Builder
 	out.WriteString("# " + oneLine(title) + "\n")
+	settled(&out, board.In("").Parts)
+	if plan := board.Plan(); plan != "" {
+		out.WriteString("\n## Iterations\n\n" + plan)
+	}
+	return out.String()
+}
 
+// PlanOf is an iteration's plan as Markdown, as far as it is settled.
+func (board *Board) PlanOf(id string) string {
+	var out strings.Builder
+	out.WriteString("# " + oneLine(board.ScopeName(id)) + "\n")
+	if found := board.Find(id); found != nil && found.Body != "" {
+		out.WriteString("\n" + oneLine(found.Body) + "\n")
+	}
+	settled(&out, board.In(id).Parts)
+	return out.String()
+}
+
+// stepsTopic is the heading of a plan's steps.
+const stepsTopic = "What is done"
+
+// settled writes what was accepted and answered of some parts, by heading.
+func settled(out *strings.Builder, parts []*Part) {
 	var topics []string
 	byTopic := map[string][]string{}
 	var answers, decisions, risks []string
-	for _, part := range board.Parts {
+	for _, part := range parts {
 		switch {
-		case part.Kind == Requirement && part.State == Accepted:
+		case (part.Kind == Requirement || part.Kind == Step) && part.State == Accepted:
 			topic := part.Topic
+			if part.Kind == Step {
+				topic = stepsTopic
+			}
 			if topic == "" {
 				topic = generalTopic
 			}
@@ -42,12 +67,11 @@ func (board *Board) Spec(title string) string {
 		}
 	}
 	for _, topic := range topics {
-		section(&out, topic, byTopic[topic])
+		section(out, topic, byTopic[topic])
 	}
-	section(&out, "Answers", answers)
-	section(&out, "Decisions", decisions)
-	section(&out, "Known risks", risks)
-	return out.String()
+	section(out, "Answers", answers)
+	section(out, "Decisions", decisions)
+	section(out, "Known risks", risks)
 }
 
 // concluded is what was concluded about a part, as a list under it.

@@ -128,7 +128,7 @@ func TestDocumentsOfTheProjectGoWithARound(t *testing.T) {
 	tick(t, app, 1280, 820)
 	assert.Nil(t, app.asking)
 	assert.Contains(t, strings.ToLower(app.failure), "rules.md", "not sent without it unsaid")
-	assert.Equal(t, 1, app.changes(), "still to send")
+	assert.Equal(t, 1, app.changes(""), "still to send")
 	app.show(onDescribe)
 	press(t, app, app.describe.container, "√ rules.md")
 	assert.Empty(t, app.project.Materials)

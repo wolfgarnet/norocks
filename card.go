@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	stdimage "image"
 	"image/color"
 	"strings"
@@ -22,7 +23,7 @@ import (
 var placeholders = map[part.Action]string{
 	part.Answer: "Your answer. Enter sends it, Shift+Enter adds a line.",
 	part.Object: "What is wrong, or what you want instead. The agent has to come back with something else.",
-	part.Edit:   "The requirement in your words",
+	part.Edit:   "In your own words",
 	part.Ask:    "Ask or tell the agent something about this part only",
 }
 
@@ -72,8 +73,15 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 	app.kit.Background(made.container, background)
 	made.paint = func() { made.container.SetBackgroundImage(background(app.kit.Factor())) }
 	made.container.GetWidget().MouseButtonPressedEvent.AddHandler(func(any) { page.pick(shown.ID) })
+	onRightPress(made.container, func(point stdimage.Point) {
+		app.popup.Open(page.cardItems(shown.ID), point, app.root.GetWidget().Rect, false)
+	})
 
-	pills := []widget.PreferredSizeLocateableWidget{app.pill(shown.Kind.String(), kind, theme.OnKind)}
+	name := shown.Kind.String()
+	if number := app.board.Number(shown.ID); number > 0 {
+		name += fmt.Sprintf(" %d", number)
+	}
+	pills := []widget.PreferredSizeLocateableWidget{app.pill(name, kind, theme.OnKind)}
 	if shown.Kind != part.Note || shown.State != part.Open {
 		pills = append(pills, app.pill(shown.State.String(), fill, theme.Dim))
 	}
@@ -97,6 +105,9 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 		if shown.Affects != "" {
 			say("Affects: "+shown.Affects, theme.Dim)
 		}
+	}
+	if settled && shown.State == part.Accepted && (shown.Kind == part.Iteration || shown.Kind == part.Step) {
+		say(shown.Body, theme.Text) // what will be built is read again
 	}
 	if shown.Outcome != "" && shown.Outcome != shown.Title {
 		say(outcomeLead(shown)+shown.Outcome, kind)
@@ -312,7 +323,7 @@ func commandsOf(shown *part.Part) []command {
 
 func (page *specifyPage) actionButtons(shown *part.Part, kind color.Color) []widget.PreferredSizeLocateableWidget {
 	app, theme := page.app, page.app.palette
-	var buttons []widget.PreferredSizeLocateableWidget
+	buttons := page.iterationButtons(shown, kind)
 	for index, each := range commandsOf(shown) {
 		run := func() { page.act(shown.ID, each.action) }
 		tip := each.tip + " (" + each.keyName + ")"
@@ -336,6 +347,27 @@ func (page *specifyPage) actionButtons(shown *part.Part, kind color.Color) []wid
 		}))
 	}
 	return buttons
+}
+
+// cardItems are a card's menu: ways to begin talking about it, and what can
+// be done with it.
+func (page *specifyPage) cardItems(id string) []menu.Item {
+	app := page.app
+	found := app.board.Find(id)
+	if found == nil {
+		return nil
+	}
+	var items []menu.Item
+	if found.Allows(part.Ask) {
+		items = append(app.starters(partTopic(id), found.Kind), menu.Separator)
+	}
+	for _, each := range commandsOf(found) {
+		items = append(items, menu.Item{Name: each.label, Run: func() { page.act(id, each.action) }})
+	}
+	if found.Kind == part.Iteration {
+		items = append(append(items, menu.Separator), page.iterationItems(id)...)
+	}
+	return items
 }
 
 // openPrompts lists what can be asked about a part.

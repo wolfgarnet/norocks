@@ -37,16 +37,21 @@ type writing struct {
 	editor *editor.Editor
 }
 
-// specifyPage is the reply's parts beside the spec that grows from them.
+// specifyPage is the parts of a scope, the spec's or an iteration's, beside
+// what grows from them.
 type specifyPage struct {
 	app       *app
 	container *widget.Container
-	header    *widget.Container
-	filter    *widgets.Segmented
-	cards     *widget.Container
-	scroll    *widgets.Scroll
-	footer    *widget.Container
-	document  *document.Document
+	// scope is whose parts are shown, as part.Part has it.
+	scope  string
+	header *widget.Container
+	// heading says which scope it is, over the filter; nothing for the spec.
+	heading  *widget.Container
+	filter   *widgets.Segmented
+	cards    *widget.Container
+	scroll   *widgets.Scroll
+	footer   *widget.Container
+	document *document.Document
 	// shown are the cards by part, as last made.
 	shown map[string]*card
 	// picked is the part the keys act on.
@@ -74,8 +79,9 @@ func newSpecifyPage(app *app) *specifyPage {
 	page.filter = kit.Segmented([]widgets.Choice{
 		{Label: "All", Value: showAll}, {Label: "Open", Value: showOpen}, {Label: "Settled", Value: showSettled},
 	}, showAll, func(string) { page.rebuild() })
-	page.header = app.column(0, kit.Insets(16, 16, 10, 6))
-	page.header.AddChild(page.filter.Container())
+	page.header = app.column(8, kit.Insets(16, 16, 10, 6))
+	page.heading = app.column(6, kit.InsetsSimple(0))
+	page.header.AddChild(page.heading, page.filter.Container())
 	page.cards = app.column(10, kit.Insets(16, 10, 4, 16))
 	page.scroll = kit.Scroll(page.cards)
 	page.footer = app.column(8, kit.Insets(16, 16, 8, 10))
@@ -104,7 +110,7 @@ func newSpecifyPage(app *app) *specifyPage {
 
 // reset forgets what was picked and written.
 func (page *specifyPage) reset() {
-	page.picked, page.writing = "", nil
+	page.scope, page.picked, page.writing = "", "", nil
 	page.filter.Show(showAll)
 }
 
@@ -113,6 +119,9 @@ func (page *specifyPage) visible() []*part.Part {
 	var shown []*part.Part
 	parts := page.app.board.Parts
 	for _, each := range parts[:len(parts)-min(page.app.hidden, len(parts))] {
+		if each.Scope != page.scope {
+			continue
+		}
 		written := page.writing != nil && page.writing.id == each.ID
 		switch page.filter.Value() {
 		case showOpen:
@@ -132,6 +141,10 @@ func (page *specifyPage) visible() []*part.Part {
 // rebuild shows the parts and the spec as they are, the scroll kept.
 func (page *specifyPage) rebuild() {
 	app := page.app
+	if page.scope != "" && page.scope != part.Listed && app.board.Find(page.scope) == nil {
+		page.scope = part.Listed // undone, or taken away
+	}
+	page.makeHeading()
 	offset := page.scroll.Offset()
 	page.cards.RemoveChildren()
 	clear(page.shown)
@@ -142,12 +155,14 @@ func (page *specifyPage) rebuild() {
 		page.shown[each.ID] = made
 		page.cards.AddChild(made.container)
 	}
-	first := len(app.board.Parts) == 0
+	first, mine := len(page.parts()) == 0, app.asking == nil || app.asking.scope == page.scope
 	switch {
-	case first && app.asking != nil:
+	case first && app.asking != nil && mine:
 		page.cards.AddChild(page.makeProgress(&page.inside))
-	case first && app.failure != "":
+	case first && app.failure != "" && app.failedIn == page.scope:
 		page.cards.AddChild(page.makeFailure(&page.inside))
+	case first && page.scope != "":
+		page.cards.AddChild(page.makeBeginning())
 	case len(visible) == 0:
 		page.cards.AddChild(app.wrapped(app.kit, page.emptyText(), app.palette.Dim, &page.bar))
 	}
@@ -155,10 +170,7 @@ func (page *specifyPage) rebuild() {
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 	page.makeFooter()
 
-	spec := app.board.Spec(app.project.Name())
-	if len(app.board.Parts) == 0 || app.board.Spec("") == (&part.Board{}).Spec("") {
-		spec += "\nThe spec grows here, from what you accept, answer and write. Nothing else gets in.\n"
-	}
+	spec := page.text()
 	if spec != page.document.Source() {
 		at := page.document.Offset()
 		page.document.SetText(spec)
@@ -209,7 +221,7 @@ func (page *specifyPage) makeFailure(slot *slot) *widget.Container {
 // emptyText says why no part shows.
 func (page *specifyPage) emptyText() string {
 	switch {
-	case len(page.app.board.Parts) == 0:
+	case len(page.parts()) == 0:
 		return "Describe the app first: the reply shows here, in parts."
 	case page.filter.Value() == showOpen:
 		return "Nothing is open. Send the round to hear what follows from your answers."
@@ -219,21 +231,27 @@ func (page *specifyPage) emptyText() string {
 
 // makeFooter is what waits, by kind, and the button that sends the round.
 func (page *specifyPage) makeFooter() {
-	app, board := page.app, page.app.board
+	app, board := page.app, page.app.board.In(page.scope)
 	theme := app.palette
 	page.footer.RemoveChildren()
 	if app.asking != nil {
-		if len(board.Parts) > 0 {
+		if len(board.Parts) > 0 || app.asking.scope != page.scope {
 			page.footer.AddChild(page.makeProgress(&page.notice))
 		}
 		page.footer.AddChild(app.flow(&page.bar, app.button("Cancel", "Stops the agent; nothing is changed", theme.Button, theme.Text, app.cancelAsking)))
 		return
 	}
-	if len(board.Parts) > 0 && app.failure != "" {
+	if len(board.Parts) > 0 && app.failure != "" && app.failedIn == page.scope {
 		page.footer.AddChild(page.makeFailure(&page.notice))
 	}
+	if page.scope != "" && len(board.Parts) == 0 {
+		return
+	}
 	label, fill, ink := "Send round", color.Color(theme.Button), color.Color(theme.Dim)
-	if unsent := app.changes(); unsent > 0 && app.settling() {
+	if page.scope != "" {
+		label = "Check it against the spec"
+	}
+	if unsent := app.changes(page.scope); unsent > 0 && app.settling() {
 		label, fill, ink = "Send round · "+counted(unsent, "change"), theme.Accent, theme.OnKind
 	}
 	parts := []widget.PreferredSizeLocateableWidget{
@@ -245,7 +263,7 @@ func (page *specifyPage) makeFooter() {
 		}
 	}
 	parts = append(parts, app.nextButtons(page.visible())...)
-	if app.board.Ready() && app.settling() {
+	if page.scope == "" && board.Ready() && app.settling() {
 		parts = append(parts, app.button("The spec is ready…", "Check it, and write it to the repository (Ctrl+5)", theme.Requirement, theme.OnKind, func() { app.show(onReady) }))
 	}
 	page.footer.AddChild(app.flow(&page.bar, parts...))
@@ -262,7 +280,7 @@ func (page *specifyPage) arrived() {
 // pickNext picks the next open part after the one picked, or the first; it
 // stays when none is open.
 func (page *specifyPage) pickNext() {
-	parts := page.app.board.Parts
+	parts := page.parts()
 	start := 0
 	for index, each := range parts {
 		if each.ID == page.picked {

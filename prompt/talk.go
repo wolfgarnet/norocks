@@ -75,10 +75,14 @@ func OfSection(answer *question.Answer, section *question.Section, description s
 	}
 }
 
-// Talk says something in a conversation.
-func Talk(subject Subject, said string) agent.Request {
+// Talk says something in a conversation. how is what the product manager
+// has written of how to answer it, "" for nothing.
+func Talk(subject Subject, said string, how string) agent.Request {
+	if how = strings.TrimSpace(how); how != "" {
+		how = "How to answer it, as in a chat: " + how + "\n"
+	}
 	return reading(agent.Request{System: talkSystem, Schema: talkSchema, Prompt: subject.write() +
-		"\nReply to what the product manager says now:\n\n" + quoted(said)}, subject.folder)
+		"\nReply to what the product manager says now:\n\n" + quoted(said) + how}, subject.folder)
 }
 
 // Conclude asks for what a conversation came to.

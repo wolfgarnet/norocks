@@ -167,7 +167,7 @@ func TestPartsFromCodeWaitForARound(t *testing.T) {
 	quick := app.settings
 	app.describe.editor.SetText("A farm")
 	app.settings = runs(slow)
-	app.startRound()
+	app.startRound("")
 	require.NotNil(t, app.asking)
 	app.settings = quick
 	app.askCode(app.questions.Find("code-spec"), question.Place{})
@@ -221,4 +221,13 @@ func TestTheCodePageHoldsWhatIsOnIt(t *testing.T) {
 			assert.Greater(t, app.browser.view.GetWidget().Rect.Dy(), size[1]/4, "the code has room")
 		})
 	}
+}
+
+func TestFoldersComeFirst(t *testing.T) {
+	top := rowsOf("/code", []string{"a.go", "docs/b.md", "docs/more/c.md", "z/d.go"})
+	var keys []string
+	for _, each := range append(top.Children, top.Children[0].Children...) {
+		keys = append(keys, each.Key)
+	}
+	assert.Equal(t, []string{"docs/", "z/", "a.go", "more/", "b.md"}, keys)
 }

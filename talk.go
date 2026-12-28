@@ -16,6 +16,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
@@ -208,6 +209,50 @@ func (talk *talkWindow) open(key string) {
 	talk.editor = app.editor(options)
 	talk.build()
 	app.focusSoon(talk.editor)
+}
+
+// begin opens the conversation about something and says something in it.
+func (talk *talkWindow) begin(key string, said string) {
+	talk.open(key)
+	if !talk.isOpen() {
+		return
+	}
+	if _, held := talk.drafts[key]; held {
+		talk.say("Take this conclusion back, or keep talking, and then ask: " + said)
+		return
+	}
+	if !talk.start(said) {
+		talk.editor.SetText(said) // to send once it can be
+	}
+}
+
+// starters are the messages to begin a conversation about something with,
+// the user's own questions about a part of the kind among them.
+func (app *app) starters(key string, kind part.Kind) []menu.Item {
+	var items []menu.Item
+	for _, each := range question.Starters {
+		items = append(items, menu.Item{Name: each, Run: func() { app.talk.begin(key, each) }})
+	}
+	var own []menu.Item
+	for _, each := range app.questions.For(kind) {
+		if each.Input == "" {
+			own = append(own, menu.Item{Name: each.Name(), Run: func() { app.talk.begin(key, each.Name()) }})
+		}
+	}
+	if len(own) > 0 {
+		items = append(items, menu.Item{Name: "Your questions", Items: own})
+	}
+	return append(items, menu.Item{Name: "Write your own…", Run: func() { app.talk.open(key) }})
+}
+
+// onRightPress runs something with where a widget was pressed by the right
+// button.
+func onRightPress(target *widget.Container, run func(point stdimage.Point)) {
+	target.GetWidget().MouseButtonPressedEvent.AddHandler(func(event any) {
+		if pressed, ok := event.(*widget.WidgetMouseButtonPressedEventArgs); ok && pressed.Button == ebiten.MouseButtonRight {
+			run(target.GetWidget().Rect.Min.Add(stdimage.Pt(pressed.OffsetX, pressed.OffsetY)))
+		}
+	})
 }
 
 // close keeps the conversation as it is; nothing comes of it.
@@ -577,13 +622,13 @@ func (talk *talkWindow) start(said string) bool {
 	}
 	var subject prompt.Subject
 	if about.part != nil {
-		subject = prompt.OfPart(app.told(), about.part.ID)
+		subject = prompt.OfPart(app.toldIn(about.part.Scope), about.part.ID)
 	} else {
 		subject = prompt.OfSection(about.answer, about.section, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder)
 	}
 	request := prompt.Conclude(subject)
 	if said != "" {
-		request = prompt.Talk(subject, said)
+		request = prompt.Talk(subject, said, app.questions.HowTo(said))
 	}
 	run, err := app.start(request, app.project.Materials)
 	if err != nil {

@@ -82,8 +82,28 @@ func (template *Template) Name() string {
 	return "Untitled question"
 }
 
-// Fits says whether it can be asked about a part of a kind.
+// Starters are messages to begin a conversation with.
+var Starters = []string{
+	"Explain it more simply", "Go deeper into it", "Give me an example", "Why this, and not something else?", "What could go wrong?",
+}
+
+// HowTo is how a message is to be answered, when it is the name of a
+// question about a part; "" otherwise.
+func (list *List) HowTo(said string) string {
+	for _, each := range list.Templates {
+		if each.AboutPart && each.Name() == said {
+			return each.Instructions
+		}
+	}
+	return ""
+}
+
+// Fits says whether it can be asked about a part of a kind. Iterations and
+// their steps are asked about as requirements are.
 func (template *Template) Fits(kind part.Kind) bool {
+	if kind == part.Iteration || kind == part.Step {
+		kind = part.Requirement
+	}
 	return template.AboutPart && (len(template.Kinds) == 0 || slices.Contains(template.Kinds, kind))
 }
 
