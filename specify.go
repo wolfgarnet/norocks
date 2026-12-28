@@ -244,6 +244,7 @@ func (page *specifyPage) makeFooter() {
 			parts = append(parts, app.kit.Chip(fmt.Sprintf("%s open", counted(waiting, lower(kind))), theme.kind(kind)))
 		}
 	}
+	parts = append(parts, app.nextButtons(page.visible())...)
 	page.footer.AddChild(app.flow(&page.bar, parts...))
 }
 

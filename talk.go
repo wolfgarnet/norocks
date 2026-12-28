@@ -585,7 +585,7 @@ func (talk *talkWindow) start(said string) bool {
 	if said != "" {
 		request = prompt.Talk(subject, said)
 	}
-	run, err := app.start(request)
+	run, err := app.start(request, app.project.Materials)
 	if err != nil {
 		talk.failures[talk.key] = talkFailed{said: said, reason: sentence(err.Error())}
 	} else {

@@ -11,6 +11,7 @@ import (
 	"github.com/wolfgarnet/pixframe/history"
 
 	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/prompt"
 	"github.com/wolfgarnet/productmanager/sample"
@@ -54,6 +55,8 @@ type about struct {
 	// place for a change; how is how to give it.
 	explains bool
 	how      string
+	// choice is what goes with it; nil for what goes with everything.
+	choice *material.Choice
 }
 
 // failed is something asked about a part with no reply, to try again.
@@ -62,9 +65,13 @@ type failed struct {
 	reason string
 }
 
-// start runs the agent on a request, in the application's folder, or the
-// project's own when it has none.
-func (app *app) start(request agent.Request) (*asking, error) {
+// start runs the agent on a request with the materials that go along, in
+// the application's folder, or the project's own when it has none.
+func (app *app) start(request agent.Request, materials []material.Material) (*asking, error) {
+	request, err := app.compose(request, materials)
+	if err != nil {
+		return nil, err
+	}
 	if request.Folder != "" {
 		if info, err := os.Stat(request.Folder); err != nil || !info.IsDir() {
 			return nil, fmt.Errorf("the application's folder, %s, can't be read: choose where it is now", shortPath(request.Folder))
@@ -112,7 +119,7 @@ func (app *app) startRound() {
 		request = prompt.Round(app.told())
 	}
 	app.failure = ""
-	started, err := app.start(request)
+	started, err := app.start(request, app.project.Materials)
 	if err != nil {
 		app.failure = sentence(err.Error())
 		return
@@ -145,18 +152,11 @@ func (app *app) askAbout(id string, asked about) bool {
 		app.answerDemo(found, asked)
 		return true
 	}
-	var request agent.Request
-	switch {
-	case asked.action == part.Divide:
-		request = prompt.Divide(app.told(), id)
-	case asked.action == part.Delegate:
-		request = prompt.Propose(app.told(), id)
-	case asked.explains || found.Replaced() || found.Proposal != nil:
-		request = prompt.Explain(app.told(), id, asked.asked, asked.how)
-	default:
-		request = prompt.Prompt(app.told(), id, asked.asked)
+	materials := app.project.Materials
+	if asked.choice != nil {
+		materials = asked.choice.Materials
 	}
-	started, err := app.start(request)
+	started, err := app.start(app.aboutPart(found, asked), materials)
 	if err != nil {
 		app.failures[id] = failed{about: asked, reason: sentence(err.Error())}
 		return true
@@ -164,6 +164,23 @@ func (app *app) askAbout(id string, asked about) bool {
 	started.id, started.about = id, asked
 	app.asides[id] = started
 	return true
+}
+
+// aboutPart is the request for something asked about a part.
+func (app *app) aboutPart(found *part.Part, asked about) agent.Request {
+	told := app.told()
+	if asked.choice != nil && asked.choice.NoFolder {
+		told.Folder = ""
+	}
+	switch {
+	case asked.action == part.Divide:
+		return prompt.Divide(told, found.ID)
+	case asked.action == part.Delegate:
+		return prompt.Propose(told, found.ID)
+	case asked.explains || found.Replaced() || found.Proposal != nil:
+		return prompt.Explain(told, found.ID, asked.asked, asked.how)
+	}
+	return prompt.Prompt(told, found.ID, asked.asked)
 }
 
 // busy says, to the user too, that no more can be asked at once.

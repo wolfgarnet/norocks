@@ -1,0 +1,117 @@
+package main
+
+import (
+	stdimage "image"
+
+	"github.com/ebitenui/ebitenui"
+	"github.com/ebitenui/ebitenui/image"
+	"github.com/ebitenui/ebitenui/widget"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+
+	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/widgets"
+)
+
+// read is something to read over the window.
+type read struct {
+	title string
+	lead  string
+	// text is shown as it is written, or as Markdown.
+	text     string
+	markdown bool
+	// next is a button besides Close; none when it has no label.
+	next    string
+	nextRun func()
+}
+
+// reader shows a text over the window: a recap, or a prompt before it is
+// sent.
+type reader struct {
+	app     *app
+	ui      *ebitenui.UI
+	panel   *widget.Container
+	shown   *read
+	bounds  stdimage.Rectangle
+	opening bool
+	width   slot
+}
+
+func (reader *reader) register(window *pixframe.Window) {
+	window.AddOverlay(pixframe.Overlay{
+		Open: reader.isOpen, Update: reader.update,
+		Draw: func(screen *ebiten.Image) { reader.ui.Draw(screen) },
+	})
+}
+
+func (reader *reader) isOpen() bool { return reader.shown != nil }
+
+func (reader *reader) open(shown read) {
+	reader.app.leaveEditors()
+	reader.shown, reader.opening = &shown, true
+	reader.build()
+}
+
+func (reader *reader) close() { reader.shown = nil }
+
+func (reader *reader) build() {
+	app, theme, shown := reader.app, reader.app.palette, reader.shown
+	factor := app.kit.Factor()
+	reader.bounds = app.window.Bounds()
+	width, height := int(talkWidth*factor), int(talkHeight*factor)
+	if !reader.bounds.Empty() {
+		width = min(width, int(float64(reader.bounds.Dx())*modalRoom))
+		height = int(float64(reader.bounds.Dy()) * modalRoom)
+	}
+	reader.width.width = width - int(2*talkInset*factor)
+	reader.panel = widget.NewContainer(
+		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 10,
+			widget.GridLayoutOpts.Columns(1),
+			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
+			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(talkInset)),
+		)),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, height)),
+	)
+	app.kit.Background(reader.panel, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Background, theme.Accent, int(12*scale), int(5*scale))
+	})
+	header := app.column(6, app.kit.InsetsSimple(0))
+	header.AddChild(app.wrapped(app.large.Kit(), shown.title, theme.Strong, &reader.width))
+	if shown.lead != "" {
+		header.AddChild(app.wrapped(app.kit, shown.lead, theme.Dim, &reader.width))
+	}
+	body := app.column(6, app.kit.Insets(0, 12, 4, 4))
+	inside := &slot{width: reader.width.width - int(12*factor)}
+	if shown.markdown {
+		body.AddChild(app.markdown(shown.text, inside)...)
+	} else {
+		face := app.kit.MonoFace()
+		body.AddChild(app.hold(widget.NewText(widget.TextOpts.Text(shown.text, face, theme.Text)), face, inside))
+	}
+	var buttons []widget.PreferredSizeLocateableWidget
+	if shown.next != "" {
+		buttons = append(buttons, app.button(shown.next, "", theme.Accent, theme.OnKind, func() {
+			reader.close()
+			shown.nextRun()
+		}))
+	}
+	buttons = append(buttons,
+		app.button("Copy", "", theme.Button, theme.Text, func() { app.kit.Copy(shown.text, &app.window.Notices) }),
+		app.button("Close", "Escape", theme.Button, theme.Text, reader.close),
+	)
+	reader.panel.AddChild(header, app.kit.Scroll(body), app.flow(&reader.width, buttons...))
+	reader.ui = app.kit.WindowModal(reader.panel)
+}
+
+func (reader *reader) update() {
+	opening := reader.opening
+	reader.opening = false
+	if !opening && inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		reader.close()
+		return
+	}
+	if reader.app.window.Bounds() != reader.bounds {
+		reader.build()
+	}
+	reader.ui.Update()
+}

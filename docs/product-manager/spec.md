@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 6 done, phase 7 begun**. Phases wait for
+Status: **phase 7 done, phase 8 begun**. Phases wait for
 confirmation.
 
 ## Goal
@@ -108,13 +108,14 @@ edited by the user, which goes back in one of two ways:
 Closed without one, the conversation is kept and changes nothing.
 
 ### 9. What next
-Asked for on 2026-12-28; not built. Whenever an answer is shown or changed,
+Asked for on 2026-12-28. Whenever an answer is shown or changed,
 the ways to go on are buttons at the bottom:
 
 - **Accept what is presented:** says what it will accept before it does, and
   can be undone. It never answers an open question.
 - **Recap:** what is agreed, and what is still needed.
-- **Commit** and **Push,** once work has been done. The app runs git, not the
+- **Commit** and **Push,** once work has been done, so they come with phase
+  10. The app runs git, not the
   agent. Commit shows the files and a message to edit; push is a step of its
   own and says where to.
 
@@ -140,6 +141,18 @@ a function or marked lines:
 
 The code view, the colouring and finding the unit around a line are
 pixframe's, as any app could use them.
+
+### 12. What goes along
+Asked for on 2026-12-28. Before a question is sent, the box shows what the
+agent is given to go by, and the product manager changes it:
+
+- **What it is told anyway,** the description, the spec and the code, each to
+  be left out where the question can stand without it.
+- **What is added:** a document, code picked in the browser, an earlier answer,
+  the text on the clipboard.
+- **The whole prompt** can be read before it is sent.
+- **Documents of the project** go with everything asked, rounds and
+  conversations too, and can be left out of a single question.
 
 ## The limit of the rule
 An instruction can't guarantee that an agent reports every choice it makes.
@@ -228,8 +241,9 @@ Only the main package knows the UI, so the rest is tested without a display.
   which the agent reads for everything it is asked.
 - [x] **Phase 6: Code browser.** The code beside what can be asked about it, by
   file, type and function; what is wanted changed goes to the spec.
-- [ ] **Phase 7: What next.** The buttons under every answer: accept what is
-  presented, recap, and the template's own.
+- [x] **Phase 7: What goes along, and what next.** Before a question goes, what
+  goes with it is seen and chosen. The buttons under every answer: accept
+  what is presented, recap, and the template's own.
 - [ ] **Phase 8: The spec ready.** Written to the repository, the check for
   open parts, the decision log.
 - [ ] **Phase 9: Iterations planned.** The agent proposes them; each is
@@ -362,6 +376,28 @@ works from the description to the build.
   a function that needed none, it said so and proposed nothing.
 - Not in it: searching all files at once, and seeing the code beside an answer.
 
+### Phase 7, as built
+- **The box always opens,** also for questions that were asked at once before,
+  as Explain: Enter still asks with nothing written.
+- **Materials go into the prompt whole,** as the agent reads no files outside
+  the application's folder. Only text, so no PDF or Word yet; at most 200 KB
+  each and 400 KB together. Files are read when they are sent; one that is
+  gone stops the question, and says so. Files that tend to hold secrets are
+  refused.
+- **Follow-ups** take along what the first question did. "Ask something else"
+  shows it again, to change.
+- For a question about a part, or one that brings parts, the description and
+  the parts always go: the agent would propose again what is there.
+- The box for a card's own prompt, Divide, "You propose", conversations and
+  rounds show no choice; the project's documents go with them.
+- **Accept what is presented** lists the parts first and is one step to undo.
+  Questions, changes proposed and what was objected to are left as they are.
+  On the Specify page it is what the filter shows.
+- **Recap** is worked out by the app, not asked of the agent, so it is at once
+  and exact.
+- Tried with the real agent: a document's rules were used, and named, in 11 s.
+- The project's file is version 6.
+
 ## Open questions
 1. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
@@ -385,3 +421,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: tried by the user up to phase 5: good for a first version. The
   design is left for version 2.
 - 2026-12-28: phase 6 built.
+- 2026-12-28: phase 7 built, what goes along with a question added to it.

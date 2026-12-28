@@ -27,6 +27,9 @@ saving.go    saving as the user works; new, open and rename a project
 questions.go quick questions: the row at the top, asking, the answers page
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
+along.go     what goes along with a question, and the prompt to read
+reader.go    something to read over the window
+next.go      accepting what is presented, the recap
 templates.go the page where the questions are changed
 browse.go    the Code page: the files, the one picked, asking about it
 describe.go  the Describe page: what the app is, in the user's words
@@ -41,6 +44,7 @@ question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
 codebase/    lists and reads the application's files; no UI
+material/    documents and other texts for the agent to go by; no UI
 prompt/      what the agent is asked, and its reply read into parts
 project/     projects on disk
 config/      the user's settings file

@@ -93,6 +93,7 @@ type app struct {
 	picker *files.Dialog
 	box    *askBox
 	talk   *talkWindow
+	reader *reader
 
 	// settings are the user's, read from settingsPath.
 	settings     config.Settings
@@ -222,7 +223,7 @@ func newApp(given options) (*app, error) {
 	result.asked = newQuestionsPage(result)
 	result.editing = newTemplatesPage(result)
 	result.browser = newCodePage(result)
-	result.box = &askBox{app: result}
+	result.box, result.reader = &askBox{app: result}, &reader{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
 	result.specify = newSpecifyPage(result)
@@ -230,11 +231,12 @@ func newApp(given options) (*app, error) {
 	result.window.UI = &ebitenui.UI{Container: result.root}
 
 	result.menus.Register(result.window)
-	result.popup.Register(result.window)
 	result.help.Register(result.window)
 	result.forms.Register(result.window)
 	result.talk.register(result.window)
 	result.box.register(result.window)
+	result.reader.register(result.window)
+	result.popup.Register(result.window)  // opened from the box too
 	result.picker.Register(result.window) // opened from the box too
 	result.window.AddKeyTaker(func() bool { return result.focused() != nil })
 	result.window.AddEscape(result.escape)

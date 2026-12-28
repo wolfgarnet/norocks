@@ -16,13 +16,14 @@ import (
 
 	"github.com/wolfgarnet/pixframe/atomicfile"
 
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/question"
 )
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 5
+const version = 6
 
 const fileName = "project.json"
 
@@ -51,6 +52,8 @@ type Project struct {
 	// Folder is where the agent may read the application's files; "" for
 	// nowhere.
 	Folder string `json:"folder,omitempty"`
+	// Materials go with everything the agent is asked.
+	Materials []material.Material `json:"materials,omitempty"`
 	// Answers are what was asked outside the spec, the oldest first.
 	Answers []*question.Answer `json:"answers,omitempty"`
 }

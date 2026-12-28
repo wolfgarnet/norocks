@@ -46,6 +46,7 @@ var keySections = []help.Section{
 	{Name: "Window", Keys: []help.Key{
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
 		{Key: "Ctrl+1, 2, 3, 4", Does: "Describe, Specify, the answers to your questions, the code"},
+		{Key: "Ctrl+R", Does: "recap: what is agreed, and what is still needed"},
 		{Key: "Alt+1 to Alt+9", Does: "the starred questions, in order"},
 		{Key: "Ctrl+N", Does: "new project; the one on show is kept"},
 		{Key: "Ctrl+T", Does: "switch between light and dark"},
@@ -78,6 +79,8 @@ func (app *app) keys(typing bool) {
 		app.show(onCode)
 	case keys.ControlPressed(ebiten.KeyF) && app.page == onCode:
 		app.focusSoon(app.browser.find)
+	case keys.ControlPressed(ebiten.KeyR):
+		app.recap()
 	case keys.ControlPressed(ebiten.KeyT):
 		app.switchTheme()
 	case keys.ControlPressed(ebiten.KeyN) && !app.demo:
@@ -144,6 +147,7 @@ func (app *app) menuList() []menu.Menu {
 	list := []menu.Menu{
 		{Name: "&Project", Items: []menu.Item{
 			action("Send", "Ctrl+Enter", app.send),
+			action("Recap", "Ctrl+R", app.recap),
 			menu.Separator,
 			action("New project", "Ctrl+N", app.newProject),
 			{Name: "Open", Items: app.openItems()},

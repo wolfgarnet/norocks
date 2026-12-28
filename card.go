@@ -12,6 +12,8 @@ import (
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
 
+	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/question"
 )
@@ -356,16 +358,38 @@ func (page *specifyPage) promptItems(id string) []menu.Item {
 	return append(items, menu.Separator, menu.Item{Name: "Edit the questions…", Run: func() { app.show(onTemplates) }})
 }
 
-// askFrom asks a template's question about a part, once its box is filled
-// in when it has one.
+// askFrom asks a template's question about a part, once the user has seen
+// what goes with it and said what more there is to say.
 func (page *specifyPage) askFrom(id string, template *question.Template) {
-	asked := about{action: part.Ask, asked: template.Name(), explains: true, how: template.Instructions}
-	if strings.TrimSpace(template.Input) == "" {
-		page.ask(id, asked)
+	app := page.app
+	found := app.board.Find(id)
+	if found == nil {
 		return
 	}
-	page.app.box.open(boxed{title: template.Name(), text: template.Input}, func(text string) {
-		asked.asked += ": " + text
-		page.ask(id, asked)
+	make := func(text string, choice material.Choice) about {
+		asked := about{action: part.Ask, asked: template.Name(), explains: true, how: template.Instructions, choice: &choice}
+		if text != "" {
+			asked.asked += ": " + text
+		}
+		return asked
+	}
+	input := template.Input
+	if input == "" {
+		input = askAtOnce
+	}
+	app.box.open(boxed{
+		title: template.Name() + ": " + cut(found.Title, 100), text: input, optional: template.Input == "",
+		along: along{
+			always: []string{"The description", "This part, and the rest of the spec's"},
+			request: func(text string, choice material.Choice) agent.Request {
+				return app.aboutPart(found, make(text, choice))
+			},
+		},
+	}, func(text string, choice material.Choice) {
+		if asked := make(text, choice); !page.ask(id, asked) && app.asides[id] == nil {
+			// What was written stays, to ask when it can be.
+			app.failures[id] = failed{about: asked, reason: "It could not be asked just then."}
+			app.refresh()
+		}
 	})
 }

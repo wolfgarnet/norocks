@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 )
 
@@ -76,6 +77,29 @@ type Answer struct {
 	// was to come of the first turn.
 	About *Place `json:"about,omitempty"`
 	Makes Making `json:"makes,omitempty"`
+	// Goes is what goes with it, and with what is asked after it.
+	Goes material.Choice `json:"goes,omitzero"`
+}
+
+// Markdown is all that was asked and answered.
+func (answer *Answer) Markdown() string {
+	var out strings.Builder
+	out.WriteString("# " + answer.Title + "\n")
+	if answer.About != nil {
+		out.WriteString("\nAbout " + answer.About.String() + "\n")
+	}
+	var write func(sections []Section, level string)
+	write = func(sections []Section, level string) {
+		for _, each := range sections {
+			out.WriteString("\n" + level + " " + each.Title + "\n\n" + each.Body + "\n")
+			write(each.Under, level+"#")
+		}
+	}
+	for _, turn := range answer.Turns {
+		out.WriteString("\nAsked: " + turn.Asked + "\n")
+		write(turn.Sections, "##")
+	}
+	return out.String()
 }
 
 // MakesParts says the last turn brings parts for the spec: only the first

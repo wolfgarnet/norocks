@@ -1,0 +1,290 @@
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/ebitenui/ebitenui/widget"
+
+	"github.com/wolfgarnet/pixframe/files"
+	"github.com/wolfgarnet/pixframe/menu"
+
+	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/material"
+	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/productmanager/question"
+)
+
+const (
+	// previewLetters is how much of a prompt is shown; Copy takes no more.
+	previewLetters = 40000
+	// answersOffered is how many earlier answers are offered to go along.
+	answersOffered = 12
+)
+
+// compose is a request with the materials that go along, as they are now.
+func (app *app) compose(request agent.Request, materials []material.Material) (agent.Request, error) {
+	given, err := material.Gather(materials)
+	if err != nil {
+		return agent.Request{}, err
+	}
+	return prompt.With(request, given), nil
+}
+
+// along is what goes with a question being written: what always does, what
+// can be left out, and what the user adds.
+type along struct {
+	// always is what the agent is told whatever is chosen.
+	always []string
+	// tells says the description and the spec can be left out.
+	tells bool
+	// folderStays says the code must be readable, as it is what is asked
+	// about.
+	folderStays bool
+	// before is what went with it the last time; nil offers what goes with
+	// everything in the project.
+	before *material.Choice
+	// request is what would be sent, to show it.
+	request func(text string, choice material.Choice) agent.Request
+}
+
+// offer is a thing that can go along, on or off.
+type offer struct {
+	label    string
+	tip      string
+	on       bool
+	material *material.Material
+	// leave notes in the choice that it is left out.
+	leave func(choice *material.Choice)
+}
+
+// offers are the things to choose from as a box opens.
+func (app *app) offers(along along) []*offer {
+	before := material.Choice{Materials: app.project.Materials}
+	if along.before != nil {
+		before = *along.before
+	}
+	var made []*offer
+	if along.tells && strings.TrimSpace(app.describe.editor.GetText()) != "" {
+		made = append(made, &offer{label: "The description", on: !before.NoDescription, leave: func(choice *material.Choice) { choice.NoDescription = true }})
+	}
+	if along.tells && app.specBegun() {
+		made = append(made, &offer{label: "The spec", tip: "What you accepted and answered so far", on: !before.NoSpec, leave: func(choice *material.Choice) { choice.NoSpec = true }})
+	}
+	if app.project.Folder != "" && !along.folderStays {
+		made = append(made, &offer{
+			label: "The code in " + shortPath(app.project.Folder), tip: "The agent looks up what it needs in it", on: !before.NoFolder,
+			leave: func(choice *material.Choice) { choice.NoFolder = true },
+		})
+	}
+	for _, each := range before.Materials {
+		made = append(made, offerOf(each, true))
+	}
+	for _, each := range app.project.Materials {
+		if !slices.ContainsFunc(before.Materials, each.Same) {
+			made = append(made, offerOf(each, false))
+		}
+	}
+	return made
+}
+
+func offerOf(material material.Material, on bool) *offer {
+	return &offer{label: material.Name, tip: material.Path, on: on, material: &material}
+}
+
+// chosen is the choice the offers stand at.
+func chosen(offers []*offer) material.Choice {
+	var choice material.Choice
+	for _, each := range offers {
+		switch {
+		case each.on && each.material != nil:
+			choice.Materials = append(choice.Materials, *each.material)
+		case !each.on && each.leave != nil:
+			each.leave(&choice)
+		}
+	}
+	return choice
+}
+
+// specBegun says something is accepted, answered or written.
+func (app *app) specBegun() bool { return app.board.Spec("") != (&part.Board{}).Spec("") }
+
+// wentAlong says what went with an answer.
+func (app *app) wentAlong(answer *question.Answer) string {
+	var names []string
+	add := func(name string, goes bool) {
+		if goes {
+			names = append(names, name)
+		}
+	}
+	tells := answer.Makes != question.Answers
+	add("the description", tells || !answer.Goes.NoDescription && strings.TrimSpace(app.describe.editor.GetText()) != "")
+	add("the parts of the spec", tells && len(app.board.Parts) > 0)
+	add("the spec", !tells && !answer.Goes.NoSpec && app.specBegun())
+	add("the code", app.project.Folder != "" && !answer.Goes.NoFolder)
+	for _, each := range answer.Goes.Materials {
+		names = append(names, each.Name)
+	}
+	if len(names) == 0 {
+		return "Nothing goes along with what you ask here."
+	}
+	return "Goes along with what you ask here: " + strings.Join(names, ", ") + "."
+}
+
+// makeAlong is the part of the box on what goes with the question.
+func (box *askBox) makeAlong() []widget.PreferredSizeLocateableWidget {
+	app, theme := box.app, box.app.palette
+	var chips []widget.PreferredSizeLocateableWidget
+	for _, each := range box.asks.along.always {
+		chips = append(chips, app.pill(cut(each, 70), mix(theme.Accent, theme.Background, 0.18), theme.Text))
+	}
+	for _, each := range box.offers {
+		label, fill, ink, tip := cut(each.label, 60), theme.Button, theme.Dim, "Click to take it along"
+		if each.on {
+			label, fill, ink, tip = "√ "+label, theme.Accent, theme.OnKind, "Click to leave it out"
+		}
+		if each.tip != "" {
+			tip = each.tip + "\n" + tip
+		}
+		chips = append(chips, app.button(label, tip, fill, ink, func() { box.again(func() { each.on = !each.on }) }))
+	}
+	var add *widget.Button
+	add = app.kit.FlatButton("Add ▼", "A document, code or an earlier answer for the agent to go by", func() {
+		rect := add.GetWidget().Rect
+		app.popup.Open(box.addItems(), rect.Min.Add(rect.Size()), app.root.GetWidget().Rect, false)
+	})
+	chips = append(chips, add, app.kit.FlatButton("See the whole prompt", "Just what would be sent", box.preview))
+	return []widget.PreferredSizeLocateableWidget{
+		app.wrapped(app.kit, "What goes along with it", theme.Dim, &box.goes),
+		app.flow(&box.goes, chips...),
+	}
+}
+
+// again changes the box around what is written in it.
+func (box *askBox) again(change func()) {
+	box.problem = ""
+	change()
+	box.build()
+	box.app.focusSoon(box.editor)
+}
+
+// addItems are what can be added.
+func (box *askBox) addItems() []menu.Item {
+	app := box.app
+	items := []menu.Item{{Name: "A document…", Run: func() { app.pickDocument(box.add) }}}
+	if picked, ok := app.browser.material(); ok {
+		items = append(items, menu.Item{Name: "Picked in the code: " + cut(picked.Name, 60), Run: func() { box.add(picked) }})
+	}
+	items = append(items, menu.Item{Name: "The text on the clipboard", Run: func() {
+		text := strings.TrimSpace(app.kit.Paste())
+		if text == "" {
+			box.again(func() { box.problem = "There is no text on the clipboard." })
+			return
+		}
+		line, _, _ := strings.Cut(text, "\n")
+		box.add(material.Material{Name: "Pasted: " + cut(line, 30), Text: text})
+	}})
+	var answers []menu.Item
+	for _, each := range slices.Backward(app.project.Answers) {
+		if each.Waiting() || len(answers) == answersOffered {
+			continue
+		}
+		line, _, _ := strings.Cut(each.Turns[0].Asked, "\n")
+		name := each.Title + ": " + cut(line, 40)
+		answers = append(answers, menu.Item{Name: name, Run: func() { box.add(material.Material{Name: name, Text: each.Markdown()}) }})
+	}
+	if len(answers) > 0 {
+		items = append(items, menu.Item{Name: "An earlier answer", Items: answers})
+	}
+	return items
+}
+
+// add takes a material along, or says why it can't be.
+func (box *askBox) add(added material.Material) {
+	if !box.isOpen() {
+		return
+	}
+	box.again(func() {
+		if _, err := added.Read(); err != nil {
+			box.problem = sentence(err.Error())
+			return
+		}
+		for _, each := range box.offers {
+			if each.material != nil && each.material.Same(added) {
+				each.on = true
+				return
+			}
+		}
+		box.offers = append(box.offers, offerOf(added, true))
+	})
+}
+
+// preview shows what would be sent as it stands.
+func (box *askBox) preview() {
+	app := box.app
+	choice := chosen(box.offers)
+	request, err := app.compose(box.asks.along.request(strings.TrimSpace(box.editor.GetText()), choice), choice.Materials)
+	if err != nil {
+		box.again(func() { box.problem = sentence(err.Error()) })
+		return
+	}
+	app.reader.open(read{title: "The whole prompt", lead: "Just what would be sent, with line breaks shown as such.", text: legible(request)})
+}
+
+// legible is a request to read: what stands in it as JSON has its marks
+// put back.
+func legible(request agent.Request) string {
+	text := "WHO THE AGENT IS\n\n" + request.System + "\n\nWHAT IT IS ASKED\n\n" +
+		strings.NewReplacer(`\\`, `\`, `\n`, "\n", `\t`, "  ", `\"`, `"`, `\u003c`, "<", `\u003e`, ">", `\u0026`, "&").Replace(request.Prompt)
+	text = strings.ReplaceAll(text, "\t", "  ")
+	if letters := []rune(text); len(letters) > previewLetters {
+		text = string(letters[:previewLetters]) + fmt.Sprintf("\n\n… and %d letters more, not shown here", len(letters)-previewLetters)
+	}
+	return text
+}
+
+// pickDocument asks for a file to go along.
+func (app *app) pickDocument(take func(material.Material)) {
+	app.leaveEditors()
+	app.picker.Open(files.Request{Kind: files.PickFile, Title: "A document for the agent to go by", Folder: app.project.Folder}, func(path string) {
+		take(material.OfFile(path))
+	})
+}
+
+// documentButtons are what goes with everything asked in the project.
+func (app *app) documentButtons() []widget.PreferredSizeLocateableWidget {
+	theme := app.palette
+	var buttons []widget.PreferredSizeLocateableWidget
+	for _, each := range app.project.Materials {
+		buttons = append(buttons, app.button("√ "+cut(each.Name, 50), each.Path+"\nClick to take it away", theme.Button, theme.Text, func() {
+			app.project.Materials = slices.DeleteFunc(slices.Clone(app.project.Materials), each.Same)
+			app.describe.rebuild()
+			app.refresh()
+		}))
+	}
+	return append(buttons, app.kit.FlatButton("Add a document…", "Goes with everything you ask in this project", func() {
+		app.pickDocument(func(added material.Material) {
+			if _, err := added.Read(); err != nil {
+				app.window.Notices.Notify(sentence(err.Error()))
+				return
+			}
+			if !slices.ContainsFunc(app.project.Materials, added.Same) {
+				app.project.Materials = append(slices.Clone(app.project.Materials), added)
+			}
+			app.describe.rebuild()
+			app.refresh()
+		})
+	}))
+}
+
+// connected takes up code the project was connected to from the box, the
+// rest as it was chosen.
+func (box *askBox) connected() {
+	choice := chosen(box.offers)
+	choice.NoFolder = false
+	asks := box.asks.along
+	asks.before = &choice
+	box.again(func() { box.offers = box.app.offers(asks) })
+}

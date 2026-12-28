@@ -20,6 +20,7 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/prompt"
 	"github.com/wolfgarnet/productmanager/question"
@@ -197,8 +198,7 @@ func (app *app) useFolder(path string) {
 	}
 	app.project.Folder = path
 	if app.box.isOpen() {
-		app.box.build()
-		app.focusSoon(app.box.editor)
+		app.box.connected()
 	}
 	app.describe.rebuild()
 	if app.page == onCode {
@@ -237,9 +237,7 @@ func (app *app) askQuestion(template *question.Template) {
 	if text == "" {
 		text = "What is it about?"
 	}
-	app.box.open(boxed{title: template.Name(), text: text, reads: true}, func(input string) {
-		app.ask(question.Ask(app.project.Answers, template, input, app.now()))
-	})
+	app.openQuestion(template, nil, boxed{title: template.Name(), text: text})
 }
 
 // ask shows a new answer, and asks for it.
@@ -257,19 +255,81 @@ func (app *app) askCode(template *question.Template, place question.Place) {
 	if own {
 		template = &question.Template{Title: "About the code", Input: "What do you want to know about it?", FollowUps: []string{"Explain it more simply"}}
 	}
-	send := func(input string) {
-		if input == "" {
+	text := template.Input
+	if text == "" {
+		text = askAtOnce
+	}
+	app.openQuestion(template, &place, boxed{title: template.Name() + ": " + place.String(), text: text, optional: !own})
+}
+
+// askAtOnce is what a box says when nothing need be written in it.
+const askAtOnce = "Enter asks at once. Write here if there is something it should look at."
+
+// openQuestion opens the box of a question that gets an answer of its own.
+func (app *app) openQuestion(template *question.Template, place *question.Place, asks boxed) {
+	make := func(input string, choice material.Choice) *question.Answer {
+		if input == "" && asks.optional {
 			input = template.Name()
 		}
 		asked := question.Ask(app.project.Answers, template, input, app.now())
-		asked.About, asked.Makes = &place, template.Makes
-		app.ask(asked)
+		asked.Goes = choice
+		if place != nil {
+			asked.About, asked.Makes = place, template.Makes
+		}
+		return asked
 	}
-	if template.Input == "" {
-		send("")
-		return
+	asks.along.tells = true
+	if place != nil {
+		asks.along.always = []string{place.String()}
+		asks.along.folderStays = place.Text == ""
+		if template.Makes != question.Answers {
+			// What there is already must be known, so it isn't proposed again.
+			asks.along.tells = false
+			asks.along.always = append(asks.along.always, "The description", counted(len(app.board.Parts), "part")+" of the spec")
+		}
 	}
-	app.box.open(boxed{title: template.Name() + ": " + place.String(), text: template.Input, reads: true, optional: !own}, send)
+	asks.along.request = func(text string, choice material.Choice) agent.Request {
+		return app.questionRequest(make(text, choice))
+	}
+	app.box.open(asks, func(input string, choice material.Choice) { app.ask(make(input, choice)) })
+}
+
+// questionRequest is the request for the last turn of an answer.
+func (app *app) questionRequest(answer *question.Answer) agent.Request {
+	goes := answer.Goes
+	if answer.MakesParts() {
+		told := app.told()
+		if goes.NoFolder {
+			told.Folder = ""
+		}
+		return prompt.FromCode(told, answer)
+	}
+	description, spec, folder := app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder
+	if goes.NoDescription {
+		description = ""
+	}
+	if goes.NoSpec || !app.specBegun() {
+		spec = ""
+	}
+	if goes.NoFolder {
+		folder = ""
+	}
+	return prompt.Question(answer, description, spec, folder)
+}
+
+// followWith opens a box to ask more about an answer.
+func (app *app) followWith(answer *question.Answer) {
+	app.box.open(boxed{title: "More about: " + answer.Title, text: "What do you want to know?", along: along{
+		always: []string{"All that was asked and answered here"}, tells: true, before: &answer.Goes,
+		request: func(text string, choice material.Choice) agent.Request {
+			next := *answer
+			next.Goes, next.Turns = choice, append(slices.Clone(answer.Turns), question.Turn{Asked: text})
+			return app.questionRequest(&next)
+		},
+	}}, func(text string, choice material.Choice) {
+		answer.Goes = choice
+		app.followUp(answer, text)
+	})
 }
 
 // followUp asks more about an answer.
@@ -302,11 +362,7 @@ func (app *app) runQuestion(answer *question.Answer) {
 		app.refresh()
 		return
 	}
-	request := prompt.Question(answer, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder)
-	if answer.MakesParts() {
-		request = prompt.FromCode(app.told(), answer)
-	}
-	started, err := app.start(request)
+	started, err := app.start(app.questionRequest(answer), answer.Goes.Materials)
 	if err != nil {
 		app.unanswered[answer.ID] = sentence(err.Error())
 	} else {
@@ -638,6 +694,9 @@ func (page *questionsPage) makeHeader(answer *question.Answer) {
 	if app.demo {
 		return
 	}
+	if answer != nil {
+		page.header.AddChild(app.wrapped(app.kit, app.wentAlong(answer), theme.Dim, &page.bar))
+	}
 	page.header.AddChild(app.wrapped(app.kit, app.readsText(), theme.Dim, &page.bar))
 	buttons := app.folderButtons()
 	if answer != nil && answer.About != nil {
@@ -797,8 +856,7 @@ func (page *questionsPage) makeFooter(answer *question.Answer) {
 		tint := mix(theme.kind(part.Kinds[index%len(part.Kinds)]), theme.Background, 0.18)
 		next = append(next, app.button(each, "", tint, theme.Text, func() { app.followUp(answer, each) }))
 	}
-	next = append(next, app.button("Ask something else…", "", theme.Accent, theme.OnKind, func() {
-		app.box.open(boxed{title: "More about: " + answer.Title, text: "What do you want to know?", reads: true}, func(text string) { app.followUp(answer, text) })
-	}))
+	next = append(next, app.button("Ask something else…", "", theme.Accent, theme.OnKind, func() { app.followWith(answer) }))
+	next = append(next, app.nextButtons(app.partsOf(answer))...)
 	page.footer.AddChild(app.flow(&page.bar, next...))
 }

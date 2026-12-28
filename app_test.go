@@ -171,6 +171,7 @@ func TestExplainingChangesNothing(t *testing.T) {
 	require.True(t, app.popup.IsOpen())
 	require.Len(t, app.popup.Items(), len(app.questions.For(part.Decision))+2)
 	app.popup.Items()[1].Run()
+	app.box.submit()
 	thread := app.board.Find("decision-offline").Thread
 	require.Len(t, thread, 1)
 	assert.Contains(t, thread[0].Reply, "paper pad")
@@ -209,6 +210,7 @@ func TestCardsHoldWhatIsOnThem(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app := specified(t)
 			app.specify.askFrom("decision-offline", explain(app, 0))
+			app.box.submit()
 			require.NoError(t, app.board.Propose("decision-numbers", part.Proposal{Version: &part.Version{Title: "Number invoices per phone, with the phone's letter first", Why: "No signal is needed, and two phones can never collide"}}))
 			require.NoError(t, app.board.Propose("requirement-customers", part.Proposal{Pieces: sample.Pieces("requirement-customers")}))
 			app.failures["risk-lost"] = failed{about: about{action: part.Ask, asked: "Why?"}, reason: "There was no connection to the agent, which can happen on a train"}

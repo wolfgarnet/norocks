@@ -163,6 +163,7 @@ func TestEverythingAskedCanReadTheCode(t *testing.T) {
 	}
 	folder := next(t, app, `{"answer":"Yes"}`)
 	app.specify.askFrom("part-2", explain(app, 0))
+	app.box.submit()
 	until(t, app, "the reply", idle(app))
 	reads(folder)
 	app.talk.open(partTopic("part-2"))

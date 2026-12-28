@@ -181,6 +181,7 @@ func TestEditingTheQuestions(t *testing.T) {
 	assert.Contains(t, app.questions.For(part.Decision), app.questions.Find(mine.ID))
 	assert.NotContains(t, app.questions.For(part.Risk), app.questions.Find(mine.ID))
 	app.specify.askFrom("one", mine)
+	app.box.submit()
 	until(t, app, "the reply", idle(app))
 	assert.Equal(t, []part.Exchange{{Asked: "Who pays?", Reply: "The owner"}}, app.board.Find("one").Thread)
 	sent, err := os.ReadFile(filepath.Join(folder, "prompt"))

@@ -14,38 +14,48 @@ import (
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
+
+	"github.com/wolfgarnet/productmanager/material"
 )
 
-// boxWidth is the box's width before scaling, and boxLines how many lines
-// it shows before it scrolls.
+// The box's size before scaling; a smaller window makes it smaller.
 const (
-	boxWidth = 680
-	boxLines = 14
+	boxWidth  = 720
+	boxHeight = 600
 )
+
+// boxLetters is how much is shown of what a box asks for.
+const boxLetters = 240
 
 // boxed is what a box asks for.
 type boxed struct {
 	title string
 	text  string
-	// reads says the agent looks in the project's folder to answer.
-	reads bool
+	// along is what goes with it.
+	along along
 	// optional says nothing need be written.
 	optional bool
 }
 
 // askBox is a box over the window to write or paste a question in.
 type askBox struct {
-	app    *app
-	ui     *ebitenui.UI
-	panel  *widget.Container
+	app   *app
+	ui    *ebitenui.UI
+	panel *widget.Container
+	// beside is what goes with it, scrolled.
+	beside *widget.Container
 	editor *editor.Editor
 	asks   boxed
-	take   func(text string)
+	take   func(text string, choice material.Choice)
+	offers []*offer
 	// problem says why it wasn't taken.
 	problem string
 	// opening keeps the key that opened it from acting in it.
 	opening bool
 	width   slot
+	// goes is the width inside what goes with it.
+	goes   slot
+	bounds stdimage.Rectangle
 }
 
 func (box *askBox) register(window *pixframe.Window) {
@@ -60,56 +70,69 @@ func (box *askBox) register(window *pixframe.Window) {
 func (box *askBox) isOpen() bool { return box.editor != nil }
 
 // open shows the box; take gets what was written.
-func (box *askBox) open(asks boxed, take func(text string)) {
+func (box *askBox) open(asks boxed, take func(text string, choice material.Choice)) {
 	app := box.app
 	app.leaveEditors()
 	options := app.editorOptions(asks.text)
-	options.MaxLines = boxLines
+	options.Fill = true
 	options.Submit = func(string) { box.submit() }
 	box.asks, box.take, box.problem, box.opening = asks, take, "", true
+	box.offers = app.offers(asks.along)
 	box.editor = app.editor(options)
 	box.build()
 	app.focusSoon(box.editor)
 }
 
-// build makes the box around its editor.
+// build makes the box around its editor. What is written and what goes with
+// it share the room, each scrolled on its own.
 func (box *askBox) build() {
 	app, theme := box.app, box.app.palette
 	factor := app.kit.Factor()
-	width := int(boxWidth * factor)
-	if bounds := app.window.Bounds(); !bounds.Empty() {
-		width = min(width, int(float64(bounds.Dx())*modalRoom))
+	box.bounds = app.window.Bounds()
+	width, height := int(boxWidth*factor), int(boxHeight*factor)
+	if !box.bounds.Empty() {
+		width = min(width, int(float64(box.bounds.Dx())*modalRoom))
+		height = min(height, int(float64(box.bounds.Dy())*modalRoom))
 	}
 	box.width.width = width - int(36*factor)
 	box.panel = widget.NewContainer(
-		widget.ContainerOpts.Layout(app.kit.RowLayout(12,
-			widget.RowLayoutOpts.Direction(widget.DirectionVertical),
-			widget.RowLayoutOpts.Padding(app.kit.InsetsSimple(18)),
+		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 10,
+			widget.GridLayoutOpts.Columns(1),
+			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, true, false}),
+			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(18)),
 		)),
-		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, 0)),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, height)),
 	)
 	app.kit.Background(box.panel, func(scale float64) *image.NineSlice {
 		return widgets.RoundedImage(theme.Background, theme.Accent, int(10*scale), int(5*scale))
 	})
-	box.panel.AddChild(app.wrapped(app.kit, box.asks.title, theme.Strong, &box.width))
+	header := app.column(6, app.kit.InsetsSimple(0))
+	header.AddChild(app.wrapped(app.kit, cut(box.asks.title, 160), theme.Strong, &box.width))
 	if box.asks.text != "" {
-		box.panel.AddChild(app.wrapped(app.kit, box.asks.text, theme.Dim, &box.width))
+		header.AddChild(app.wrapped(app.kit, cut(box.asks.text, boxLetters), theme.Dim, &box.width))
 	}
-	box.panel.AddChild(box.editor)
+	box.beside = app.column(8, app.kit.Insets(0, 12, 0, 0))
+	box.beside.AddChild(box.makeAlong()...)
+
+	footer := app.column(8, app.kit.InsetsSimple(0))
 	if box.problem != "" {
-		box.panel.AddChild(app.wrapped(app.kit, box.problem, theme.Risk, &box.width))
+		footer.AddChild(app.wrapped(app.kit, box.problem, theme.Risk, &box.width))
 	}
 	buttons := []widget.PreferredSizeLocateableWidget{
 		app.button("Ask", "Enter; Shift+Enter adds a line", theme.Accent, theme.OnKind, box.submit),
 		app.button("Cancel", "Escape", theme.Button, theme.Text, box.close),
 	}
-	if box.asks.reads {
-		box.panel.AddChild(app.wrapped(app.kit, app.readsText(), theme.Dim, &box.width))
-		if app.project.Folder == "" && !app.demo {
+	if !app.demo {
+		reads := app.readsText()
+		if app.project.Folder == "" {
 			buttons = append(buttons, app.button("Connect to the code…", "Lets the agent read the code to answer", theme.Button, theme.Text, app.chooseFolder))
+		} else if chosen(box.offers).NoFolder {
+			reads = "The agent reads no code for this."
 		}
+		box.beside.AddChild(app.wrapped(app.kit, reads, theme.Dim, &box.goes))
 	}
-	box.panel.AddChild(app.flow(&box.width, buttons...))
+	footer.AddChild(app.flow(&box.width, buttons...))
+	box.panel.AddChild(header, box.editor, app.kit.Scroll(box.beside), footer)
 	box.ui = app.kit.WindowModal(box.panel)
 }
 
@@ -120,6 +143,9 @@ func (box *askBox) update() {
 	if !opening && inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		box.close()
 		return
+	}
+	if box.app.window.Bounds() != box.bounds {
+		box.build()
 	}
 	box.ui.Update()
 }
@@ -132,9 +158,9 @@ func (box *askBox) submit() {
 		box.app.focusSoon(box.editor)
 		return
 	}
-	take := box.take
+	take, choice := box.take, chosen(box.offers)
 	box.close()
-	take(text)
+	take(text, choice)
 }
 
 func (box *askBox) close() {

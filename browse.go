@@ -21,6 +21,7 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/productmanager/codebase"
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/question"
 )
@@ -456,10 +457,7 @@ func (page *codePage) asks(add func(name string, tip string, run func())) {
 			question.Changes:      "The agent proposes changes, for you to settle in the spec; the code stays as it is",
 			question.Requirements: "What it does today, as requirements for you to accept",
 		}[template.Makes]
-		if template.Input != "" {
-			name += "…"
-		}
-		add(name, tip, func() { page.app.askCode(template, place) })
+		add(name+"…", tip, func() { page.app.askCode(template, place) })
 	}
 }
 
@@ -560,4 +558,20 @@ func (page *codePage) restyle() {
 	page.makeFind()
 	page.files = nil
 	page.enter()
+}
+
+// material is what is picked, to go along with a question; false for a
+// folder, or nothing.
+func (page *codePage) material() (material.Material, bool) {
+	if page.app.project.Folder != page.folder || page.folder == "" || page.place >= len(page.places) {
+		return material.Material{}, false
+	}
+	place := page.places[page.place]
+	switch {
+	case place.IsFolder():
+		return material.Material{}, false
+	case place.First == 0:
+		return material.Material{Name: place.File, Path: filepath.Join(page.folder, filepath.FromSlash(place.File))}, true
+	}
+	return material.Material{Name: place.String(), Text: place.Text}, true
 }

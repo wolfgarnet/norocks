@@ -97,8 +97,9 @@ func TestPickingWhatToAskAbout(t *testing.T) {
 func TestAskingAboutCode(t *testing.T) {
 	app, folder := browsing(t, cause)
 	goTo(t, app, "farm/", "harvest.go", "func Total:4")
-	press(t, app, app.browser.header, "Explain")
-	assert.Equal(t, onQuestions, app.page, "nothing to write: asked at once")
+	press(t, app, app.browser.header, "Explain…")
+	press(t, app, app.box.panel, "Ask")
+	assert.Equal(t, onQuestions, app.page, "nothing need be written")
 	until(t, app, "the answer", answered(app))
 	tick(t, app, 1280, 820)
 	sent, err := os.ReadFile(filepath.Join(folder, "prompt"))
@@ -170,6 +171,7 @@ func TestPartsFromCodeWaitForARound(t *testing.T) {
 	require.NotNil(t, app.asking)
 	app.settings = quick
 	app.askCode(app.questions.Find("code-spec"), question.Place{})
+	app.box.submit()
 	for range 60 {
 		tick(t, app, 1280, 820)
 	}

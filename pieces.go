@@ -150,6 +150,9 @@ func (app *app) relayout() {
 	if app.box != nil && app.box.isOpen() && app.box.ui != nil {
 		widgets.RelayoutUI(app.box.ui)
 	}
+	if app.reader != nil && app.reader.isOpen() && app.reader.ui != nil {
+		widgets.RelayoutUI(app.reader.ui)
+	}
 }
 
 // wrapped is text that wraps to the width of what holds it.
