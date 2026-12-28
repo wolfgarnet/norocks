@@ -106,6 +106,10 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 			say("Affects: "+shown.Affects, theme.Dim)
 		}
 	}
+	_, reviewed := part.Reviewed(shown.Scope)
+	if reviewed && !settled && shown.Source != "" {
+		say(shown.Source+".", theme.Dim)
+	}
 	if settled && shown.State == part.Accepted && (shown.Kind == part.Iteration || shown.Kind == part.Step) {
 		say(shown.Body, theme.Text) // what will be built is read again
 	}
@@ -291,6 +295,9 @@ func mainCommand(shown *part.Part) (command, bool) {
 		made.action, made.label, made.tip = part.Accept, "Accept", "Goes into the spec as it stands"
 	default:
 		return command{}, false
+	}
+	if _, reviewed := part.Reviewed(shown.Scope); reviewed && made.action == part.Accept {
+		made.tip = "It stays in the work as it is"
 	}
 	return made, true
 }

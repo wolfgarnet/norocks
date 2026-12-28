@@ -39,6 +39,7 @@ specify.go   the Specify page: the parts beside the spec, what is written
 iterate.go   the same page on the iterations and their plans
 building.go  a build under way: starting, answering, stopping, going on
 buildpage.go the Build page
+review.go    the review of a build: the check, sending back, accepting
 card.go      a part's card, its actions, what can be asked about it
 keys.go      keys, menus and the help page's text
 pieces.go    wrapped text, flows, buttons, pills, editors
@@ -76,7 +77,8 @@ docs/        living specs
 - Comments say why, briefly.
 - Only what the user accepted, answered or wrote enters the spec. A change
   the agent wants to make is a `part.Proposal` until the user takes it.
-- A part belongs to a scope: the spec, the list of iterations or a plan.
+- A part belongs to a scope: the spec, the list of iterations, a plan or the
+  review of a build (`part.Review`).
   Look at one with `board.In(scope)`; change through the whole board.
 - A change to the board goes through `app.change`, so it can be undone.
 

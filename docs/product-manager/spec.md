@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 10 built, to be tried**. Phases wait for
+Status: **phase 11 built, to be tried**. Phases wait for
 confirmation.
 
 ## Goal
@@ -253,7 +253,7 @@ Only the main package knows the UI, so the rest is tested without a display.
   planned and its decisions settled. Still read-only.
 - [x] **Phase 10: Iterations built.** A settled plan is built in the mode chosen,
   manual, accepting edits or auto, and stops to ask.
-- [ ] **Phase 11: The work reviewed.** The report, the changes in the code, the
+- [x] **Phase 11: The work reviewed.** The report, the changes in the code, the
   check for decisions no one approved; accepted or sent back.
 - [ ] **Phase 12: The work kept.** Commit, merge and push, each when asked; the
   spec updated, the next iteration begun.
@@ -554,6 +554,38 @@ a script in the app's place:
   one, with a script.
 - The project's file is version 9.
 
+### Phase 11, as built
+- **The review** (Ctrl+8) has the parts beside what the app knows, on the page
+  the spec and the plans use, so a finding is accepted, objected to, discussed
+  or explained like any part. It is apart from the plan, which stays settled.
+- **The check** is another run of the agent, begun by the user. It can only
+  read. It gets the changes, the spec, the plan and the decisions, and not what
+  the builder says. What it finds comes as decisions and risks.
+- **The builder's report** is cut into parts by its headings, without another
+  run: what differs from the plan is a decision to settle, what it is unsure of
+  a risk, the rest notes. The check may bring the same matter again.
+- **New libraries** are found by the app in go.mod, package.json,
+  requirements.txt, Cargo.toml and pyproject.toml. One that nothing settled
+  names is a decision to settle. Other kinds of files aren't read for it.
+- **The checks the agent ran** are told from its log, as each went the last
+  time. Which commands are checks is a guess by their words, and the app runs
+  none itself.
+- **Sending back** tells the builder what is objected to, ruled out, chosen
+  otherwise or concluded, in the same session. The next check says how each
+  objection was met, as a change to use or refuse.
+- **Accepting** takes all found being settled and carried out. When the work
+  changed since the check, some of it wasn't shown to the check, a check failed
+  or the build was stopped, that is said, and the user decides.
+- A change to the files after the check, or after the yes, is seen and told.
+- **Not given to the check:** the lines of files that tend to hold secrets, of
+  those that are no text, and beyond 150 kB in all. They are named.
+- The yes to the work goes when the build is gone on with. The review goes when
+  the build is thrown away.
+- **Tried with Claude Code** on made-up code with four planted faults: rounding
+  up, a limit, a file kept in secret, a test left out. It found the four in 22
+  seconds, and more. It is no proof that it finds all.
+- The project's file is version 10.
+
 ## Open questions
 None now.
 
@@ -586,3 +618,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: the proposal changed: the agent's own modes, as Claude Code has
   them, in place of limits of the app's.
 - 2026-12-28: phase 10 built.
+- 2026-12-28: phase 11 built.

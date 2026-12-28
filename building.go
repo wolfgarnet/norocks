@@ -67,6 +67,9 @@ func (app *app) buildLabel(id string) string {
 		return "Build it…"
 	case app.working == nil || app.working.build != made:
 		if made.Ended {
+			if app.approved(made) {
+				return "√ Built"
+			}
 			return "The build"
 		}
 		return "The build · stopped"
@@ -85,6 +88,8 @@ func (app *app) canBuild(id string) string {
 		return "The agent is building already: one at a time"
 	case app.asking != nil && app.asking.scope == id:
 		return "A round on the plan is on its way: wait for it"
+	case app.asking != nil && app.asking.check != nil:
+		return "The work is being checked: wait for it"
 	case !app.board.Planned(id):
 		return "The plan isn't settled: settle it, and send its round"
 	}
@@ -117,7 +122,7 @@ func (app *app) startBuild(id string, copied bool) {
 		made.Tree, made.Folder, made.Branch = tree, inside, branch
 	}
 	app.project.Builds = append(app.project.Builds, made)
-	app.work(made, prompt.Build(app.toldIn(id), id))
+	app.work(made, prompt.Build(app.toldToBuild(id), id))
 }
 
 // cutName keeps a name of a folder short.
@@ -136,6 +141,10 @@ func sessionID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", bytes[:4], bytes[4:6], bytes[6:8], bytes[8:10], bytes[10:])
 }
 
+// toldToBuild is the project as the builder is told of it: with what was
+// said of the work before.
+func (app *app) toldToBuild(id string) prompt.Project { return app.toldIn(part.Review(id)) }
+
 // goOn goes on with a build, with something said or from where it stopped.
 // False says it wasn't taken.
 func (app *app) goOn(made *build.Build, said string) bool {
@@ -143,9 +152,9 @@ func (app *app) goOn(made *build.Build, said string) bool {
 		app.window.Notices.Notify(problem)
 		return false
 	}
-	text := prompt.GoOn(app.toldIn(made.Iteration), made.Iteration, said)
+	text := prompt.GoOn(app.toldToBuild(made.Iteration), made.Iteration, said)
 	if !made.Begun {
-		text = prompt.Build(app.toldIn(made.Iteration), made.Iteration)
+		text = prompt.Build(app.toldToBuild(made.Iteration), made.Iteration)
 	}
 	if said == "" {
 		said = "Go on"
@@ -156,6 +165,7 @@ func (app *app) goOn(made *build.Build, said string) bool {
 
 func (app *app) work(made *build.Build, said string) bool {
 	made.Ended = false
+	made.Approved, made.Kept = time.Time{}, "" // it was for the work as it was
 	session, err := agent.Begin(app.settings.Agent.Run(), agent.Work{
 		Folder: made.Folder, Mode: made.Mode, Session: made.Session, Resume: made.Begun, Rules: prompt.BuildRules, Said: said,
 	})
@@ -216,7 +226,7 @@ func (app *app) takeStep(step agent.Step) {
 		app.works.toEnd()
 	case step.Did != nil:
 		working.doing = step.Did.Short
-		made.Add(build.Entry{Kind: build.Did, ID: step.Did.ID, Text: step.Did.Short, Detail: step.Did.Detail, When: now})
+		made.Add(build.Entry{Kind: build.Did, ID: step.Did.ID, Ran: step.Did.Ran, Text: step.Did.Short, Detail: step.Did.Detail, When: now})
 		app.works.toEnd()
 	case step.Ended != nil:
 		made.End(step.Ended.ID, step.Ended.Failed, step.Ended.Text)
@@ -238,6 +248,7 @@ func (app *app) takeStep(step agent.Step) {
 		}
 		app.works.toEnd()
 		app.works.look()
+		app.examine(made.Iteration)
 		if app.page != onBuild {
 			app.window.Notices.Notify("The build ended: " + app.board.ScopeName(made.Iteration))
 		}

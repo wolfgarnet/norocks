@@ -75,6 +75,8 @@ type Action struct {
 	ID     string
 	Short  string
 	Detail string
+	// Ran is the command, for one that runs one.
+	Ran string
 }
 
 // Outcome is how an action went.
@@ -476,7 +478,7 @@ func describe(tool string, input json.RawMessage) Action {
 		if read.Description != "" {
 			detail += "\n\n" + read.Description
 		}
-		return Action{Short: "Run: " + short, Detail: detail}
+		return Action{Short: "Run: " + short, Detail: detail, Ran: read.Command}
 	case "Write":
 		return Action{Short: "Write " + filepath.Base(read.File), Detail: read.File + "\n\n" + marked("+ ", read.Content)}
 	case "Edit":

@@ -14,6 +14,7 @@ import (
 
 	"github.com/wolfgarnet/productmanager/agent"
 	"github.com/wolfgarnet/productmanager/build"
+	"github.com/wolfgarnet/productmanager/part"
 )
 
 // entriesShown is how many of the last entries a build shows, and
@@ -480,8 +481,13 @@ func (page *buildPage) makeFooter(made *build.Build) {
 	if !made.Ended {
 		buttons = append(buttons, app.button("Go on", "From where it stopped", theme.Accent, theme.OnKind, func() { app.goOn(made, "") }))
 	}
+	fill, ink := color.Color(theme.Button), color.Color(theme.Text)
+	if made.Ended && !app.approved(made) {
+		fill, ink = theme.Requirement, theme.OnKind
+	}
+	buttons = append(buttons, app.button(app.reviewLabel(made), "What was decided in the work without you (Ctrl+8)", fill, ink, func() { app.showReview(made.Iteration) }))
 	if len(page.changes) > 0 {
-		buttons = append(buttons, app.button("What changed · "+counted(len(page.changes), "file"), "", theme.Button, theme.Text, page.showChanges))
+		buttons = append(buttons, app.button("What changed · "+counted(len(page.changes), "file"), "", theme.Button, theme.Text, func() { app.showChanges(made) }))
 	}
 	buttons = append(buttons, app.kit.FlatButton("The plan", "", func() { app.showScope(page.iteration) }),
 		app.kit.FlatButton("Throw it away…", "", func() { page.discard(made) }))
@@ -491,41 +497,6 @@ func (page *buildPage) makeFooter(made *build.Build) {
 // changesShown is how many letters of the changes are shown at once.
 const changesShown = 60000
 
-// showChanges shows the files changed, and the lines.
-func (page *buildPage) showChanges() {
-	app := page.app
-	made := app.build(page.iteration)
-	page.look()
-	if made == nil || page.problem != "" {
-		app.refresh()
-		return
-	}
-	var out strings.Builder
-	for _, each := range page.changes {
-		out.WriteString(fmt.Sprintf("%-8s %s\n", each.How, each.Path))
-	}
-	for _, each := range page.changes {
-		if out.Len() > changesShown {
-			out.WriteString("\n… the rest is too long to show here: see the files themselves\n")
-			break
-		}
-		diff, err := made.Diff(each)
-		if err != nil {
-			diff = sentence(err.Error()) + "\n"
-		}
-		out.WriteString("\n═══ " + each.Path + " · " + each.How + "\n\n" + diff)
-	}
-	text := []rune(out.String())
-	if len(text) > 2*changesShown {
-		text = append(text[:2*changesShown], []rune("\n… cut here: see the files themselves")...)
-	}
-	lead := "Since the build began. Lines with + are new, with - gone."
-	if made.Tree == "" {
-		lead += " Your own changes in the folder are among them."
-	}
-	app.reader.open(read{title: "What changed", lead: lead, text: spaced(string(text))})
-}
-
 // discard forgets a build, and removes its copy, once the user says so.
 func (page *buildPage) discard(made *build.Build) {
 	app := page.app
@@ -533,8 +504,9 @@ func (page *buildPage) discard(made *build.Build) {
 	if made.Tree == "" {
 		text = "Only the log goes. What was changed in " + shortPath(made.Folder) + " stays there: take it back with git if you don't want it."
 	}
-	app.window.Ask(widgets.Question{Title: "Throw this build away?", Text: text + "\n\nWhat you decided on the way stays in the plan.", Yes: "Throw it away", No: "Keep it", Risky: true}, func() {
-		if page.running() {
+	app.window.Ask(widgets.Question{Title: "Throw this build away?", Text: text + "\n\nWhat you answered on the way stays in the plan. The review goes.", Yes: "Throw it away", No: "Keep it", Risky: true}, func() {
+		if page.running() || app.asking != nil && app.asking.scope == part.Review(made.Iteration) {
+			app.window.Notices.Notify("The agent is at work on it: stop it first")
 			return
 		}
 		if err := made.Discard(); err != nil {
@@ -542,6 +514,8 @@ func (page *buildPage) discard(made *build.Build) {
 			return
 		}
 		app.project.Builds = slices.DeleteFunc(app.project.Builds, func(each *build.Build) bool { return each == made })
+		app.board.Remove(func(each *part.Part) bool { return each.Scope == part.Review(made.Iteration) })
+		app.steps.Clear() // its steps would bring the review back
 		page.look()
 		app.refresh()
 	})

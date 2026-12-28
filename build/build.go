@@ -32,6 +32,8 @@ type Entry struct {
 	When   time.Time `json:"when"`
 	// ID is the agent's, to know how it went by.
 	ID string `json:"id,omitempty"`
+	// Ran is the command, for one that was run.
+	Ran string `json:"ran,omitempty"`
 }
 
 // Build is an iteration being built.
@@ -55,6 +57,28 @@ type Build struct {
 	// Ended says the agent ended its last turn by itself, rather than being
 	// stopped or failing.
 	Ended bool `json:"ended,omitempty"`
+	// Checked is the Print of the work when it was last checked, "" for
+	// never, and Unseen the files whose changes the check wasn't given.
+	Checked string   `json:"checked,omitempty"`
+	Unseen  []string `json:"unseen,omitempty"`
+	// Approved is when the product manager accepted the work, and Kept its
+	// Print then.
+	Approved time.Time `json:"approved,omitzero"`
+	Kept     string    `json:"kept,omitempty"`
+}
+
+// LastSaid is the last the agent said, "" for nothing since it was last
+// spoken to.
+func (build *Build) LastSaid() string {
+	for index := len(build.Log) - 1; index >= 0; index-- {
+		switch each := build.Log[index]; each.Kind {
+		case Says:
+			return each.Text
+		case You:
+			return ""
+		}
+	}
+	return ""
 }
 
 // detailLimit is how much is kept of what was done, or came of it.
@@ -62,7 +86,7 @@ const detailLimit = 4000
 
 // Add puts an entry in the log.
 func (build *Build) Add(entry Entry) {
-	entry.Detail, entry.Result = clip(entry.Detail), clip(entry.Result)
+	entry.Detail, entry.Result, entry.Ran = clip(entry.Detail), clip(entry.Result), clip(entry.Ran)
 	build.Log = append(build.Log, entry)
 }
 

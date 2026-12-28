@@ -23,6 +23,9 @@ func (app *app) scope() string {
 // showScope shows the parts of a scope.
 func (app *app) showScope(scope string) {
 	page := app.specify
+	if id, reviewed := part.Reviewed(scope); reviewed && (app.examined.build == nil || app.examined.build != app.build(id)) {
+		app.examine(id)
+	}
 	if page.scope != scope {
 		app.leaveEditors()
 		page.scope, page.picked, page.writing = scope, "", nil
@@ -58,6 +61,9 @@ func (page *specifyPage) text() string {
 		}
 		return "# The iterations\n\n" + plan + "\n" + spec
 	}
+	if id, reviewed := part.Reviewed(page.scope); reviewed {
+		return page.app.reviewText(id)
+	}
 	plan := board.PlanOf(page.scope)
 	if len(board.In(page.scope).Parts) == 0 {
 		plan += "\nThe plan grows here, from what you accept, answer and write.\n"
@@ -74,6 +80,10 @@ func (page *specifyPage) makeHeading() {
 	}
 	page.heading.AddChild(app.wrapped(app.large.Kit(), app.board.ScopeName(page.scope), theme.Strong, &page.bar))
 	if page.scope == part.Listed {
+		return
+	}
+	if id, reviewed := part.Reviewed(page.scope); reviewed {
+		page.makeReviewHeading(id)
 		return
 	}
 	if app.board.Planned(page.scope) {
@@ -143,8 +153,8 @@ func (page *specifyPage) iterationButtons(shown *part.Part, kind color.Color) []
 	if shown.Kind == part.Iteration && (shown.State == part.Accepted || len(app.board.In(shown.ID).Parts) > 0) {
 		buttons = append(buttons, app.button(app.planLabel(shown.ID), "What is done in it, and the decisions it takes", kind, app.palette.OnKind, func() { app.showScope(shown.ID) }))
 	}
-	if shown.Kind == part.Iteration && app.build(shown.ID) != nil {
-		buttons = append(buttons, app.kit.FlatButton(app.buildLabel(shown.ID), "What the agent did, and where", func() { app.showBuild(shown.ID) }))
+	if made := app.build(shown.ID); shown.Kind == part.Iteration && made != nil {
+		buttons = append(buttons, app.kit.FlatButton(app.reviewLabel(made), "What was decided in the work without you", func() { app.showReview(shown.ID) }), app.kit.FlatButton(app.buildLabel(shown.ID), "What the agent did, and where", func() { app.showBuild(shown.ID) }))
 	}
 	if !shown.Allows(part.Move) {
 		return buttons

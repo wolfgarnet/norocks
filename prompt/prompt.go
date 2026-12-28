@@ -174,6 +174,9 @@ func belongs(scope string) string {
 	case part.Listed:
 		return "the list of iterations"
 	}
+	if id, reviewed := part.Reviewed(scope); reviewed {
+		return "the review of the work on the iteration " + id
+	}
 	return "the plan of the iteration " + scope
 }
 
@@ -395,6 +398,9 @@ func choices(given []string, proposal string) []string {
 	return kept
 }
 
+// plainTitle is over text that has no heading.
+const plainTitle = "The reply came as plain text"
+
 // split cuts Markdown into notes at its headings.
 func split(text string) []part.Part {
 	var notes []part.Part
@@ -405,7 +411,7 @@ func split(text string) []part.Part {
 		case title != "":
 			notes = append(notes, part.Part{Kind: part.Note, Title: title, Body: whole})
 		case whole != "":
-			notes = append(notes, part.Part{Kind: part.Note, Title: "The reply came as plain text", Body: whole})
+			notes = append(notes, part.Part{Kind: part.Note, Title: plainTitle, Body: whole})
 		}
 		title, body = "", nil
 	}

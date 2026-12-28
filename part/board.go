@@ -313,7 +313,9 @@ func (board *Board) remove(goes func(each *Part) bool) {
 		board.Parts = slices.Delete(board.Parts, at, at+1)
 		delete(board.unsent, child.ID)
 		delete(board.sending, child.ID)
-		board.remove(func(each *Part) bool { return each.Parent == child.ID || each.Scope == child.ID })
+		board.remove(func(each *Part) bool {
+			return each.Parent == child.ID || each.Scope == child.ID || each.Scope == Review(child.ID)
+		})
 	}
 }
 

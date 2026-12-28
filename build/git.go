@@ -174,6 +174,15 @@ func (build *Build) Changes() ([]Change, error) {
 // freshLimit is the largest new file shown whole, in bytes.
 const freshLimit = 200 << 10
 
+// What Diff says of a file it can't give the lines of.
+const (
+	notPlain = "no plain file\n"
+	tooLarge = "too large to show\n"
+	notText  = "not text\n"
+)
+
+var unshown = []string{notPlain, tooLarge, notText}
+
 // Diff is a change as lines taken away and added.
 func (build *Build) Diff(change Change) (string, error) {
 	text, err := git(build.Folder, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--relative", build.Base, "--", ":(literal)"+change.Path)
@@ -190,16 +199,16 @@ func (build *Build) Diff(change Change) (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("reading %s: %w", change.Path, err)
 	case !info.Mode().IsRegular():
-		return "no plain file\n", nil
+		return notPlain, nil
 	case info.Size() > freshLimit:
-		return "too large to show\n", nil
+		return tooLarge, nil
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("reading %s: %w", change.Path, err)
 	}
 	if bytes.IndexByte(data, 0) >= 0 {
-		return "not text\n", nil
+		return notText, nil
 	}
 	return "+" + strings.ReplaceAll(strings.TrimSuffix(strings.ToValidUTF8(string(data), "?"), "\n"), "\n", "\n+") + "\n", nil
 }

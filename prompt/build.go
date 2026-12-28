@@ -11,12 +11,20 @@ const BuildRules = `You are building one iteration of an application for a produ
 - Whether you may do something without asking is up to the mode you run in. That is about actions: it never means that you may decide for the product manager.
 - Don't commit, push, merge or change branch. The product manager does that once they have seen the work.
 - Before you end, run the checks the application has, and mend what fails because of your work.
-- End by saying shortly, in plain words: what a user can do now, what differs from the plan, what you left out or are unsure of, and how to try it.`
+- End with a short report in plain words, under these headings, written exactly so whatever the language of the rest. Leave out a heading with nothing under it:
+## Built
+What a user can do now.
+## Differs
+What isn't as the plan says, a bullet each.
+## Unsure
+What you left out or are unsure of, a bullet each.
+## Try
+How to try it.`
 
 // Build asks for an iteration to be built.
 func Build(project Project, id string) string {
 	return project.write() + `
-Build the iteration with the id ` + id + `, and only that one. Its plan is the parts that belong to it: the steps accepted are what is to be done, in that order, and the decisions, answers and conclusions are settled. What is ruled out stays out. The other iterations are there to know what comes before and after.
+Build the iteration with the id ` + id + `, and only that one. Its plan is the parts that belong to it: the steps accepted are what is to be done, in that order, and the decisions, answers and conclusions are settled. What belongs to the review of its work is what the product manager said of what was built before. What is ruled out stays out. The other iterations are there to know what comes before and after.
 `
 }
 

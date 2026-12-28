@@ -103,6 +103,8 @@ type app struct {
 	works  *buildPage
 	// working is the build under way; nil for none.
 	working *working
+	// examined is the work last looked at in a review.
+	examined work
 	// library is what documents are picked from.
 	library library
 
@@ -372,6 +374,7 @@ func (app *app) switchTheme() {
 // send sends the description, or the round.
 func (app *app) send() {
 	begun, scope := app.project.Begun, app.scope()
+	reviewed, isReview := part.Reviewed(scope)
 	switch {
 	case !app.settling():
 		app.window.Notices.Notify("The reply is still on its way")
@@ -381,7 +384,7 @@ func (app *app) send() {
 		app.showScope("")
 	case scope != "" && len(app.board.In("").Parts) == 0:
 		app.window.Notices.Notify("There is no spec to build from yet")
-	case scope != "" && scope != part.Listed && !app.accepted(scope):
+	case scope != "" && scope != part.Listed && !isReview && !app.accepted(scope):
 		app.window.Notices.Notify("Accept the iteration first: then it can be planned")
 	case scope == "" && begun && app.changes("") == 0:
 		app.window.Notices.Notify("Settle or change something first: there is nothing new to send")
@@ -389,6 +392,8 @@ func (app *app) send() {
 		app.window.Notices.Notify("Finish what you are writing first, or press Escape")
 	case len(app.asides) > 0:
 		app.window.Notices.Notify("The agent is working on a part: wait for it, or cancel it")
+	case isReview:
+		app.sendReview(reviewed)
 	case app.demo:
 		app.sendDemo(scope)
 	default:
@@ -572,8 +577,23 @@ func (app *app) makeStrip() *widget.Container {
 		step(cut(app.board.ScopeName(app.works.iteration), 40), "Its plan", false, func() { app.showScope(app.works.iteration) })
 		arrow()
 		step(app.buildLabel(app.works.iteration), "", true, func() {})
+		if made := app.build(app.works.iteration); made != nil {
+			arrow()
+			step(app.reviewLabel(made), "What was decided in the work without you (Ctrl+8)", false, func() { app.showReview(made.Iteration) })
+		}
 	}
-	if app.page == onSpecify && scope != "" && scope != part.Listed {
+	if id, reviewed := part.Reviewed(scope); app.page == onSpecify && reviewed {
+		arrow()
+		step(cut(app.board.ScopeName(id), 40), "Its plan", false, func() { app.showScope(id) })
+		if made := app.build(id); made != nil {
+			if !app.building(id) {
+				arrow()
+				step(app.buildLabel(id), "What the agent did (Ctrl+7)", false, func() { app.showBuild(id) })
+			}
+			arrow()
+			step(app.reviewLabel(made), "", true, func() {})
+		}
+	} else if app.page == onSpecify && scope != "" && scope != part.Listed {
 		arrow()
 		step(cut(app.board.ScopeName(scope), 40), "Its plan", true, func() { app.showScope(scope) })
 	}

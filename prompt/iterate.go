@@ -34,6 +34,9 @@ Rules:
 
 // systemOf is the agent's role for parts of a scope.
 func systemOf(scope string) string {
+	if _, reviewed := part.Reviewed(scope); reviewed {
+		return reviewSystem
+	}
 	switch scope {
 	case "":
 		return system
@@ -45,6 +48,9 @@ func systemOf(scope string) string {
 
 // schemaOf is a reply's shape with the kinds a scope has.
 func schemaOf(schema string, scope string) string {
+	if _, reviewed := part.Reviewed(scope); reviewed {
+		return strings.ReplaceAll(schema, `"question", "decision", "requirement", "risk", "note"`, `"decision", "risk", "note"`)
+	}
 	kind := `"step"`
 	switch scope {
 	case "":

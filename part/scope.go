@@ -45,6 +45,9 @@ func (board *Board) Number(id string) int {
 
 // ScopeName says where a scope's parts are.
 func (board *Board) ScopeName(scope string) string {
+	if id, reviewed := Reviewed(scope); reviewed {
+		return board.ScopeName(id) + " · the work"
+	}
 	switch found := board.Find(scope); {
 	case scope == "":
 		return "The spec"
@@ -97,8 +100,13 @@ func (board *Board) Move(id string, direction int) error {
 // a requirement in the spec.
 func (part *Part) fit(scope string) {
 	part.Scope = scope
+	_, reviewed := Reviewed(scope)
 	switch part.Kind {
 	case Iteration, Step, Requirement:
+		if reviewed {
+			part.Kind = Decision // what is there is to be agreed to
+			return
+		}
 		switch scope {
 		case "":
 			part.Kind = Requirement

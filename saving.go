@@ -119,6 +119,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.talk.reset()
 	app.browser.reset()
 	app.works.reset()
+	app.examined = work{}
 	for _, answer := range opened.Answers {
 		for _, turn := range answer.Turns {
 			for index := range turn.Sections {

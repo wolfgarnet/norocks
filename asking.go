@@ -45,6 +45,8 @@ type asking struct {
 	// id is the part, or the answer, asked about.
 	id string
 	about
+	// check is what a check of the work was given; nil for anything else.
+	check *check
 	// concludes says a conversation's conclusion is asked for.
 	concludes bool
 }
@@ -98,6 +100,12 @@ func (app *app) toldIn(scope string) prompt.Project {
 	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.In("").Parts, Changed: app.board.In(scope).Changed(), Folder: app.project.Folder}
 	if scope != "" {
 		made.Parts = append(made.Parts, app.board.In(part.Listed).Parts...)
+	}
+	if id, reviewed := part.Reviewed(scope); reviewed {
+		made.Parts = append(made.Parts, app.board.In(id).Parts...)
+		if built := app.build(id); built != nil {
+			made.Folder = built.Folder
+		}
 	}
 	if scope != "" && scope != part.Listed {
 		made.Parts = append(made.Parts, app.board.In(scope).Parts...)
@@ -286,6 +294,9 @@ func (app *app) progress() string {
 		if app.asking.activity != "" {
 			return fmt.Sprintf("%s… %d s", app.asking.activity, seconds)
 		}
+		if app.asking.check != nil {
+			return fmt.Sprintf("Comparing the work with what you approved… %d s", seconds)
+		}
 		if first {
 			return fmt.Sprintf("Reading your description… %d s", seconds)
 		}
@@ -322,7 +333,7 @@ func (app *app) asideProgress(aside *asking) string {
 // failure leaves the project as it was, all of it still to send.
 func (app *app) finishRound(last agent.Event) {
 	sent, scope := app.asking.sent, app.asking.scope
-	first := scope == "" && !app.project.Begun
+	first, given := scope == "" && !app.project.Begun, app.asking.check
 	app.asking = nil
 	reply, err := prompt.Reply{}, last.Err
 	switch {
@@ -331,7 +342,7 @@ func (app *app) finishRound(last agent.Event) {
 		reply, err = prompt.Read(last)
 	default:
 		reply, err = prompt.ReadRound(last, app.toldIn(scope).Parts)
-		if err == nil && len(app.board.In(scope).Parts) == 0 && len(reply.Parts) == 0 {
+		if err == nil && given == nil && len(app.board.In(scope).Parts) == 0 && len(reply.Parts) == 0 {
 			err = prompt.ErrNoParts
 		}
 	}
@@ -343,6 +354,10 @@ func (app *app) finishRound(last agent.Event) {
 	}
 	if scope == "" {
 		app.project.Sent, app.project.Begun = sent, true
+	}
+	if id, reviewed := part.Reviewed(scope); reviewed {
+		app.finishCheck(id, given, reply)
+		return
 	}
 	app.receive(reply, scope)
 }
@@ -379,7 +394,11 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 		app.window.Notices.Notify("A change is proposed elsewhere too, to settle there: " + elsewhere)
 	}
 	if len(reply.Parts) == 0 && len(reply.Changes) == 0 {
-		app.window.Notices.Notify("Nothing more follows from what you settled")
+		nothing := "Nothing more follows from what you settled"
+		if _, reviewed := part.Reviewed(scope); reviewed {
+			nothing = "The check found nothing beyond what you approved"
+		}
+		app.window.Notices.Notify(nothing)
 	}
 	app.steps.Clear()
 	app.hidden, app.wait = len(reply.Parts), 0

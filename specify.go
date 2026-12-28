@@ -141,7 +141,8 @@ func (page *specifyPage) visible() []*part.Part {
 // rebuild shows the parts and the spec as they are, the scroll kept.
 func (page *specifyPage) rebuild() {
 	app := page.app
-	if page.scope != "" && page.scope != part.Listed && app.board.Find(page.scope) == nil {
+	reviewed, isReview := part.Reviewed(page.scope)
+	if isReview && app.build(reviewed) == nil || !isReview && page.scope != "" && page.scope != part.Listed && app.board.Find(page.scope) == nil {
 		page.scope = part.Listed // undone, or taken away
 	}
 	page.makeHeading()
@@ -161,6 +162,8 @@ func (page *specifyPage) rebuild() {
 		page.cards.AddChild(page.makeProgress(&page.inside))
 	case first && app.failure != "" && app.failedIn == page.scope:
 		page.cards.AddChild(page.makeFailure(&page.inside))
+	case first && isReview:
+		page.cards.AddChild(page.makeReviewBeginning(reviewed))
 	case first && page.scope != "":
 		page.cards.AddChild(page.makeBeginning())
 	case len(visible) == 0:
@@ -254,8 +257,13 @@ func (page *specifyPage) makeFooter() {
 	if unsent := app.changes(page.scope); unsent > 0 && app.settling() {
 		label, fill, ink = "Send round · "+counted(unsent, "change"), theme.Accent, theme.OnKind
 	}
-	parts := []widget.PreferredSizeLocateableWidget{
-		app.button(label, "Sends what you settled and changed together, so the agent sees it as a whole (Ctrl+Enter)", fill, ink, app.send),
+	var parts []widget.PreferredSizeLocateableWidget
+	if id, reviewed := part.Reviewed(page.scope); reviewed {
+		if button := page.reviewSend(id); button != nil {
+			parts = append(parts, button)
+		}
+	} else {
+		parts = append(parts, app.button(label, "Sends what you settled and changed together, so the agent sees it as a whole (Ctrl+Enter)", fill, ink, app.send))
 	}
 	for _, kind := range []part.Kind{part.Question, part.Decision, part.Requirement, part.Risk} {
 		if waiting := board.Waiting(kind); waiting > 0 {
