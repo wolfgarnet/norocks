@@ -24,6 +24,9 @@ app.go       the window: steps, pages, sending, the reply arriving
 asking.go    the agent in the window: rounds, what is asked about a part,
              progress, cancel, failure; undo
 saving.go    saving as the user works; new, open and rename a project
+questions.go quick questions: the row at the top, asking, the answers page
+askbox.go    the box a question is written or pasted in
+templates.go the page where the questions are changed
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
 card.go      a part's card, its actions, what can be asked about it
@@ -32,6 +35,7 @@ pieces.go    wrapped text, flows, buttons, pills, editors
 theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
+question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
 prompt/      what the agent is asked, and its reply read into parts
@@ -66,6 +70,9 @@ docs/        living specs
 - Projects are in `$XDG_DATA_HOME/productmanager/projects/` (else
   `~/.local/share/`), the user's alone (`0600`): they say what is planned.
 - Settings are in `os.UserConfigDir()/productmanager/settings.json`.
+- Question templates are in `questions.json` beside the settings.
+- The agent reads files only in the folder chosen for the project, only for
+  quick questions, and only through `--restricted`.
 - What the user wrote goes to the agent on standard input, never in its
   arguments, which others on the computer can read.
 

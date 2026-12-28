@@ -203,7 +203,7 @@ func (page *specifyPage) makeFailure(slot *slot) *widget.Container {
 		app.wrapped(app.kit, app.failure, theme.Text, slot),
 		app.flow(slot,
 			app.button("Try again", "Ctrl+Enter", theme.Accent, theme.OnKind, app.send),
-			app.button("Change the description", "Ctrl+1", theme.Button, theme.Text, func() { app.show(false) }),
+			app.button("Change the description", "Ctrl+1", theme.Button, theme.Text, func() { app.show(onDescribe) }),
 		),
 	)
 	return box
@@ -365,18 +365,19 @@ func (page *specifyPage) act(id string, action part.Action) {
 	case part.Refuse:
 		page.done(id, "Keep it as it was", func() error { return board.Refuse(id) })
 	case part.Divide, part.Delegate:
-		page.ask(id, action, "")
+		page.ask(id, about{action: action})
 	default:
 		page.write(id, action)
 	}
 }
 
 // ask asks the agent something about a part; what comes back shows on it.
-func (page *specifyPage) ask(id string, action part.Action, asked string) {
+func (page *specifyPage) ask(id string, asked about) bool {
 	page.picked = id
-	page.app.askAbout(id, action, asked)
+	taken := page.app.askAbout(id, asked)
 	page.scrollWait = scrollTicks
 	page.app.refresh()
+	return taken
 }
 
 // answered goes on to what came back about a part, unless the user has
@@ -436,7 +437,11 @@ func (page *specifyPage) submit() {
 			return
 		}
 		page.writing = nil
-		page.ask(written.id, part.Ask, text)
+		if !page.ask(written.id, about{action: part.Ask, asked: text}) {
+			// What was written stays, to send when it can be.
+			page.writing = written
+			page.app.refresh()
+		}
 	}
 }
 

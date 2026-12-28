@@ -38,7 +38,8 @@ func TestAReplyStreamsAndEnds(t *testing.T) {
 
 	arguments, err := os.ReadFile(filepath.Join(folder, "arguments"))
 	require.NoError(t, err)
-	assert.Contains(t, string(arguments), "--safe-mode\n--tools\n\n--strict-mcp-config\n", "no tools, nothing of the user's")
+	assert.Contains(t, string(arguments), "--safe-mode\n--strict-mcp-config\n", "nothing of the user's")
+	assert.Contains(t, string(arguments), "--tools\n\n", "no tools")
 	assert.Contains(t, string(arguments), "--model\nopus\n")
 	assert.NotContains(t, string(arguments), "An app", "other users can read a command line")
 	prompt, err := os.ReadFile(filepath.Join(folder, "prompt"))
@@ -89,4 +90,27 @@ func TestTheEnvironmentIsSet(t *testing.T) {
 	account, err := os.ReadFile(filepath.Join(folder, "account"))
 	require.NoError(t, err)
 	assert.Equal(t, "/home/someone/.claude-other", string(account))
+}
+
+func TestReadingIsKeptToAFolder(t *testing.T) {
+	settings, folder := agenttest.Script(t, `pwd > "$folder/where"`+"\n"+agenttest.Lines(t,
+		map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_start", "content_block": map[string]any{"type": "tool_use", "name": "Read"}}},
+		agenttest.Partial(`{"file_path":"/x/main.go"}`),
+		map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "name": "Read", "input": map[string]any{"file_path": "/x/main.go"}}}}},
+		map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_start", "content_block": map[string]any{"type": "tool_use", "name": "StructuredOutput"}}},
+		agenttest.Partial(`{}`), agenttest.Result(`{}`)))
+	code := t.TempDir()
+	partial, activity := "", ""
+	for event := range agent.Run(t.Context(), settings, t.TempDir(), agent.Request{Folder: code, Schema: "{}"}) {
+		partial += event.Partial
+		activity += event.Activity
+	}
+	assert.Equal(t, "{}", partial, "what a tool is given is no part of the reply")
+	assert.Equal(t, "Reading main.go", activity)
+	where, err := os.ReadFile(filepath.Join(folder, "where"))
+	require.NoError(t, err)
+	assert.Equal(t, code+"\n", string(where))
+	arguments, err := os.ReadFile(filepath.Join(folder, "arguments"))
+	require.NoError(t, err)
+	assert.Contains(t, string(arguments), "--restricted\n--tools\nRead,Grep,Glob\n--disallowedTools\nRead(**/.env)\n")
 }

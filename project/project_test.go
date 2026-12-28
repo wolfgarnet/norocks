@@ -70,3 +70,12 @@ func TestNames(t *testing.T) {
 	assert.Equal(t, "Clocks", (&Project{Title: "Clocks", Description: "An app"}).Name())
 	assert.LessOrEqual(t, len([]rune((&Project{Description: "An application for people who write very long first lines"}).Name())), 48)
 }
+
+func TestAProjectOfAnEarlierVersionHasBegun(t *testing.T) {
+	store := Store{Folder: t.TempDir()}
+	require.NoError(t, store.Write("old", []byte(`{"version":2,"parts":[{"id":"a","kind":"risk","title":"Slow","state":"open"}],"answers":[{"id":"x"}]}`)))
+	loaded, err := store.Load("old")
+	require.NoError(t, err)
+	assert.True(t, loaded.Begun)
+	assert.Empty(t, loaded.Answers, "one with nothing asked can't be shown")
+}

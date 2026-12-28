@@ -63,13 +63,14 @@ const (
   "answer": {"type": "string", "description": "Why it can't be divided, when it can't"}}}`
 )
 
-// First asks for the first reply to a description.
-func First(description string) agent.Request {
-	return agent.Request{
-		System: system,
-		Prompt: "This is the first description of the application. Reply with the parts it takes to begin its spec.\n\n<description>\n" + strings.TrimSpace(description) + "\n</description>\n",
-		Schema: roundSchema,
+// First asks for the first reply to a description. Parts there already are
+// the user's, sent over from answers to questions.
+func First(project Project) agent.Request {
+	asked := "This is the first description of the application. Reply with the parts it takes to begin its spec.\n\n<description>\n" + strings.TrimSpace(project.Description) + "\n</description>\n"
+	if len(project.Parts) > 0 {
+		asked += "\nThe product manager has these parts already. Don't repeat them.\n\n" + project.write()
 	}
+	return agent.Request{System: system, Prompt: asked, Schema: roundSchema}
 }
 
 // Project is what the agent is told of a project: all of it, each time, as
@@ -149,11 +150,14 @@ func about(project Project, id string) string {
 }
 
 // Explain asks something about a part. Nothing may come of it but words.
-func Explain(project Project, id string, asked string) agent.Request {
+func Explain(project Project, id string, asked string, instructions string) agent.Request {
+	if instructions = strings.TrimSpace(instructions); instructions != "" {
+		instructions = "How to answer it: " + instructions + "\n"
+	}
 	return agent.Request{System: system, Schema: answerSchema, Prompt: about(project, id) + `
 The product manager asks the question below. Answer it in plain text, in the language it is about, without jargon and no longer than it needs. Propose no changes.
 
-` + quoted(asked)}
+` + quoted(asked) + instructions}
 }
 
 // Prompt gives the agent the product manager's own words about a part. A

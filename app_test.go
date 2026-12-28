@@ -14,6 +14,7 @@ import (
 	"github.com/wolfgarnet/pixframe/fonts"
 
 	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/question"
 	"github.com/wolfgarnet/productmanager/sample"
 )
 
@@ -110,10 +111,10 @@ func click(t *testing.T, app *app, id string, label string) {
 func TestTheReplyArrivesInParts(t *testing.T) {
 	app := newTestApp(t)
 	app.send()
-	assert.False(t, app.specifying, "nothing written, nothing sent")
+	assert.False(t, app.page == onSpecify, "nothing written, nothing sent")
 	app.describe.editor.SetText("An app")
 	app.send()
-	assert.True(t, app.specifying)
+	assert.True(t, app.page == onSpecify)
 	assert.Empty(t, app.specify.shown, "one by one")
 	arrive(t, app)
 	assert.Len(t, app.specify.shown, len(sample.Rounds()[0]))
@@ -168,7 +169,7 @@ func TestExplainingChangesNothing(t *testing.T) {
 	app.specify.pick("decision-offline")
 	app.partKey(ebiten.KeyX)
 	require.True(t, app.popup.IsOpen())
-	require.Len(t, app.popup.Items(), len(prompts))
+	require.Len(t, app.popup.Items(), len(app.questions.For(part.Decision))+2)
 	app.popup.Items()[1].Run()
 	thread := app.board.Find("decision-offline").Thread
 	require.Len(t, thread, 1)
@@ -207,10 +208,10 @@ func TestCardsHoldWhatIsOnThem(t *testing.T) {
 	for name, size := range map[string][2]int{"wide": {1600, 1000}, "usual": {1280, 820}, "narrow": {820, 600}} {
 		t.Run(name, func(t *testing.T) {
 			app := specified(t)
-			app.specify.ask("decision-offline", part.Ask, prompts[0])
+			app.specify.askFrom("decision-offline", explain(app, 0))
 			require.NoError(t, app.board.Propose("decision-numbers", part.Proposal{Version: &part.Version{Title: "Number invoices per phone, with the phone's letter first", Why: "No signal is needed, and two phones can never collide"}}))
 			require.NoError(t, app.board.Propose("requirement-customers", part.Proposal{Pieces: sample.Pieces("requirement-customers")}))
-			app.failures["risk-lost"] = failed{action: part.Ask, asked: "Why?", reason: "There was no connection to the agent, which can happen on a train"}
+			app.failures["risk-lost"] = failed{about: about{action: part.Ask, asked: "Why?"}, reason: "There was no connection to the agent, which can happen on a train"}
 			app.specify.write("question-approve", part.Answer)
 			tick(t, app, size[0], size[1])
 			bottom := 0
@@ -271,4 +272,9 @@ func TestTheFontHasEveryCharacter(t *testing.T) {
 	missing, err := fonts.MissingFrom(goregular.TTF, "√→▼·…’")
 	require.NoError(t, err)
 	assert.Empty(t, string(missing))
+}
+
+// explain is a question about a part, as the app comes with them.
+func explain(app *app, place int) *question.Template {
+	return app.questions.For(part.Decision)[place]
 }

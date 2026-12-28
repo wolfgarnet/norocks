@@ -1,0 +1,648 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	stdimage "image"
+	"image/color"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/ebitenui/ebitenui/image"
+	"github.com/ebitenui/ebitenui/widget"
+
+	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/files"
+	"github.com/wolfgarnet/pixframe/menu"
+	"github.com/wolfgarnet/pixframe/widgets"
+
+	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/productmanager/sample"
+)
+
+// answersWidth is the list of answers' width before it is dragged and
+// scaled.
+const answersWidth = 250
+
+// What is asked is shown this far; a click shows the rest, as of a long
+// error pasted.
+const (
+	askedLines   = 8
+	askedLetters = 700
+)
+
+// loadQuestions reads the user's questions. One that can't be read is left
+// as it is on disk, to be put right by hand.
+func (app *app) loadQuestions(path string) {
+	app.questions = &question.List{Templates: question.Defaults()}
+	if path == "" || app.demo {
+		return
+	}
+	list, err := question.Load(path)
+	app.questions = list
+	if err != nil {
+		app.window.Notices.SetProblem(sentence(err.Error()) + ". Using the questions the app comes with; changes to them are not saved.")
+		return
+	}
+	app.questionsPath = path
+	app.questionsSaved, _ = list.Encode()
+}
+
+// saveQuestions writes the questions if they changed.
+func (app *app) saveQuestions() error {
+	app.editing.collect()
+	if app.questionsPath == "" {
+		return nil
+	}
+	data, err := app.questions.Encode()
+	if err != nil || bytes.Equal(data, app.questionsSaved) {
+		return err
+	}
+	if err := question.Write(app.questionsPath, data); err != nil {
+		return err
+	}
+	app.questionsSaved = data
+	return nil
+}
+
+// makeQuick is the row of starred questions, the rest of them, and the
+// answers.
+func (app *app) makeQuick() *widget.Container {
+	theme := app.palette
+	row := app.column(0, app.kit.Insets(16, 16, 5, 5))
+	app.kit.Background(row, func(float64) *image.NineSlice {
+		return image.NewNineSliceColor(mix(theme.HeaderBackground, theme.Background, 0.5))
+	})
+	var quick []widget.PreferredSizeLocateableWidget
+	for index, template := range app.questions.Starred() {
+		tip := template.Input
+		if index < 9 {
+			tip = strings.TrimSpace(fmt.Sprintf("%s (Alt+%d)", tip, index+1))
+		}
+		tint := mix(theme.kind(part.Kinds[index%len(part.Kinds)]), theme.Background, 0.18)
+		quick = append(quick, app.button(template.Name(), tip, tint, theme.Text, func() { app.askQuestion(template) }))
+	}
+	var more *widget.Button
+	more = app.kit.FlatButton("Questions ▼", "Every question, and where to change them", func() {
+		rect := more.GetWidget().Rect
+		app.popup.Open(app.questionItems(), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
+	})
+	quick = append(quick, more)
+	if count := len(app.project.Answers); count > 0 {
+		label := "Answers · " + fmt.Sprint(count)
+		if len(app.answering) > 0 {
+			label += " · working"
+		}
+		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
+		if app.page == onQuestions {
+			fill, ink = theme.Accent, theme.OnKind
+		}
+		quick = append(quick, app.button(label, "What you asked outside the spec (Ctrl+3)", fill, ink, func() { app.show(onQuestions) }))
+	}
+	row.AddChild(app.flow(&app.asked.quick, quick...))
+	return row
+}
+
+// questionItems are the questions that stand alone, for a menu.
+func (app *app) questionItems() []menu.Item {
+	var items []menu.Item
+	starred := app.questions.Starred()
+	for _, template := range app.questions.Alone() {
+		key := ""
+		if place := slices.Index(starred, template); place >= 0 && place < 9 {
+			key = fmt.Sprintf("Alt+%d", place+1)
+		}
+		items = append(items, menu.Action(pixframe.Action{Name: template.Name() + "…", Key: key, Run: func() { app.askQuestion(template) }}))
+	}
+	if len(items) > 0 {
+		items = append(items, menu.Separator)
+	}
+	items = append(items, menu.Item{Name: "Edit the questions…", Run: func() { app.show(onTemplates) }})
+	if !app.demo {
+		items = append(items, menu.Item{Name: "The folder the agent may read…", Run: app.chooseFolder})
+	}
+	return items
+}
+
+// readsText says what the agent can read.
+func (app *app) readsText() string {
+	if app.project.Folder == "" {
+		return "The agent can't read any code: it goes by what you write and the spec."
+	}
+	return "The agent may read " + shortPath(app.project.Folder) + ". What it reads is sent to its provider. Common secret files, as .env, are left out."
+}
+
+// shortPath is a path with the home folder as ~.
+func shortPath(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+	if inside, err := filepath.Rel(home, path); err == nil && inside != ".." && !strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return filepath.Join("~", inside)
+	}
+	return path
+}
+
+// chooseFolder asks where the application's files are.
+func (app *app) chooseFolder() {
+	app.leaveEditors()
+	app.picker.Open(files.Request{Kind: files.PickFolder, Title: "The application's folder: the agent may read all in it", Folder: app.project.Folder}, func(path string) {
+		app.useFolder(path)
+	})
+}
+
+// useFolder lets the agent read a folder; "" lets it read none.
+func (app *app) useFolder(path string) {
+	if path != "" && holdsHome(path) {
+		app.window.Notices.Notify("Choose the application's own folder: that one holds all your files")
+		return
+	}
+	app.project.Folder = path
+	if app.box.isOpen() {
+		app.box.build()
+		app.focusSoon(app.box.editor)
+	}
+	app.refresh()
+}
+
+// holdsHome says a folder is the user's home, or above it.
+func holdsHome(path string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	inside, err := filepath.Rel(path, home)
+	return err == nil && inside != ".." && !strings.HasPrefix(inside, ".."+string(filepath.Separator))
+}
+
+// askQuestion opens a template's box, and asks what is written in it.
+func (app *app) askQuestion(template *question.Template) {
+	text := template.Input
+	if text == "" {
+		text = "What is it about?"
+	}
+	app.box.open(boxed{title: template.Name(), text: text, reads: true}, func(input string) {
+		asked := question.Ask(app.project.Answers, template, input, app.now())
+		app.project.Answers = append(app.project.Answers, asked)
+		app.asked.pick(asked.ID)
+		app.show(onQuestions)
+		app.askOrKeep(asked)
+	})
+}
+
+// followUp asks more about an answer.
+func (app *app) followUp(answer *question.Answer, asked string) {
+	if app.answering[answer.ID] != nil || answer.Waiting() {
+		return
+	}
+	answer.Turns = append(answer.Turns, question.Turn{Asked: strings.TrimSpace(asked)})
+	app.askOrKeep(answer)
+}
+
+// askOrKeep asks, or while the agent has too much to do keeps what was
+// written, to be asked again.
+func (app *app) askOrKeep(answer *question.Answer) {
+	if app.busy() {
+		app.unanswered[answer.ID] = "The agent had too much to do."
+		app.asked.toEnd()
+		app.refresh()
+		return
+	}
+	app.runQuestion(answer)
+}
+
+// runQuestion asks the agent the last turn of an answer.
+func (app *app) runQuestion(answer *question.Answer) {
+	delete(app.unanswered, answer.ID)
+	app.asked.toEnd()
+	if app.demo {
+		answer.Last().Sections, answer.Last().FollowUps = sample.Sections(answer.Title, answer.Last().Asked)
+		app.refresh()
+		return
+	}
+	folder := app.project.Folder
+	started, err := (*asking)(nil), error(nil)
+	if folder != "" {
+		if info, statErr := os.Stat(folder); statErr != nil || !info.IsDir() {
+			err = fmt.Errorf("the folder %s can't be read: choose where the application's files are now", shortPath(folder))
+		}
+	}
+	if err == nil {
+		started, err = app.start(prompt.Question(answer, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), folder))
+	}
+	if err != nil {
+		app.unanswered[answer.ID] = sentence(err.Error())
+	} else {
+		started.id = answer.ID
+		app.answering[answer.ID] = started
+	}
+	app.refresh()
+}
+
+// answerProgress says how a question goes.
+func (app *app) answerProgress(run *asking) string {
+	doing := "Thinking"
+	switch {
+	case run.partial.Len() > 0:
+		doing = "Writing the answer"
+	case run.activity != "":
+		doing = run.activity
+	}
+	return fmt.Sprintf("%s… %d s", doing, app.seconds(run))
+}
+
+// finishAnswer takes the end of a question.
+func (app *app) finishAnswer(run *asking, last agent.Event) {
+	delete(app.answering, run.id)
+	answer := app.answer(run.id)
+	if answer == nil {
+		return
+	}
+	sections, next, err := []question.Section(nil), []string(nil), last.Err
+	if err == nil {
+		sections, next, err = prompt.ReadQuestion(last)
+	}
+	if err != nil {
+		app.unanswered[run.id] = app.explain(err)
+	} else {
+		answer.Last().Sections, answer.Last().FollowUps = sections, next
+		if app.page != onQuestions {
+			app.window.Notices.Notify("Answered: " + answer.Title)
+		}
+	}
+	app.refresh()
+}
+
+// stopAnswer stops a question; it stays, to be asked again.
+func (app *app) stopAnswer(id string) {
+	if run := app.answering[id]; run != nil {
+		run.cancel()
+		delete(app.answering, id)
+		app.unanswered[id] = "You stopped it."
+		app.refresh()
+	}
+}
+
+// answer is the project's answer with an ID; nil for none.
+func (app *app) answer(id string) *question.Answer {
+	for _, each := range app.project.Answers {
+		if each.ID == id {
+			return each
+		}
+	}
+	return nil
+}
+
+// removeAnswer takes an answer away once the user is sure.
+func (app *app) removeAnswer(answer *question.Answer) {
+	app.window.Ask(widgets.Question{
+		Title: "Remove this answer?", Text: "All that was asked and answered under it goes. Parts sent to the spec stay.",
+		Yes: "Remove", No: "Keep", Risky: true,
+	}, func() {
+		if run := app.answering[answer.ID]; run != nil {
+			run.cancel()
+			delete(app.answering, answer.ID)
+		}
+		delete(app.unanswered, answer.ID)
+		app.project.Answers = slices.DeleteFunc(app.project.Answers, func(each *question.Answer) bool { return each == answer })
+		app.asked.picked = ""
+		app.refresh()
+	})
+}
+
+// toSpec makes a part of a section, open, to settle as any other.
+func (app *app) toSpec(section *question.Section, kind part.Kind) {
+	if !app.settling() {
+		app.window.Notices.Notify("A round is on its way: wait for it, or cancel it")
+		return
+	}
+	err := app.change("Send to the spec", func() error {
+		app.board.Add(part.Part{Kind: kind, Title: section.Title, Body: section.Body})
+		section.Part = app.board.Parts[len(app.board.Parts)-1].ID
+		return nil
+	})
+	if err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+		return
+	}
+	app.window.Notices.Notify("Sent to the spec as a " + lower(kind) + ", for you to settle there")
+	app.refresh()
+}
+
+// questionsPage is the answers to quick questions: a list of them, and the
+// one picked in sections.
+type questionsPage struct {
+	app       *app
+	container *widget.Container
+	list      *widget.Container
+	header    *widget.Container
+	cards     *widget.Container
+	scroll    *widgets.Scroll
+	footer    *widget.Container
+	// picked is the answer on show; "" for the last.
+	picked string
+	// unfolded are the long questions shown whole, by answer and turn.
+	unfolded map[string]bool
+	progress *widget.Text
+	// last is the last thing asked, and scrollWait counts down to showing
+	// it from the top.
+	last       *widget.Container
+	scrollWait int
+
+	quick  slot
+	names  slot
+	bar    slot
+	inside slot
+}
+
+func newQuestionsPage(app *app) *questionsPage {
+	page := &questionsPage{app: app, unfolded: map[string]bool{}}
+	kit := app.kit
+	page.list = app.column(6, kit.Insets(16, 8, 14, 16))
+	factor := kit.Factor()
+	left := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
+		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
+	)))
+	left.AddChild(kit.Scroll(page.list))
+	side := widgets.NewSideWidth(left, int(answersWidth*factor), int(8*factor), factor, kit.Theme)
+	widgets.Keep(kit, side, func(target *widgets.SideWidth, scale float64) { target.Rescale(scale) })
+
+	page.header = app.column(8, kit.Insets(12, 16, 14, 8))
+	page.cards = app.column(10, kit.Insets(12, 10, 4, 16))
+	page.scroll = kit.Scroll(page.cards)
+	page.footer = app.column(8, kit.Insets(12, 16, 8, 10))
+	right := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
+		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
+	)))
+	right.AddChild(page.header, page.scroll, page.footer)
+	page.container = widget.NewContainer(widget.ContainerOpts.Layout(kit.GridLayout(8, 0,
+		widget.GridLayoutOpts.Columns(2), widget.GridLayoutOpts.Stretch([]bool{false, true}, []bool{true}),
+	)))
+	page.container.AddChild(side, right)
+	return page
+}
+
+// reset forgets what was picked, as for another project.
+func (page *questionsPage) reset() {
+	page.picked = ""
+	clear(page.unfolded)
+}
+
+func (page *questionsPage) pick(id string) {
+	page.picked = id
+	page.toEnd()
+}
+
+// toEnd shows the last thing asked once the cards are in place.
+func (page *questionsPage) toEnd() { page.scrollWait = scrollTicks }
+
+// shown is the answer on show; nil when there are none.
+func (page *questionsPage) shown() *question.Answer {
+	if found := page.app.answer(page.picked); found != nil {
+		return found
+	}
+	if answers := page.app.project.Answers; len(answers) > 0 {
+		return answers[len(answers)-1]
+	}
+	return nil
+}
+
+func (page *questionsPage) poll() {
+	if page.scrollWait == 0 || page.app.page != onQuestions {
+		return
+	}
+	if page.scrollWait--; page.scrollWait == 0 && page.last != nil {
+		page.scroll.ScrollBy(page.last.GetWidget().Rect.Min.Y - page.scroll.GetWidget().Rect.Min.Y)
+	}
+}
+
+// showProgress changes the text on a run in place, as specifyPage's does.
+func (page *questionsPage) showProgress(id string, text string) {
+	if shown := page.shown(); shown != nil && shown.ID == id && page.progress != nil && page.progress.Label != text {
+		page.progress.Label = text
+		page.app.relayout()
+	}
+}
+
+// rebuild shows the answers as they are, the scroll kept.
+func (page *questionsPage) rebuild() {
+	app, theme := page.app, page.app.palette
+	offset := page.scroll.Offset()
+	for _, each := range []*widget.Container{page.list, page.header, page.cards, page.footer} {
+		each.RemoveChildren()
+	}
+	page.progress, page.last = nil, nil
+	page.list.AddChild(app.wrapped(app.kit, "Your answers", theme.Dim, &page.names))
+	answer := page.shown()
+	page.makeHeader(answer)
+	if answer == nil {
+		page.cards.AddChild(app.wrapped(app.kit, "Nothing asked yet. Pick a question at the top: the answer shows here in sections, apart from the spec, with what is natural to ask next.", theme.Dim, &page.bar))
+		return
+	}
+	for _, each := range slices.Backward(app.project.Answers) {
+		page.list.AddChild(page.makeName(each, each == answer))
+	}
+	for index := range answer.Turns {
+		page.addTurn(answer, index)
+	}
+	page.scroll.ScrollBy(offset - page.scroll.Offset())
+	page.makeFooter(answer)
+}
+
+// makeName is an answer in the list: a click shows it.
+func (page *questionsPage) makeName(answer *question.Answer, lit bool) *widget.Container {
+	app, theme := page.app, page.app.palette
+	box := app.column(2, app.kit.Insets(12, 8, 6, 6))
+	edge := color.Color(theme.Raised)
+	if lit {
+		edge = theme.Accent
+	}
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Raised, edge, int(pieceRadius*scale), int(4*scale))
+	})
+	line, _, _ := strings.Cut(answer.Turns[0].Asked, "\n")
+	state := answer.Asked.Local().Format("2 Jan 15:04")
+	switch {
+	case app.answering[answer.ID] != nil:
+		state = "Working…"
+	case answer.Waiting():
+		state = "No reply"
+	}
+	box.AddChild(
+		app.wrapped(app.kit, answer.Title, theme.Strong, &page.names),
+		app.wrapped(app.kit, cut(line, 60), theme.Text, &page.names),
+		app.wrapped(app.kit, state, theme.Dim, &page.names),
+	)
+	box.GetWidget().MouseButtonClickedEvent.AddHandler(func(any) {
+		page.pick(answer.ID)
+		app.refresh()
+	})
+	return box
+}
+
+// cut is a text of at most so many letters.
+func cut(value string, letters int) string {
+	if runes := []rune(value); len(runes) > letters {
+		return strings.TrimSpace(string(runes[:letters-1])) + "…"
+	}
+	return value
+}
+
+func (page *questionsPage) makeHeader(answer *question.Answer) {
+	app, theme := page.app, page.app.palette
+	title := "Quick questions"
+	if answer != nil {
+		title = answer.Title
+	}
+	page.header.AddChild(app.wrapped(app.large.Kit(), title, theme.Strong, &page.bar))
+	if app.demo {
+		return
+	}
+	page.header.AddChild(app.wrapped(app.kit, app.readsText(), theme.Dim, &page.bar))
+	choose := "Choose the app's folder…"
+	if app.project.Folder != "" {
+		choose = "Change the folder…"
+	}
+	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(choose, "Where the agent may read the application's files", app.chooseFolder)}
+	if app.project.Folder != "" {
+		buttons = append(buttons, app.kit.FlatButton("Stop reading", "The agent goes by what you write and the spec", func() { app.useFolder("") }))
+	}
+	if answer != nil {
+		buttons = append(buttons, app.kit.FlatButton("Remove this answer…", "", func() { app.removeAnswer(answer) }))
+	}
+	page.header.AddChild(app.flow(&page.bar, buttons...))
+}
+
+// addTurn shows something asked and its sections, a card each.
+func (page *questionsPage) addTurn(answer *question.Answer, index int) {
+	app, theme := page.app, page.app.palette
+	turn := &answer.Turns[index]
+	asked := app.column(6, app.kit.Insets(14, 14, 8, 8))
+	app.kit.Background(asked, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(mix(theme.Accent, theme.Background, 0.14), nil, int(10*scale), 0)
+	})
+	key := fmt.Sprintf("%s/%d", answer.ID, index)
+	text := turn.Asked
+	if !page.unfolded[key] {
+		text = shorten(text)
+	}
+	asked.AddChild(app.wrapped(app.kit, "You: "+text, theme.Text, &page.inside))
+	if text != turn.Asked {
+		asked.AddChild(app.flow(&page.inside, app.kit.FlatButton("► Show all of it", "", func() {
+			page.unfolded[key] = true
+			app.refresh()
+		})))
+	}
+	page.cards.AddChild(asked)
+	page.last = asked
+	for place := range turn.Sections {
+		page.cards.AddChild(page.makeSection(&turn.Sections[place], place))
+	}
+	if len(turn.Sections) > 0 {
+		return
+	}
+
+	box := app.column(8, app.kit.InsetsSimple(14))
+	page.cards.AddChild(box)
+	edge := theme.Accent
+	if run := app.answering[answer.ID]; run != nil {
+		holder := app.wrapped(app.kit, app.answerProgress(run), theme.Text, &page.inside)
+		page.progress, _ = holder.Children()[0].(*widget.Text)
+		box.AddChild(holder, app.flow(&page.inside, app.button("Stop", "", theme.Button, theme.Text, func() { app.stopAnswer(answer.ID) })))
+	} else {
+		edge = theme.Risk
+		reason := app.unanswered[answer.ID]
+		if reason == "" {
+			reason = "It was not answered."
+		}
+		buttons := []widget.PreferredSizeLocateableWidget{app.button("Ask it again", "", theme.Accent, theme.OnKind, func() {
+			if !app.busy() {
+				app.runQuestion(answer)
+			}
+		})}
+		if index > 0 {
+			buttons = append(buttons, app.button("Never mind", "Takes the question back", theme.Button, theme.Text, func() {
+				answer.Turns = answer.Turns[:len(answer.Turns)-1]
+				delete(app.unanswered, answer.ID)
+				app.refresh()
+			}))
+		}
+		box.AddChild(app.wrapped(app.kit, "No reply: "+reason, theme.Text, &page.inside), app.flow(&page.inside, buttons...))
+	}
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Raised, edge, int(10*scale), int(5*scale))
+	})
+}
+
+// shorten is a question as far as it is shown at first.
+func shorten(text string) string {
+	short := text
+	if lines := strings.Split(text, "\n"); len(lines) > askedLines+2 {
+		short = strings.Join(lines[:askedLines], "\n")
+	}
+	if short = cut(short, askedLetters); short != text && !strings.HasSuffix(short, "…") {
+		short += "…"
+	}
+	return short
+}
+
+// makeSection is a section's card, coloured by its place.
+func (page *questionsPage) makeSection(section *question.Section, place int) *widget.Container {
+	app, theme := page.app, page.app.palette
+	colour := theme.kind(part.Kinds[place%len(part.Kinds)])
+	box := app.column(8, app.kit.Insets(16, 14, 10, 10))
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Raised, colour, int(10*scale), int(5*scale))
+	})
+	if section.Title != "" {
+		box.AddChild(app.wrapped(app.kit, section.Title, colour, &page.inside))
+	}
+	box.AddChild(app.markdown(section.Body, &page.inside)...)
+	buttons := []widget.PreferredSizeLocateableWidget{}
+	if app.board.Find(section.Part) != nil {
+		buttons = append(buttons, app.kit.FlatButton("√ In the spec", "Shows the part made of it", func() {
+			app.specify.filter.Show(showAll)
+			app.specify.picked, app.specify.scrollWait = section.Part, scrollTicks
+			app.show(onSpecify)
+		}))
+	} else {
+		var send *widget.Button
+		send = app.kit.FlatButton("To the spec ▼", "Makes a part of this, for you to settle", func() {
+			var items []menu.Item
+			for _, kind := range part.Kinds {
+				items = append(items, menu.Item{Name: "As a " + lower(kind), Run: func() { app.toSpec(section, kind) }})
+			}
+			rect := send.GetWidget().Rect
+			app.popup.Open(items, stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
+		})
+		buttons = append(buttons, send)
+	}
+	buttons = append(buttons, app.kit.FlatButton("Copy", "", func() {
+		app.kit.Copy(strings.TrimSpace(section.Title+"\n\n"+section.Body), &app.window.Notices)
+	}))
+	box.AddChild(app.flow(&page.inside, buttons...))
+	return box
+}
+
+// makeFooter is what is natural to ask next, once there is an answer.
+func (page *questionsPage) makeFooter(answer *question.Answer) {
+	app, theme := page.app, page.app.palette
+	if answer.Waiting() {
+		return
+	}
+	var next []widget.PreferredSizeLocateableWidget
+	for index, each := range answer.Next() {
+		tint := mix(theme.kind(part.Kinds[index%len(part.Kinds)]), theme.Background, 0.18)
+		next = append(next, app.button(each, "", tint, theme.Text, func() { app.followUp(answer, each) }))
+	}
+	next = append(next, app.button("Ask something else…", "", theme.Accent, theme.OnKind, func() {
+		app.box.open(boxed{title: "More about: " + answer.Title, text: "What do you want to know?", reads: true}, func(text string) { app.followUp(answer, text) })
+	}))
+	page.footer.AddChild(app.flow(&page.bar, next...))
+}

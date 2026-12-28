@@ -17,11 +17,12 @@ import (
 	"github.com/wolfgarnet/pixframe/atomicfile"
 
 	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/question"
 )
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 2
+const version = 3
 
 const fileName = "project.json"
 
@@ -38,12 +39,20 @@ type Project struct {
 	Named       bool   `json:"named,omitempty"`
 	Description string `json:"description"`
 	// Sent is the description as the agent last answered it.
-	Sent    string       `json:"sent,omitempty"`
+	Sent string `json:"sent,omitempty"`
+	// Begun says a first reply has come. Before it there can be parts too,
+	// sent over from answers to questions.
+	Begun   bool         `json:"begun,omitempty"`
 	Created time.Time    `json:"created"`
 	Changed time.Time    `json:"changed"`
 	Parts   []*part.Part `json:"parts"`
 	// Unsent are the parts changed since the last round.
 	Unsent []string `json:"unsent,omitempty"`
+	// Folder is where the agent may read the application's files; "" for
+	// nowhere.
+	Folder string `json:"folder,omitempty"`
+	// Answers are what was asked outside the spec, the oldest first.
+	Answers []*question.Answer `json:"answers,omitempty"`
 }
 
 // Untitled is a project with no title yet.
@@ -66,7 +75,8 @@ func (project *Project) Name() string {
 
 // Empty says there is nothing in it to keep.
 func (project *Project) Empty() bool {
-	return project.Title == "" && strings.TrimSpace(project.Description) == "" && len(project.Parts) == 0
+	return project.Title == "" && strings.TrimSpace(project.Description) == "" && len(project.Parts) == 0 &&
+		len(project.Answers) == 0 && project.Folder == ""
 }
 
 // Store is the folder the projects are in.
@@ -135,6 +145,11 @@ func (store Store) Load(id string) (*Project, error) {
 		return nil, fmt.Errorf("the project %s: %w", id, ErrNewer)
 	}
 	loaded.Parts = slices.DeleteFunc(loaded.Parts, func(each *part.Part) bool { return each == nil })
+	loaded.Answers = slices.DeleteFunc(loaded.Answers, func(each *question.Answer) bool { return each == nil || len(each.Turns) == 0 })
+	if loaded.Version < 3 {
+		// Until then, parts came only with a reply.
+		loaded.Begun = len(loaded.Parts) > 0
+	}
 	// The folder's name is where it is saved again.
 	loaded.ID, loaded.Version = id, version
 	return loaded, nil

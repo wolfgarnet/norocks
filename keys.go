@@ -35,7 +35,8 @@ var keySections = []help.Section{
 	}},
 	{Name: "Window", Keys: []help.Key{
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
-		{Key: "Ctrl+1, Ctrl+2", Does: "Describe, Specify"},
+		{Key: "Ctrl+1, 2, 3", Does: "Describe, Specify, the answers to your questions"},
+		{Key: "Alt+1 to Alt+9", Does: "the starred questions, in order"},
 		{Key: "Ctrl+N", Does: "new project; the one on show is kept"},
 		{Key: "Ctrl+T", Does: "switch between light and dark"},
 		{Key: "? or F1", Does: "this page"},
@@ -48,18 +49,26 @@ func (app *app) keys(typing bool) {
 	if typing {
 		return
 	}
+	for index, template := range app.questions.Starred() {
+		if index < 9 && keys.AltPressed(ebiten.KeyDigit1+ebiten.Key(index)) {
+			app.askQuestion(template)
+			return
+		}
+	}
 	switch {
 	case keys.ControlPressed(ebiten.KeyEnter):
 		app.send()
 	case keys.ControlPressed(ebiten.KeyDigit1):
-		app.show(false)
+		app.show(onDescribe)
 	case keys.ControlPressed(ebiten.KeyDigit2):
-		app.show(true)
+		app.show(onSpecify)
+	case keys.ControlPressed(ebiten.KeyDigit3):
+		app.show(onQuestions)
 	case keys.ControlPressed(ebiten.KeyT):
 		app.switchTheme()
 	case keys.ControlPressed(ebiten.KeyN) && !app.demo:
 		app.newProject()
-	case controlHeld() || !app.specifying:
+	case controlHeld() || app.page != onSpecify:
 	default:
 		for _, key := range partKeys() {
 			if inpututil.IsKeyJustPressed(key) {
@@ -124,9 +133,11 @@ func (app *app) menuList() []menu.Menu {
 		}},
 		{Name: "&Edit", Items: app.steps.Items()},
 		{Name: "P&art", Items: app.partItems()},
+		{Name: "&Questions", Items: app.questionItems()},
 		{Name: "&View", Items: []menu.Item{
-			action("Describe", "Ctrl+1", func() { app.show(false) }),
-			action("Specify", "Ctrl+2", func() { app.show(true) }),
+			action("Describe", "Ctrl+1", func() { app.show(onDescribe) }),
+			action("Specify", "Ctrl+2", func() { app.show(onSpecify) }),
+			action("Answers", "Ctrl+3", func() { app.show(onQuestions) }),
 			menu.Separator,
 			action("Switch theme", "Ctrl+T", app.switchTheme),
 		}},
@@ -140,7 +151,7 @@ func (app *app) menuList() []menu.Menu {
 
 func (app *app) partItems() []menu.Item {
 	picked := app.board.Find(app.specify.picked)
-	if picked == nil || !app.specifying {
+	if picked == nil || app.page != onSpecify {
 		return []menu.Item{{Name: "No part is picked", Off: true}}
 	}
 	var items []menu.Item

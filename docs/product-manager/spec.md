@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 3 built, waiting to be tried**. Phases wait for
+Status: **phase 4 built, waiting to be tried**. Phases wait for
 confirmation.
 
 ## Goal
@@ -79,7 +79,7 @@ was chosen, when, in which iteration. Reopening one shows the parts that
 rest on it.
 
 ### 7. Quick questions
-Asked for on 2026-12-28; not built. A template is a question asked often, as
+Asked for on 2026-12-28. A template is a question asked often, as
 "Explain error":
 
 - **What it has:** a title; what its input box asks for ("Paste the error");
@@ -197,7 +197,7 @@ Only the main package knows the UI, so the rest is tested without a display.
   description turned into real parts; cancel; failures shown.
 - [x] **Phase 3: Iterating.** All built-in actions, threads, old beside new,
   gathered rounds, ruled-out parts, undo.
-- [ ] **Phase 4: Quick questions.** Templates edited in the app, for a part or
+- [x] **Phase 4: Quick questions.** Templates edited in the app, for a part or
   on their own; the starred ones as buttons; the input box; the answer in
   parts, with its follow-ups. The project's folder, which the agent may read.
 - [ ] **Phase 5: Conversations.** A part discussed in a window of its own, and
@@ -267,14 +267,29 @@ Phases 1 to 7 are a complete tool for writing specs.
 - The project's file is version 2: the app of phase 2 refuses it rather than
   lose what it doesn't know.
 
+### Phase 4, as built
+- **A template** has a title, what its box asks for, how the agent should
+  answer, follow-ups, a star, and the kinds of part it is about, or none when
+  it stands alone. They are the user's, for every project, in `questions.json`
+  beside the settings. A file that can't be read is left alone, and changes
+  are not saved over it.
+- **Where:** a row under the steps has the starred ones (Alt+1 to 9) and the
+  rest in a menu. The Explain list on a part is the templates about its kind.
+- **The answer** has a page of its own (Ctrl+3) and is not in the spec. Each
+  section can be sent there as a part of a chosen kind, open, to be settled as
+  any other. This can be done before the first round, which is told of it.
+- **Follow-ups** are the template's, then up to three of the agent's.
+- **What the agent may read:** nothing, until a folder is chosen for the
+  project. Then quick questions, and only those, may read and search in it:
+  `--restricted` keeps the tools inside, links out of it included. `.env`
+  files and common keys are refused; other secrets are not recognised, and the
+  app says that what is read is sent on. The home folder can't be chosen.
+- **Up to four things at once,** parts and questions together. What was
+  written when there is no room, or with no reply, is kept to ask again.
+- The project's file is version 3.
+
 ## Open questions
-1. May the agent read the project's folder (proposed: yes, chosen per project,
-   reading only)? "Explain error" needs it to look in the code. What it reads
-   is sent to the agent's provider.
-2. Where do answers to quick questions live: on a page of their own, apart
-   from the spec, with a way to send a part to it (proposed), or among the
-   spec's parts?
-3. During a build, how far is the agent let loose: editing files and running
+1. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
    asking before each command?
 
@@ -289,3 +304,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: phase 3 built.
 - 2026-12-28: quick questions, conversations and what next added as phases 4
   to 6, the first taking in the configurable actions; the later phases moved.
+- 2026-12-28: phase 4 built. The agent may read a folder chosen per project,
+  and answers live on a page apart from the spec, both as proposed.

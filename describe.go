@@ -68,7 +68,7 @@ func (page *describePage) rebuild() {
 	}
 
 	label := "Ask the agent"
-	if len(app.board.Parts) > 0 {
+	if app.project.Begun {
 		label = "See the parts"
 		if app.redescribed() {
 			label = "Send the new description"

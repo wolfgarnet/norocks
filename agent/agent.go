@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -38,6 +39,9 @@ type Request struct {
 	Prompt string
 	// Schema is the JSON Schema the reply must fit.
 	Schema string
+	// Folder is where the agent may read and search files, and nowhere
+	// else; "" leaves it without tools.
+	Folder string
 }
 
 // Event is something the agent reported. The last one of a run has Done or
@@ -45,6 +49,8 @@ type Request struct {
 type Event struct {
 	// Partial is more of the reply's JSON, as it is written.
 	Partial string
+	// Activity says what the agent is doing, as reading a file.
+	Activity string
 	// Done says the reply is whole: Reply is its JSON, or Text what came
 	// instead when it didn't fit the schema.
 	Done  bool
@@ -56,17 +62,27 @@ type Event struct {
 // ErrNotFound is an agent whose program isn't there.
 var ErrNotFound = errors.New("the agent's program was not found")
 
-// arguments are the command line for a request. The agent has no tools and
-// loads none of the user's hooks, plugins or instructions: it is given all
-// it may know in the prompt.
+// unread are the files kept from the agent in a folder it may read: they
+// tend to hold secrets, and what it reads is sent to its provider.
+var unread = []string{"Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)", "Read(**/id_rsa*)", "Read(**/id_ed25519*)"}
+
+// arguments are the command line for a request. The agent loads none of the
+// user's hooks, plugins or instructions, and has no tools, or with a folder
+// only those that read, which --restricted keeps inside it.
 func (settings Settings) arguments(request Request) []string {
 	arguments := append(slices.Clone(settings.Command),
-		"-p", "--safe-mode", "--tools", "", "--strict-mcp-config",
+		"-p", "--safe-mode", "--strict-mcp-config",
 		"--no-session-persistence",
 		"--output-format", "stream-json", "--verbose", "--include-partial-messages",
 		"--system-prompt", request.System,
 		"--json-schema", request.Schema,
 	)
+	if request.Folder == "" {
+		arguments = append(arguments, "--tools", "")
+	} else {
+		arguments = append(arguments, "--restricted", "--tools", "Read,Grep,Glob", "--disallowedTools")
+		arguments = append(arguments, unread...)
+	}
 	if settings.Model != "" {
 		arguments = append(arguments, "--model", settings.Model)
 	}
@@ -86,7 +102,8 @@ func (settings Settings) environment() []string {
 	return environment
 }
 
-// Run asks the agent, started in directory, and reports on the channel,
+// Run asks the agent, started in the request's folder, or in directory when
+// it has none, and reports on the channel,
 // closed when it is done. Cancelling ctx stops it.
 func Run(ctx context.Context, settings Settings, directory string, request Request) <-chan Event {
 	events := make(chan Event, 64)
@@ -116,6 +133,9 @@ func run(ctx context.Context, settings Settings, directory string, request Reque
 	arguments := settings.arguments(request)
 	command := exec.CommandContext(running, arguments[0], arguments[1:]...)
 	command.Dir = directory
+	if request.Folder != "" {
+		command.Dir = request.Folder
+	}
 	command.Env = settings.environment()
 	command.Stdin = strings.NewReader(request.Prompt)
 	ownProcessGroup(command)
@@ -133,15 +153,16 @@ func run(ctx context.Context, settings Settings, directory string, request Reque
 	}
 
 	var last *Event
+	lines := &reader{}
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 64<<10), maxLine)
 	for scanner.Scan() {
-		partial, result := readLine(scanner.Bytes())
-		if partial != "" {
-			send(Event{Partial: partial})
-		}
-		if result != nil {
-			last = result
+		event, ends := lines.read(scanner.Bytes())
+		switch {
+		case ends:
+			last = &event
+		case event.Partial != "" || event.Activity != "":
+			send(event)
 		}
 	}
 	readErr := scanner.Err()
@@ -164,9 +185,19 @@ func run(ctx context.Context, settings Settings, directory string, request Reque
 	return Event{Err: errors.New("the agent ended without a reply")}
 }
 
-// readLine reads a line of Claude Code's stream-json: more of the reply, or
-// the result, which ends the run. Other lines are neither.
-func readLine(line []byte) (string, *Event) {
+// replyTool is the tool Claude Code gives the reply with.
+const replyTool = "StructuredOutput"
+
+// reader reads Claude Code's stream-json, line by line.
+type reader struct {
+	// other says a tool other than the reply's is being written, whose
+	// input is no part of the reply.
+	other bool
+}
+
+// read is what a line says: more of the reply, what the agent does, or the
+// result, which ends the run. Other lines are an empty event.
+func (reader *reader) read(line []byte) (event Event, ends bool) {
 	var message struct {
 		Type    string `json:"type"`
 		Subtype string `json:"subtype"`
@@ -177,20 +208,31 @@ func readLine(line []byte) (string, *Event) {
 		Structured json.RawMessage `json:"structured_output"`
 		Event      struct {
 			Type  string `json:"type"`
+			Block struct {
+				Name string `json:"name"`
+			} `json:"content_block"`
 			Delta struct {
 				Type    string `json:"type"`
 				Partial string `json:"partial_json"`
 			} `json:"delta"`
 		} `json:"event"`
+		Message struct {
+			Content json.RawMessage `json:"content"`
+		} `json:"message"`
 	}
 	if json.Unmarshal(line, &message) != nil {
-		return "", nil
+		return Event{}, false
 	}
 	switch message.Type {
 	case "stream_event":
-		if message.Event.Delta.Type == "input_json_delta" {
-			return message.Event.Delta.Partial, nil
+		if message.Event.Type == "content_block_start" {
+			reader.other = message.Event.Block.Name != "" && message.Event.Block.Name != replyTool
 		}
+		if message.Event.Delta.Type == "input_json_delta" && !reader.other {
+			return Event{Partial: message.Event.Delta.Partial}, false
+		}
+	case "assistant":
+		return Event{Activity: activity(message.Message.Content)}, false
 	case "result":
 		if message.IsError || message.Subtype != "success" {
 			reason := message.Result
@@ -200,15 +242,44 @@ func readLine(line []byte) (string, *Event) {
 			if reason == "" {
 				reason = strings.ReplaceAll(message.Subtype, "_", " ")
 			}
-			return "", &Event{Err: fmt.Errorf("the agent failed: %s", reason)}
+			return Event{Err: fmt.Errorf("the agent failed: %s", reason)}, true
 		}
-		done := &Event{Done: true, Text: message.Result}
+		done := Event{Done: true, Text: message.Result}
 		if len(message.Structured) > 0 && string(message.Structured) != "null" {
 			done.Reply = message.Structured
 		}
-		return "", done
+		return done, true
 	}
-	return "", nil
+	return Event{}, false
+}
+
+// activity says what the tools in a message do: "Reading main.go".
+func activity(content json.RawMessage) string {
+	var blocks []struct {
+		Type  string `json:"type"`
+		Name  string `json:"name"`
+		Input struct {
+			File    string `json:"file_path"`
+			Pattern string `json:"pattern"`
+		} `json:"input"`
+	}
+	if json.Unmarshal(content, &blocks) != nil {
+		return ""
+	}
+	said := ""
+	for _, block := range blocks {
+		switch {
+		case block.Type != "tool_use":
+		case block.Input.File != "":
+			said = "Reading " + filepath.Base(block.Input.File)
+		case block.Input.Pattern != "":
+			said = "Searching for " + block.Input.Pattern
+			if letters := []rune(said); len(letters) > 60 {
+				said = string(letters[:59]) + "…"
+			}
+		}
+	}
+	return said
 }
 
 // lastLines is the last count lines with text, joined.

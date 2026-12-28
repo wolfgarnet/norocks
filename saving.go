@@ -114,17 +114,33 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.board = part.Restore(opened.Parts, opened.Unsent)
 	app.hidden, app.failure = 0, ""
 	clear(app.failures)
+	clear(app.unanswered)
+	app.asked.reset()
+	for _, answer := range opened.Answers {
+		for _, turn := range answer.Turns {
+			for index := range turn.Sections {
+				// Undone or removed since: its ID may go to another.
+				if section := &turn.Sections[index]; app.board.Find(section.Part) == nil {
+					section.Part = ""
+				}
+			}
+		}
+	}
 	app.steps.Clear()
 	app.describe.editor.SetText(opened.Description)
 	app.specify.reset()
 	app.specify.pickNext()
-	app.show(len(opened.Parts) > 0)
+	if len(opened.Parts) > 0 {
+		app.show(onSpecify)
+	} else {
+		app.show(onDescribe)
+	}
 }
 
 // leave makes sure the project on show can be left: saved, and no agent
 // writing to it.
 func (app *app) leave() bool {
-	if app.asking != nil || len(app.asides) > 0 {
+	if app.asking != nil || len(app.asides)+len(app.answering) > 0 {
 		app.window.Notices.Notify("The agent is working on this project: cancel it first")
 		return false
 	}

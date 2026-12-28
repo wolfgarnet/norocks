@@ -2,7 +2,10 @@
 // the window before an agent is behind it.
 package sample
 
-import "github.com/wolfgarnet/productmanager/part"
+import (
+	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/question"
+)
 
 // Title is the made-up project's name.
 const Title = "Invoices for small workshops"
@@ -107,6 +110,22 @@ func Reply(id string, asked string) string {
 		return reply
 	}
 	return NoAgent
+}
+
+// Sections are the made-up answer to a quick question, and what to ask next.
+func Sections(title string, asked string) ([]question.Section, []string) {
+	switch {
+	case title != "Explain error":
+	case asked == "How severe is it?":
+		return []question.Section{{Title: "Serious, but nothing is lost", Body: "The invoice **is saved** on the phone. What fails is sending it, and it is not tried again, so the customer waits for an email that never comes."}}, nil
+	default:
+		return []question.Section{
+			{Title: "What happened", Body: "The app tried to send an invoice before it had got its number, and gave up."},
+			{Title: "The cause", Body: "In `send.go`, line 42, the number is read without checking that it is there:\n\n```go\nsubject := \"Invoice \" + invoice.Number.String()\n```\n\nAn invoice written without signal has no number yet."},
+			{Title: "When it happens", Body: "- The invoice was written without signal\n- and *Send* was pressed again as the signal came back"},
+		}, []string{"Has it happened before?"}
+	}
+	return []question.Section{{Title: "No agent here", Body: NoAgent}}, nil
 }
 
 // Pieces are the smaller parts a part divides into; none when none were

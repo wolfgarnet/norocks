@@ -16,6 +16,7 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/files"
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/help"
 	"github.com/wolfgarnet/pixframe/history"
@@ -29,6 +30,7 @@ import (
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/project"
 	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/productmanager/question"
 	"github.com/wolfgarnet/productmanager/sample"
 )
 
@@ -46,6 +48,18 @@ const revealTicks = 7
 // focusTicks is how long an editor opened by a key waits for the keys: the
 // key's own letter arrives a tick after its press.
 const focusTicks = 3
+
+// page is what the window shows.
+type page int
+
+const (
+	onDescribe page = iota
+	onSpecify
+	// onQuestions shows the answers to quick questions, and onTemplates
+	// the questions themselves, to change.
+	onQuestions
+	onTemplates
+)
 
 // app is the window and the project it shows.
 type app struct {
@@ -68,16 +82,25 @@ type app struct {
 	body     *widget.Container
 	describe *describePage
 	specify  *specifyPage
-	// specifying says the Specify page is shown rather than Describe.
-	specifying bool
+	asked    *questionsPage
+	editing  *templatesPage
+	page     page
 
-	forms *form.Modal
+	forms  *form.Modal
+	picker *files.Dialog
+	box    *askBox
 
 	// settings are the user's, read from settingsPath.
 	settings     config.Settings
 	settingsPath string
 	// demo shows made-up replies: no agent is asked and nothing is saved.
 	demo bool
+
+	// questions are the user's templates, kept at questionsPath, "" for
+	// nowhere; questionsSaved is the file as last read or written.
+	questions      *question.List
+	questionsPath  string
+	questionsSaved []byte
 
 	store   project.Store
 	project *project.Project
@@ -99,6 +122,10 @@ type app struct {
 	// reply, by the part's ID.
 	asides   map[string]*asking
 	failures map[string]failed
+	// answering are the quick questions under way, and unanswered why
+	// others got no reply, by the answer's ID.
+	answering  map[string]*asking
+	unanswered map[string]string
 	// steps are what the user did since the last round, to undo.
 	steps history.History
 	// rounds are the made-up replies not shown yet, in a demo.
@@ -121,7 +148,9 @@ type options struct {
 	store        project.Store
 	settings     config.Settings
 	settingsPath string
-	demo         bool
+	// questionsPath is the file of the user's questions; "" keeps none.
+	questionsPath string
+	demo          bool
 }
 
 // newApp builds the window, on the project last changed.
@@ -133,6 +162,7 @@ func newApp(given options) (*app, error) {
 	}
 	result.project = &project.Project{}
 	result.asides, result.failures = map[string]*asking{}, map[string]failed{}
+	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
 	result.steps.OnChange = func() { result.menus.SetMenus(result.menuList()) }
 	if result.demo {
 		result.rounds = sample.Rounds()
@@ -168,7 +198,7 @@ func newApp(given options) (*app, error) {
 	result.menus = menu.New(result.kit, nil)
 
 	result.strip = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
-		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
+		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, nil),
 	)))
 	result.body = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
@@ -180,7 +210,12 @@ func newApp(given options) (*app, error) {
 			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, false, true, false}),
 		)),
 	)
+	result.loadQuestions(given.questionsPath)
 	result.describe = newDescribePage(result)
+	result.asked = newQuestionsPage(result)
+	result.editing = newTemplatesPage(result)
+	result.box = &askBox{app: result}
+	result.picker = files.New(result.kit)
 	result.specify = newSpecifyPage(result)
 	result.root.AddChild(result.menus, result.strip, result.body, result.status)
 	result.window.UI = &ebitenui.UI{Container: result.root}
@@ -189,6 +224,8 @@ func newApp(given options) (*app, error) {
 	result.popup.Register(result.window)
 	result.help.Register(result.window)
 	result.forms.Register(result.window)
+	result.box.register(result.window)
+	result.picker.Register(result.window) // opened from the box too
 	result.window.AddKeyTaker(func() bool { return result.focused() != nil })
 	result.window.AddEscape(result.escape)
 	result.window.AddOpener(result.keys)
@@ -202,7 +239,7 @@ func newApp(given options) (*app, error) {
 		}
 		result.project = result.store.New(result.now())
 	}
-	result.show(false)
+	result.show(onDescribe)
 	return result, nil
 }
 
@@ -222,16 +259,23 @@ func (app *app) unsaved() []string {
 // settling says the reply is whole and shown: its parts can be judged.
 func (app *app) settling() bool { return app.asking == nil && app.hidden == 0 }
 
-// show shows the Specify page, or Describe.
-func (app *app) show(specifying bool) {
+// show shows a page.
+func (app *app) show(page page) {
 	app.leaveEditors()
-	app.specifying = specifying
+	app.editing.collect()
+	app.page = page
 	app.body.RemoveChildren()
-	if specifying {
-		app.body.AddChild(app.specify.container)
-	} else {
+	switch page {
+	case onDescribe:
 		app.describe.rebuild()
 		app.body.AddChild(app.describe.container)
+	case onSpecify:
+		app.body.AddChild(app.specify.container)
+	case onQuestions:
+		app.body.AddChild(app.asked.container)
+	case onTemplates:
+		app.editing.rebuild()
+		app.body.AddChild(app.editing.container)
 	}
 	app.refresh()
 }
@@ -239,8 +283,9 @@ func (app *app) show(specifying bool) {
 // refresh shows the project as it is now.
 func (app *app) refresh() {
 	app.strip.RemoveChildren()
-	app.strip.AddChild(app.makeStrip())
+	app.strip.AddChild(app.makeStrip(), app.makeQuick())
 	app.specify.rebuild()
+	app.asked.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
 	settled, total := app.board.Progress()
@@ -275,19 +320,21 @@ func (app *app) switchTheme() {
 	}
 	app.describe.rebuild()
 	app.specify.document.Restyle()
+	app.editing.collect()
+	app.editing.rebuild()
 	app.refresh()
 }
 
 // send sends the description, or the round.
 func (app *app) send() {
-	begun := len(app.board.Parts) > 0
+	begun := app.project.Begun
 	switch {
 	case !app.settling():
 		app.window.Notices.Notify("The reply is still on its way")
 	case strings.TrimSpace(app.describe.editor.GetText()) == "":
 		app.window.Notices.Notify("Write a few words first, or fill in the example")
-	case begun && !app.specifying && !app.redescribed():
-		app.show(true)
+	case begun && app.page != onSpecify && !app.redescribed():
+		app.show(onSpecify)
 	case begun && app.changes() == 0:
 		app.window.Notices.Notify("Settle or change something first: there is nothing new to send")
 	case app.specify.writing != nil:
@@ -298,7 +345,7 @@ func (app *app) send() {
 		app.sendDemo()
 	default:
 		app.startRound()
-		app.show(true)
+		app.show(onSpecify)
 	}
 }
 
@@ -306,8 +353,8 @@ func (app *app) send() {
 func (app *app) sendDemo() {
 	app.board.Send()
 	app.board.Sent(true)
-	app.project.Sent = app.describe.editor.GetText()
-	app.show(true)
+	app.project.Sent, app.project.Begun = app.describe.editor.GetText(), true
+	app.show(onSpecify)
 	reply := prompt.Reply{Title: sample.Title}
 	if len(app.rounds) > 0 {
 		reply.Parts = app.rounds[0]
@@ -341,6 +388,8 @@ func (app *app) poll() {
 		}
 	}
 	app.specify.poll()
+	app.asked.poll()
+	app.editing.poll()
 }
 
 // focusSoon gives an editor the keys once the key that opened it has been
@@ -353,6 +402,14 @@ func (app *app) focusSoon(target *editor.Editor) {
 func (app *app) focused() *editor.Editor {
 	if app.describe.editor.IsFocused() {
 		return app.describe.editor
+	}
+	if app.box.editor != nil && app.box.editor.IsFocused() {
+		return app.box.editor
+	}
+	for _, each := range app.editing.editors() {
+		if each.IsFocused() {
+			return each
+		}
 	}
 	if writing := app.specify.writing; writing != nil && writing.editor.IsFocused() {
 		return writing.editor
@@ -370,7 +427,7 @@ func (app *app) leaveEditors() {
 // escape closes one thing: what is being written on a part, else the
 // describe editor's hold on the keys.
 func (app *app) escape() bool {
-	if app.specifying && app.specify.writing != nil {
+	if app.page == onSpecify && app.specify.writing != nil {
 		app.specify.cancel()
 		return true
 	}
@@ -392,12 +449,12 @@ func (app *app) makeStrip() *widget.Container {
 			widget.RowLayoutOpts.Padding(app.kit.Insets(16, 16, 8, 8)),
 		)),
 	)
-	step := func(label string, tip string, lit bool, specifying bool) {
+	step := func(label string, tip string, lit bool, opens page) {
 		fill, ink := theme.HeaderBackground, theme.Text
 		if lit {
 			fill, ink = theme.Accent, theme.OnKind
 		}
-		row.AddChild(app.button(label, tip, fill, ink, func() { app.show(specifying) }))
+		row.AddChild(app.button(label, tip, fill, ink, func() { app.show(opens) }))
 	}
 	arrow := func() {
 		row.AddChild(widget.NewText(
@@ -405,7 +462,7 @@ func (app *app) makeStrip() *widget.Container {
 			widget.TextOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Position: widget.RowLayoutPositionCenter})),
 		))
 	}
-	begun := len(app.board.Parts) > 0
+	begun := app.project.Begun
 	describe, specify := "Describe", "Specify"
 	if begun {
 		describe = "√ Describe"
@@ -413,9 +470,9 @@ func (app *app) makeStrip() *widget.Container {
 	if app.board.Ready() && app.settling() {
 		specify = "√ Specify"
 	}
-	step(describe, "What the app is, in your words", !app.specifying, false)
+	step(describe, "What the app is, in your words", app.page == onDescribe, onDescribe)
 	arrow()
-	step(specify, "The reply in parts, and the spec that grows from them", app.specifying, true)
+	step(specify, "The reply in parts, and the spec that grows from them", app.page == onSpecify, onSpecify)
 	for index, name := range sample.Iterations {
 		arrow()
 		row.AddChild(widget.NewText(

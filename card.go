@@ -14,11 +14,8 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/question"
 )
-
-// prompts are what can be asked about any part. They become the user's to
-// change in a later phase.
-var prompts = []string{"Explain in depth", "Explain simply", "What are the alternatives?", "What if we skip this?"}
 
 // placeholders say what is written for an action, in its empty editor.
 var placeholders = map[part.Action]string{
@@ -231,7 +228,7 @@ func (page *specifyPage) addAside(onto *widget.Container, shown *part.Part) {
 		onto.AddChild(
 			app.wrapped(app.kit, "No reply: "+failure.reason, theme.Risk, &page.inside),
 			app.flow(&page.inside,
-				app.button("Try again", "", theme.Accent, theme.OnKind, func() { page.ask(shown.ID, failure.action, failure.asked) }),
+				app.button("Try again", "", theme.Accent, theme.OnKind, func() { page.ask(shown.ID, failure.about) }),
 				app.button("Never mind", "", theme.Button, theme.Text, func() {
 					delete(app.failures, shown.ID)
 					app.refresh()
@@ -336,10 +333,30 @@ func (page *specifyPage) openPrompts(id string, point stdimage.Point, byKeyboard
 	page.app.popup.Open(page.promptItems(id), point, page.app.root.GetWidget().Rect, byKeyboard)
 }
 
+// promptItems are the user's questions about a part of its kind.
 func (page *specifyPage) promptItems(id string) []menu.Item {
-	var items []menu.Item
-	for _, prompt := range prompts {
-		items = append(items, menu.Item{Name: prompt, Run: func() { page.ask(id, part.Ask, prompt) }})
+	app := page.app
+	found := app.board.Find(id)
+	if found == nil {
+		return nil
 	}
-	return items
+	var items []menu.Item
+	for _, template := range app.questions.For(found.Kind) {
+		items = append(items, menu.Item{Name: template.Name(), Run: func() { page.askFrom(id, template) }})
+	}
+	return append(items, menu.Separator, menu.Item{Name: "Edit the questions…", Run: func() { app.show(onTemplates) }})
+}
+
+// askFrom asks a template's question about a part, once its box is filled
+// in when it has one.
+func (page *specifyPage) askFrom(id string, template *question.Template) {
+	asked := about{action: part.Ask, asked: template.Name(), explains: true, how: template.Instructions}
+	if strings.TrimSpace(template.Input) == "" {
+		page.ask(id, asked)
+		return
+	}
+	page.app.box.open(boxed{title: template.Name(), text: template.Input}, func(text string) {
+		asked.asked += ": " + text
+		page.ask(id, asked)
+	})
 }

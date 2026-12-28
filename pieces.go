@@ -3,11 +3,17 @@ package main
 import (
 	stdimage "image"
 	"image/color"
+	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"github.com/wolfgarnet/pixframe/look"
+	"github.com/wolfgarnet/pixframe/markdown"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 )
@@ -30,10 +36,89 @@ type wrapLayout struct {
 	slot     *slot
 	width    int
 	relayout func()
+	// source is the text as given, and fitted as shown: words too long
+	// for the width, as paths in an error, cut.
+	source string
+	fitted string
+	cutAt  int
+	// face is the text's; its size changes with the window's scale.
+	face    *text.Face
+	cutWith text.Face
+}
+
+// fit cuts what is too long for a line, when the text or the width is new.
+func (layout *wrapLayout) fit(width int) {
+	layout.text.MaxWidth = float64(width)
+	if layout.text.Label != layout.fitted {
+		layout.source = layout.text.Label
+	} else if layout.cutAt == width && layout.cutWith == *layout.face {
+		return
+	}
+	layout.cutAt, layout.cutWith = width, *layout.face
+	layout.fitted = cutWords(layout.source, float64(width), layout.text.ProcessBBCode, func(word string) float64 {
+		length, _ := text.Measure(word, *layout.face, 0)
+		return length
+	})
+	layout.text.Label = layout.fitted
+}
+
+// tags are the marks Markdown's colours are given with, which take no room.
+var tags = regexp.MustCompile(`\[/?(?:color|link)[^\]\s]*\]`)
+
+// cutWords breaks the words of a text that are wider than width.
+func cutWords(value string, width float64, tagged bool, measure func(word string) float64) string {
+	// A little under, as the text wraps at the width itself.
+	if width -= 2; width <= 0 {
+		return value
+	}
+	var out strings.Builder
+	for len(value) > 0 {
+		end := strings.IndexAny(value, " \n")
+		if end < 0 {
+			end = len(value)
+		}
+		word, rest := value[:end], value[end:]
+		if len(rest) > 0 {
+			word, rest = value[:end+1], value[end+1:]
+		}
+		value = rest
+		bare := strings.TrimRight(word, " \n")
+		if tagged {
+			bare = tags.ReplaceAllString(bare, "")
+		}
+		if length := measure(bare); length > width {
+			word = cutWord(word, width, tagged, measure)
+		}
+		out.WriteString(word)
+	}
+	return out.String()
+}
+
+func cutWord(word string, width float64, tagged bool, measure func(word string) float64) string {
+	var out strings.Builder
+	line := ""
+	for len(word) > 0 {
+		if tagged {
+			if at := tags.FindStringIndex(word); at != nil && at[0] == 0 {
+				out.WriteString(word[:at[1]])
+				word = word[at[1]:]
+				continue
+			}
+		}
+		letter, size := utf8.DecodeRuneInString(word)
+		if line != "" && letter != '\n' && letter != ' ' && measure(line+string(letter)) > width {
+			out.WriteString("\n")
+			line = ""
+		}
+		line += string(letter)
+		out.WriteString(word[:size])
+		word = word[size:]
+	}
+	return out.String()
 }
 
 func (layout *wrapLayout) PreferredSize([]widget.PreferredSizeLocateableWidget) (int, int) {
-	layout.text.MaxWidth = float64(layout.width)
+	layout.fit(layout.width)
 	_, height := layout.text.PreferredSize()
 	// A row layout leaves out what has no width, its height too.
 	return 1, height
@@ -44,7 +129,7 @@ func (layout *wrapLayout) Layout(children []widget.PreferredSizeLocateableWidget
 		layout.width, layout.slot.width = rect.Dx(), rect.Dx()
 		layout.relayout()
 	}
-	layout.text.MaxWidth = float64(rect.Dx())
+	layout.fit(rect.Dx())
 	for _, child := range children {
 		child.SetLocation(rect)
 	}
@@ -59,12 +144,40 @@ func (app *app) relayout() {
 
 // wrapped is text that wraps to the width of what holds it.
 func (app *app) wrapped(kit widgets.Kit, value string, colour color.Color, slot *slot) *widget.Container {
-	text := widget.NewText(widget.TextOpts.Text(value, kit.TextFace(), colour))
+	return app.hold(widget.NewText(widget.TextOpts.Text(value, kit.TextFace(), colour)), kit.TextFace(), slot)
+}
+
+// markdown is Markdown that wraps to the width of what holds it.
+func (app *app) markdown(source string, slot *slot) []widget.PreferredSizeLocateableWidget {
+	theme := app.palette
+	colour := func(value color.Color) string { return look.Format(value)[:7] }
+	style := markdown.Style{
+		Heading: colour(theme.Strong), Strong: colour(theme.Strong), Emphasis: colour(theme.Accent),
+		Code: colour(theme.Accent), Link: colour(theme.Link), Dim: colour(theme.Dim),
+	}
+	var made []widget.PreferredSizeLocateableWidget
+	for _, block := range markdown.Blocks(source) {
+		face, shown := app.kit.TextFace(), block.Source
+		if block.Kind != markdown.TextBlock {
+			face = app.kit.MonoFace()
+		}
+		if block.Kind == markdown.DiagramBlock {
+			shown = "```\n" + shown + "\n```"
+		}
+		made = append(made, app.hold(widget.NewText(
+			widget.TextOpts.Text(markdown.Render(shown, style), face, theme.Text), widget.TextOpts.ProcessBBCode(true),
+		), face, slot))
+	}
+	return made
+}
+
+// hold wraps a text to the width of what holds it.
+func (app *app) hold(label *widget.Text, face *text.Face, slot *slot) *widget.Container {
 	holder := widget.NewContainer(
-		widget.ContainerOpts.Layout(&wrapLayout{text: text, slot: slot, width: slot.width, relayout: app.relayout}),
+		widget.ContainerOpts.Layout(&wrapLayout{text: label, face: face, slot: slot, width: slot.width, relayout: app.relayout}),
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
 	)
-	holder.AddChild(text)
+	holder.AddChild(label)
 	return holder
 }
 

@@ -44,7 +44,7 @@ func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 	fake, folder := agenttest.Replies(t, clocks)
 	store := project.Store{Folder: t.TempDir()}
 	app := build(t, options{store: store, settings: runs(fake)})
-	assert.False(t, app.specifying)
+	assert.False(t, app.page == onSpecify)
 	app.describe.editor.SetText("Shows the time in two cities")
 	app.send()
 	require.NotNil(t, app.asking)
@@ -65,7 +65,7 @@ func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 	require.NoError(t, app.close())
 
 	again := build(t, options{store: store, settings: runs(fake)})
-	assert.True(t, again.specifying, "the last project opens")
+	assert.True(t, again.page == onSpecify, "the last project opens")
 	assert.Equal(t, "Shows the time in two cities", again.describe.editor.GetText())
 	assert.Equal(t, app.specify.document.Source(), again.specify.document.Source())
 	assert.Equal(t, 2, again.board.Unsent())
@@ -121,7 +121,7 @@ func TestCancellingChangesNothing(t *testing.T) {
 	cancel.Click()
 	event.ExecuteDeferred()
 	assert.Nil(t, app.asking)
-	assert.False(t, app.specifying, "back at the description")
+	assert.False(t, app.page == onSpecify, "back at the description")
 	assert.Empty(t, app.board.Parts)
 }
 
