@@ -78,6 +78,9 @@ func (page *describePage) rebuild() {
 		app.button(label, "Ctrl+Enter", app.palette.Accent, app.palette.OnKind, app.send),
 		app.button("Fill in an example", "", app.palette.Button, app.palette.Text, page.useExample),
 	)
+	if !app.demo {
+		title.AddChild(app.wrapped(app.kit, app.readsText(), app.palette.Text, &page.width), app.flow(&page.width, app.folderButtons()...))
+	}
 	page.container.AddChild(title, app.flow(&page.width, starters...), page.editor, actions)
 }
 

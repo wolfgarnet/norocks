@@ -51,14 +51,10 @@ func Question(answer *question.Answer, description string, spec string, folder s
 		// Strings of our own: it can't fail.
 		panic(fmt.Errorf("writing a question for the agent: %w", err))
 	}
-	where := "You can't read the application's files: go by what is given here, and say when seeing the code would be needed."
-	if folder != "" {
-		where = "The application's files are in your working folder, which you may read and search but not change. Look up what the question needs before you answer, and no more than that."
-	}
-	return agent.Request{
-		System: questionSystem, Schema: questionSchema, Folder: folder,
-		Prompt: "<question>\n" + string(data) + "\n</question>\n\nAnswer \"asked_now\", following \"how_to_answer\" where it applies to it. " + where + "\n",
-	}
+	return reading(agent.Request{
+		System: questionSystem, Schema: questionSchema,
+		Prompt: "<question>\n" + string(data) + "\n</question>\n\nAnswer \"asked_now\", following \"how_to_answer\" where it applies to it.\n",
+	}, folder)
 }
 
 // ReadQuestion reads the reply into the sections and the follow-ups. Plain

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	stdimage "image"
 	"image/color"
 	"strings"
@@ -109,15 +108,17 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 	if shown.Allows(part.Choose) {
 		page.addChoices(made.container, shown, fill)
 	}
-	if count := len(shown.Thread); settled && !page.unfolded[shown.ID] && count > 0 {
-		made.container.AddChild(app.flow(&page.inside, app.kit.FlatButton(fmt.Sprintf("► %s and what came back", counted(count, "question")), "", func() {
-			page.unfolded[shown.ID] = true
-			app.refresh()
-		})))
-	} else {
-		for _, exchange := range shown.Thread {
-			made.container.AddChild(page.makeExchange(exchange))
+	for place, each := range shown.Concluded {
+		say("You concluded: "+each, kind)
+		if shown.Stands() && !settled {
+			made.container.AddChild(app.flow(&page.inside, app.kit.FlatButton("Take it away", "Removes this conclusion", func() {
+				page.done(shown.ID, "Take a conclusion away", func() error { return app.board.Unconclude(shown.ID, place) })
+			})))
 		}
+	}
+	if count := len(shown.Thread); count > 0 && !settled {
+		// The last is enough here: the whole is the conversation.
+		made.container.AddChild(page.makeExchange(shown.Thread[count-1]))
 	}
 	page.addAside(made.container, shown)
 	if page.writing != nil && page.writing.id == shown.ID {
@@ -324,7 +325,15 @@ func (page *specifyPage) actionButtons(shown *part.Part, kind color.Color) []wid
 		rect := explain.GetWidget().Rect
 		page.openPrompts(shown.ID, stdimage.Pt(rect.Min.X, rect.Max.Y), false)
 	})
-	return append(buttons, explain)
+	buttons = append(buttons, explain)
+	if shown.Allows(part.Ask) {
+		key := partTopic(shown.ID)
+		buttons = append(buttons, app.kit.FlatButton(app.talkLabel(key, shown.Thread), "A conversation about this alone (t)", func() {
+			page.pick(shown.ID)
+			app.talk.open(key)
+		}))
+	}
+	return buttons
 }
 
 // openPrompts lists what can be asked about a part.

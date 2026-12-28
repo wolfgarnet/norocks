@@ -135,10 +135,20 @@ func (layout *wrapLayout) Layout(children []widget.PreferredSizeLocateableWidget
 	}
 }
 
+// modalRoom is the share of the window a modal can take, each way.
+const modalRoom = 1 - 2*widgets.ModalMargin
+
 // relayout asks for the whole window to be laid out again.
 func (app *app) relayout() {
 	if app.root != nil {
 		app.root.RequestRelayout()
+	}
+	// What lies over the window is laid out by itself.
+	if app.talk != nil && app.talk.isOpen() {
+		widgets.RelayoutUI(app.talk.ui)
+	}
+	if app.box != nil && app.box.isOpen() && app.box.ui != nil {
+		widgets.RelayoutUI(app.box.ui)
 	}
 }
 

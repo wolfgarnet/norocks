@@ -329,6 +329,67 @@ func (board *Board) Use(id string) error {
 	return board.Divide(id, proposal.Pieces)
 }
 
+// Rewrite has the part say what the product manager concluded about it. It
+// is open then, to be settled as any part.
+func (board *Board) Rewrite(id string, title string, body string) error {
+	found, err := board.standing(id)
+	if err != nil {
+		return err
+	}
+	if found.Proposal != nil {
+		return fmt.Errorf("%w: a change to %q is to be settled first", ErrNotAllowed, found.Title)
+	}
+	if title = strings.TrimSpace(title); title == "" {
+		return ErrEmpty
+	}
+	version := found.Version()
+	version.Title, version.Body = title, strings.TrimSpace(body)
+	if err := board.Propose(id, Proposal{Version: &version}); err != nil {
+		return err
+	}
+	return board.Use(id)
+}
+
+// Conclude puts what the product manager concluded under the part, which
+// says and is settled as before.
+func (board *Board) Conclude(id string, text string) error {
+	found, err := board.standing(id)
+	if err != nil {
+		return err
+	}
+	if text = strings.TrimSpace(text); text == "" {
+		return ErrEmpty
+	}
+	found.Concluded = append(slices.Clone(found.Concluded), text)
+	board.mark(id)
+	return nil
+}
+
+// Unconclude takes a conclusion away from under a part.
+func (board *Board) Unconclude(id string, place int) error {
+	found, err := board.standing(id)
+	if err != nil {
+		return err
+	}
+	if place < 0 || place >= len(found.Concluded) {
+		return ErrEmpty
+	}
+	found.Concluded = slices.Delete(slices.Clone(found.Concluded), place, place+1)
+	board.mark(id)
+	return nil
+}
+
+func (board *Board) standing(id string) (*Part, error) {
+	found := board.Find(id)
+	if found == nil {
+		return nil, fmt.Errorf("%w: %q", ErrNotFound, id)
+	}
+	if !found.Stands() {
+		return nil, fmt.Errorf("%w: %q is %s", ErrNotAllowed, found.Title, found.State)
+	}
+	return found, nil
+}
+
 // Refuse turns the change down: the part stays as it is, and the agent is
 // told with the next round.
 func (board *Board) Refuse(id string) error {

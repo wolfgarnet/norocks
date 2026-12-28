@@ -1,0 +1,668 @@
+package main
+
+import (
+	"fmt"
+	stdimage "image"
+	"image/color"
+	"maps"
+	"strconv"
+	"strings"
+
+	"github.com/ebitenui/ebitenui"
+	"github.com/ebitenui/ebitenui/image"
+	"github.com/ebitenui/ebitenui/widget"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/textedit/editor"
+	"github.com/wolfgarnet/pixframe/widgets"
+
+	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/productmanager/sample"
+)
+
+// The conversation's sizes before scaling: its own, the height until the
+// window has one, and the room inside a bubble's sides together.
+const (
+	talkWidth  = 780
+	talkHeight = 640
+	talkInset  = 18
+	bubbleRoom = 28
+)
+
+// bubbleShare is the most of the width a bubble takes.
+const bubbleShare = 0.78
+
+// toTheEnd is further than any conversation scrolls.
+const toTheEnd = 1 << 24
+
+// topic is what a conversation is about: a part, or a section of an
+// answer.
+type topic struct {
+	part    *part.Part
+	answer  *question.Answer
+	section *question.Section
+}
+
+// partTopic and sectionTopic name what a conversation is about. A section's is
+// its place, as places in an answer don't move.
+func partTopic(id string) string { return "part:" + id }
+
+func sectionTopic(answer string, path []int) string {
+	key := "section:" + answer
+	for _, place := range path {
+		key += "/" + strconv.Itoa(place)
+	}
+	return key
+}
+
+// topic finds what a key names; false when it is gone.
+func (app *app) topic(key string) (topic, bool) {
+	if id, ok := strings.CutPrefix(key, "part:"); ok {
+		found := app.board.Find(id)
+		return topic{part: found}, found != nil
+	}
+	words := strings.Split(strings.TrimPrefix(key, "section:"), "/")
+	answer := app.answer(words[0])
+	if answer == nil {
+		return topic{}, false
+	}
+	var path []int
+	for _, word := range words[1:] {
+		place, err := strconv.Atoi(word)
+		if err != nil {
+			return topic{}, false
+		}
+		path = append(path, place)
+	}
+	section := answer.Section(path...)
+	return topic{answer: answer, section: section}, section != nil
+}
+
+func (topic topic) title() string {
+	if topic.part != nil {
+		return topic.part.Title
+	}
+	return topic.section.Title
+}
+
+func (topic topic) body() string {
+	if topic.part != nil {
+		return topic.part.Body
+	}
+	return topic.section.Body
+}
+
+func (topic topic) thread() []part.Exchange {
+	if topic.part != nil {
+		return topic.part.Thread
+	}
+	return topic.section.Thread
+}
+
+// stands says a conclusion can be taken back to it.
+func (topic topic) stands() bool { return topic.part == nil || topic.part.Stands() }
+
+// talkFailed is something said with no reply, to try again.
+type talkFailed struct {
+	said   string
+	reason string
+}
+
+// talkWindow is a conversation about one thing, over the window.
+type talkWindow struct {
+	app *app
+	ui  *ebitenui.UI
+	// key names what it is about; "" while it is closed.
+	key     string
+	header  *widget.Container
+	bubbles *widget.Container
+	scroll  *widgets.Scroll
+	footer  *widget.Container
+	editor  *editor.Editor
+	// draft is the conclusion being edited; nil while there is none.
+	draft *editor.Editor
+	// drafts are conclusions not taken back yet, suggestions what the
+	// agent thinks comes next, and failures what got no reply, by topic.
+	drafts      map[string]string
+	suggestions map[string][]string
+	failures    map[string]talkFailed
+
+	progress   *widget.Text
+	bounds     stdimage.Rectangle
+	scrollWait int
+	// opening keeps the key that opened it from acting in it.
+	opening bool
+	// problem says why something wasn't sent or taken.
+	problem string
+
+	width slot
+	half  slot
+}
+
+func newTalkWindow(app *app) *talkWindow {
+	return &talkWindow{app: app, drafts: map[string]string{}, suggestions: map[string][]string{}, failures: map[string]talkFailed{}}
+}
+
+func (talk *talkWindow) register(window *pixframe.Window) {
+	window.AddOverlay(pixframe.Overlay{
+		Open:   talk.isOpen,
+		Update: talk.update,
+		Draw:   func(screen *ebiten.Image) { talk.ui.Draw(screen) },
+		TextBox: func(point stdimage.Point) bool {
+			for _, each := range talk.editors() {
+				if point.In(each.GetWidget().Rect) {
+					return true
+				}
+			}
+			return false
+		},
+	})
+}
+
+func (talk *talkWindow) isOpen() bool { return talk.key != "" }
+
+// editors are those on show.
+func (talk *talkWindow) editors() []*editor.Editor {
+	switch {
+	case !talk.isOpen():
+		return nil
+	case talk.draft != nil:
+		return []*editor.Editor{talk.draft}
+	}
+	return []*editor.Editor{talk.editor}
+}
+
+// reset closes it and forgets, as for another project.
+func (talk *talkWindow) reset() {
+	talk.key, talk.draft = "", nil
+	clear(talk.drafts)
+	clear(talk.suggestions)
+	clear(talk.failures)
+}
+
+// forget drops what is kept about topics whose keys begin so.
+func (talk *talkWindow) forget(prefix string) {
+	begins := func(key string) bool { return strings.HasPrefix(key, prefix) }
+	maps.DeleteFunc(talk.drafts, func(key string, _ string) bool { return begins(key) })
+	maps.DeleteFunc(talk.suggestions, func(key string, _ []string) bool { return begins(key) })
+	maps.DeleteFunc(talk.failures, func(key string, _ talkFailed) bool { return begins(key) })
+}
+
+// open shows the conversation about something.
+func (talk *talkWindow) open(key string) {
+	app := talk.app
+	if _, ok := app.topic(key); !ok {
+		return
+	}
+	app.leaveEditors()
+	talk.key, talk.draft, talk.problem, talk.opening = key, nil, "", true
+	options := app.editorOptions("Write to the agent. Enter sends, Shift+Enter adds a line.")
+	options.Submit = func(string) { talk.send() }
+	options.MaxLines = 5
+	talk.editor = app.editor(options)
+	talk.build()
+	app.focusSoon(talk.editor)
+}
+
+// close keeps the conversation as it is; nothing comes of it.
+func (talk *talkWindow) close() {
+	talk.app.leaveEditors()
+	if talk.draft != nil {
+		talk.drafts[talk.key] = talk.draft.GetText()
+	}
+	talk.key, talk.draft = "", nil
+	talk.app.refresh()
+}
+
+// build makes the frame, as large as the window lets it be.
+func (talk *talkWindow) build() {
+	app, theme := talk.app, talk.app.palette
+	factor := app.kit.Factor()
+	talk.bounds = app.window.Bounds()
+	width, height := int(talkWidth*factor), int(talkHeight*factor)
+	if !talk.bounds.Empty() {
+		width = min(width, int(float64(talk.bounds.Dx())*modalRoom))
+		height = int(float64(talk.bounds.Dy()) * modalRoom)
+	}
+	talk.width.width = width - int(2*talkInset*factor)
+	panel := widget.NewContainer(
+		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 10,
+			widget.GridLayoutOpts.Columns(1),
+			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
+			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(talkInset)),
+		)),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, height)),
+	)
+	app.kit.Background(panel, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Background, theme.Accent, int(12*scale), int(5*scale))
+	})
+	talk.header = app.column(8, app.kit.InsetsSimple(0))
+	talk.bubbles = app.column(8, app.kit.Insets(0, 12, 4, 4))
+	talk.scroll = app.kit.Scroll(talk.bubbles)
+	talk.footer = app.column(8, app.kit.InsetsSimple(0))
+	panel.AddChild(talk.header, talk.scroll, talk.footer)
+	talk.ui = app.kit.WindowModal(panel)
+	talk.rebuild()
+	talk.scrollWait = scrollTicks
+}
+
+// update runs while it is the top overlay.
+func (talk *talkWindow) update() {
+	opening := talk.opening
+	talk.opening = false
+	if !opening && inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		talk.close()
+		return
+	}
+	if talk.app.window.Bounds() != talk.bounds {
+		talk.build()
+	}
+	talk.ui.Update()
+	if talk.scrollWait > 0 {
+		if talk.scrollWait--; talk.scrollWait == 0 {
+			talk.scroll.ScrollBy(toTheEnd)
+		}
+	}
+	if run := talk.app.talks[talk.key]; run != nil && talk.progress != nil {
+		if now := talk.thinking(run); talk.progress.Label != now {
+			talk.progress.Label = now
+			talk.app.relayout()
+		}
+	}
+}
+
+func (talk *talkWindow) thinking(run *asking) string {
+	doing := "Thinking"
+	switch {
+	case run.concludes:
+		doing = "Writing what you came to"
+	case run.partial.Len() > 0:
+		doing = "Writing"
+	case run.activity != "":
+		doing = run.activity
+	}
+	return fmt.Sprintf("%s… %d s", doing, talk.app.seconds(run))
+}
+
+// rebuild shows the conversation as it is.
+func (talk *talkWindow) rebuild() {
+	if !talk.isOpen() {
+		return
+	}
+	app, theme := talk.app, talk.app.palette
+	about, ok := app.topic(talk.key)
+	if !ok {
+		talk.key, talk.draft = "", nil
+		return
+	}
+	offset := talk.scroll.Offset()
+	for _, each := range []*widget.Container{talk.header, talk.bubbles, talk.footer} {
+		each.RemoveChildren()
+	}
+	talk.progress = nil
+
+	colour, name := color.Color(theme.Accent), "Section"
+	if about.part != nil {
+		colour, name = theme.kind(about.part.Kind), about.part.Kind.String()
+	}
+	talk.header.AddChild(
+		app.flow(&talk.width, app.pill(name, colour, theme.OnKind)),
+		app.wrapped(app.kit, about.title(), theme.Strong, &talk.width),
+	)
+
+	if about.body() != "" {
+		talk.bubble(about.body(), mix(theme.Raised, theme.Background, 0.5), theme.Dim, false)
+	}
+	run := app.talks[talk.key]
+	failure, failed := talk.failures[talk.key]
+	if len(about.thread()) == 0 && run == nil && !failed {
+		talk.bubbles.AddChild(app.wrapped(app.kit, "Ask, object, or think aloud. Nothing said here changes anything until you take a conclusion back.", theme.Dim, &talk.width))
+	}
+	for _, each := range about.thread() {
+		talk.said(each.Asked)
+		talk.bubble(each.Reply, theme.Raised, theme.Text, false)
+	}
+	switch {
+	case run != nil:
+		if !run.concludes {
+			talk.said(run.asked)
+		}
+		holder := app.wrapped(app.kit, talk.thinking(run), theme.Dim, &talk.width)
+		talk.progress, _ = holder.Children()[0].(*widget.Text)
+		talk.bubbles.AddChild(holder)
+	case failed:
+		if failure.said != "" {
+			talk.said(failure.said)
+		}
+		talk.bubbles.AddChild(
+			app.wrapped(app.kit, "No reply: "+failure.reason, theme.Risk, &talk.width),
+			app.flow(&talk.width,
+				app.button("Try again", "", theme.Accent, theme.OnKind, func() { talk.start(failure.said) }),
+				app.button("Never mind", "", theme.Button, theme.Text, func() {
+					delete(talk.failures, talk.key)
+					talk.rebuild()
+				}),
+			),
+		)
+	}
+	talk.scroll.ScrollBy(offset - talk.scroll.Offset())
+	if text, ok := talk.drafts[talk.key]; ok && about.stands() {
+		talk.makeConclusion(about, text)
+		return
+	}
+	talk.makeFooter(about, run != nil)
+}
+
+// said is a bubble of the user's own.
+func (talk *talkWindow) said(value string) {
+	talk.bubble(value, talk.app.palette.Accent, talk.app.palette.OnKind, true)
+}
+
+// bubble adds a message, only as wide as it needs: the user's at the right,
+// the agent's at the left.
+func (talk *talkWindow) bubble(value string, fill color.Color, ink color.Color, mine bool) {
+	app := talk.app
+	factor := app.kit.Factor()
+	room := float64(talk.width.width) - 12*factor
+	widest := 0.0
+	for line := range strings.SplitSeq(value, "\n") {
+		length, _ := text.Measure(line, *app.kit.TextFace(), 0)
+		widest = max(widest, length)
+	}
+	// A little over, as a text wraps when it just fits.
+	width := min(widest+(bubbleRoom+10)*factor, room*bubbleShare)
+	rest := max(0, (room-width)/factor)
+
+	inside := &slot{width: int(width - bubbleRoom*factor)}
+	box := app.column(6, app.kit.Insets(bubbleRoom/2, bubbleRoom/2, 8, 8))
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(fill, nil, int(14*scale), 0)
+	})
+	if mine {
+		box.AddChild(app.wrapped(app.kit, value, ink, inside))
+	} else {
+		box.AddChild(app.markdown(value, inside)...)
+	}
+	sides := app.kit.Insets(0, rest, 0, 0)
+	if mine {
+		sides = app.kit.Insets(rest, 0, 0, 0)
+	}
+	holder := app.column(0, sides)
+	holder.AddChild(box)
+	talk.bubbles.AddChild(holder)
+}
+
+// makeFooter is what can be said, and how it can end.
+func (talk *talkWindow) makeFooter(about topic, running bool) {
+	app, theme := talk.app, talk.app.palette
+	talk.draft = nil
+	if suggested := talk.suggestions[talk.key]; len(suggested) > 0 && !running {
+		var next []widget.PreferredSizeLocateableWidget
+		for index, each := range suggested {
+			tint := mix(theme.kind(part.Kinds[index%len(part.Kinds)]), theme.Background, 0.18)
+			next = append(next, app.button(each, "Says this", tint, theme.Text, func() { talk.start(each) }))
+		}
+		talk.footer.AddChild(app.flow(&talk.width, next...))
+	}
+	talk.footer.AddChild(talk.editor)
+	if talk.problem != "" {
+		talk.footer.AddChild(app.wrapped(app.kit, talk.problem, theme.Risk, &talk.width))
+	}
+	buttons := []widget.PreferredSizeLocateableWidget{app.button("Send", "Enter", theme.Accent, theme.OnKind, talk.send)}
+	if running {
+		buttons = []widget.PreferredSizeLocateableWidget{app.button("Stop", "", theme.Button, theme.Text, talk.stop)}
+	} else if len(about.thread()) > 0 && about.stands() {
+		buttons = append(buttons, app.button("Conclude…", "The agent writes what you came to, for you to edit and take back", theme.Requirement, theme.OnKind, talk.conclude))
+	}
+	buttons = append(buttons, app.button("Close", "Escape. The conversation is kept, and changes nothing", theme.Button, theme.Text, talk.close))
+	talk.footer.AddChild(app.flow(&talk.width, buttons...))
+}
+
+// makeConclusion shows what the thing says now beside the conclusion, to
+// edit and take back.
+func (talk *talkWindow) makeConclusion(about topic, conclusion string) {
+	app, theme := talk.app, talk.app.palette
+	if talk.draft == nil {
+		options := app.editorOptions("The conclusion. The first line is its title.")
+		options.MaxLines = 9
+		talk.draft = app.editor(options)
+		talk.draft.SetText(conclusion)
+		app.focusSoon(talk.draft)
+	}
+	now := app.column(6, app.kit.InsetsSimple(10))
+	app.kit.Background(now, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Raised, theme.Dim, int(pieceRadius*scale), int(3*scale))
+	})
+	now.AddChild(
+		app.wrapped(app.kit, "Now", theme.Dim, &talk.half),
+		app.wrapped(app.kit, cut(about.title(), 160), theme.Strong, &talk.half),
+	)
+	if about.body() != "" {
+		now.AddChild(app.wrapped(app.kit, cut(about.body(), 240), theme.Text, &talk.half))
+	}
+	instead := app.column(6, app.kit.InsetsSimple(10))
+	instead.AddChild(app.wrapped(app.kit, "What you came to: edit it freely", theme.Requirement, &talk.half), talk.draft)
+	sides := widget.NewContainer(
+		widget.ContainerOpts.Layout(app.kit.GridLayout(8, 0,
+			widget.GridLayoutOpts.Columns(2), widget.GridLayoutOpts.Stretch([]bool{true, true}, []bool{true}),
+		)),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
+	)
+	sides.AddChild(now, instead)
+	talk.footer.AddChild(sides)
+	if talk.problem != "" {
+		talk.footer.AddChild(app.wrapped(app.kit, talk.problem, theme.Risk, &talk.width))
+	}
+
+	noun := "section"
+	if about.part != nil {
+		noun = "card"
+	}
+	var buttons []widget.PreferredSizeLocateableWidget
+	take := func(label string, tip string, how func(title string, body string) error) {
+		fill, ink := theme.Button, theme.Text
+		if len(buttons) == 0 {
+			fill, ink = theme.Requirement, theme.OnKind
+		}
+		buttons = append(buttons, app.button(label, tip, fill, ink, func() { talk.takeBack(how) }))
+	}
+	if about.part != nil && about.part.Allows(part.Answer) {
+		take("Use it as my answer", "Settles the question", func(title string, body string) error {
+			return app.change("Answer", func() error { return app.board.Answer(about.part.ID, strings.TrimSpace(title+"\n"+body)) })
+		})
+	}
+	if about.part == nil || about.part.Proposal == nil {
+		take("Change the "+noun+" to this", "What it said before is kept", func(title string, body string) error {
+			if about.part == nil {
+				about.section.Rewrite(title, body)
+				return nil
+			}
+			return app.change("Take the conclusion", func() error { return app.board.Rewrite(about.part.ID, title, body) })
+		})
+	}
+	take("Put it under the "+noun, "The "+noun+" stays as it is", func(title string, body string) error {
+		if about.part == nil {
+			about.section.Under = append(about.section.Under, question.Section{Title: title, Body: body})
+			return nil
+		}
+		text := title
+		if body != "" {
+			text = strings.TrimRight(title, ".") + ": " + body
+		}
+		return app.change("Take the conclusion", func() error { return app.board.Conclude(about.part.ID, text) })
+	})
+	buttons = append(buttons, app.button("Keep talking", "Drops this conclusion", theme.Button, theme.Text, func() {
+		app.leaveEditors()
+		delete(talk.drafts, talk.key)
+		talk.draft, talk.problem = nil, ""
+		talk.rebuild()
+		app.focusSoon(talk.editor)
+	}))
+	talk.footer.AddChild(app.flow(&talk.width, buttons...))
+}
+
+// takeBack takes the conclusion to what the conversation is about, and
+// closes it.
+func (talk *talkWindow) takeBack(how func(title string, body string) error) {
+	title, body, _ := strings.Cut(strings.TrimSpace(talk.draft.GetText()), "\n")
+	if title = strings.TrimSpace(title); title == "" {
+		talk.say("Write the conclusion first.")
+		return
+	}
+	if err := how(title, strings.TrimSpace(body)); err != nil {
+		talk.say(sentence(err.Error()))
+		return
+	}
+	key := talk.key
+	talk.close()
+	delete(talk.drafts, key)
+	if id, ok := strings.CutPrefix(key, "part:"); ok {
+		talk.app.specify.picked, talk.app.specify.scrollWait = id, scrollTicks
+	}
+	talk.app.refresh()
+}
+
+// say shows why something couldn't be done.
+func (talk *talkWindow) say(problem string) {
+	if talk.draft != nil {
+		talk.drafts[talk.key] = talk.draft.GetText()
+	}
+	talk.problem = problem
+	talk.rebuild()
+}
+
+// send says what is written.
+func (talk *talkWindow) send() {
+	said := strings.TrimSpace(talk.editor.GetText())
+	if said == "" || talk.app.talks[talk.key] != nil {
+		return
+	}
+	if talk.start(said) {
+		talk.editor.SetText("")
+	}
+}
+
+// conclude asks for what the conversation came to.
+func (talk *talkWindow) conclude() { talk.start("") }
+
+// start asks the agent to reply to what is said, or, to nothing, to
+// conclude. False says it wasn't taken.
+func (talk *talkWindow) start(said string) bool {
+	app := talk.app
+	about, ok := app.topic(talk.key)
+	if !ok || app.talks[talk.key] != nil {
+		return false
+	}
+	if app.busy() {
+		talk.say(fmt.Sprintf("The agent is working on %d things: wait for one.", asideLimit))
+		return false
+	}
+	talk.problem = ""
+	delete(talk.failures, talk.key)
+	talk.scrollWait = scrollTicks
+	if app.demo {
+		if said == "" {
+			talk.drafts[talk.key] = sample.Conclusion(about.title())
+		} else {
+			app.heard(talk.key, said, sample.NoAgent, sample.Suggestions)
+		}
+		talk.rebuild()
+		return true
+	}
+	var subject prompt.Subject
+	if about.part != nil {
+		subject = prompt.OfPart(app.told(), about.part.ID)
+	} else {
+		subject = prompt.OfSection(about.answer, about.section, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder)
+	}
+	request := prompt.Conclude(subject)
+	if said != "" {
+		request = prompt.Talk(subject, said)
+	}
+	run, err := app.start(request)
+	if err != nil {
+		talk.failures[talk.key] = talkFailed{said: said, reason: sentence(err.Error())}
+	} else {
+		run.asked, run.concludes = said, said == ""
+		app.talks[talk.key] = run
+	}
+	app.refresh()
+	return true
+}
+
+func (talk *talkWindow) stop() {
+	run := talk.app.talks[talk.key]
+	if run == nil {
+		return
+	}
+	run.cancel()
+	delete(talk.app.talks, talk.key)
+	if !run.concludes {
+		talk.failures[talk.key] = talkFailed{said: run.asked, reason: "You stopped it."}
+	}
+	talk.app.refresh()
+}
+
+// heard adds something said and its reply to a conversation.
+func (app *app) heard(key string, said string, reply string, next []string) {
+	about, ok := app.topic(key)
+	if !ok {
+		return
+	}
+	exchange := part.Exchange{Asked: said, Reply: reply}
+	if about.part != nil {
+		about.part.Thread = append(about.part.Thread[:len(about.part.Thread):len(about.part.Thread)], exchange)
+	} else {
+		about.section.Thread = append(about.section.Thread, exchange)
+	}
+	app.talk.suggestions[key] = next
+}
+
+// finishTalk takes the agent's reply in a conversation, on show or not.
+func (app *app) finishTalk(key string, run *asking, last agent.Event) {
+	delete(app.talks, key)
+	about, ok := app.topic(key)
+	if !ok {
+		app.window.Notices.Notify("What you talked about is gone")
+		return
+	}
+	reply, next, err := "", []string(nil), last.Err
+	switch {
+	case err != nil:
+	case run.concludes:
+		reply, err = prompt.ReadConclusion(last)
+	default:
+		reply, next, err = prompt.ReadTalk(last)
+	}
+	switch {
+	case err != nil:
+		app.talk.failures[key] = talkFailed{said: run.asked, reason: app.explain(err)}
+	case run.concludes:
+		app.talk.drafts[key] = reply
+	default:
+		app.heard(key, run.asked, reply, next)
+	}
+	if app.talk.key == key {
+		app.talk.scrollWait = scrollTicks
+	} else {
+		app.window.Notices.Notify("A reply about: " + cut(about.title(), 60))
+	}
+	app.refresh()
+}
+
+// talkLabel is the button that opens a conversation: how much was said.
+func (app *app) talkLabel(key string, thread []part.Exchange) string {
+	switch {
+	case app.talks[key] != nil:
+		return "Discuss · replying…"
+	case len(thread) > 0:
+		return "Discuss · " + counted(2*len(thread), "message")
+	}
+	return "Discuss…"
+}

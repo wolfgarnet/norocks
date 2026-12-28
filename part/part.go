@@ -134,6 +134,9 @@ type Part struct {
 	// Refused those the product manager turned down.
 	Earlier []Version `json:"earlier,omitempty"`
 	Refused []Version `json:"refused,omitempty"`
+	// Concluded is what the product manager took back from talking about
+	// it, in their words, beside what the part says.
+	Concluded []string `json:"concluded,omitempty"`
 }
 
 // Version is what a part says, apart from how it was settled.
@@ -161,6 +164,10 @@ func (part *Part) Asks() bool {
 // Replaced says other parts stand for this one, so it has no words of its
 // own to change.
 func (part *Part) Replaced() bool { return part.State == Divided || part.State == Delegated }
+
+// Stands says the part can still be changed or added to: it is neither
+// ruled out nor replaced.
+func (part *Part) Stands() bool { return !part.Replaced() && part.State != Dropped }
 
 // Version is what the part says now.
 func (part *Part) Version() Version {

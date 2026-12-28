@@ -25,6 +25,7 @@ asking.go    the agent in the window: rounds, what is asked about a part,
              progress, cancel, failure; undo
 saving.go    saving as the user works; new, open and rename a project
 questions.go quick questions: the row at the top, asking, the answers page
+talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
 templates.go the page where the questions are changed
 describe.go  the Describe page: what the app is, in the user's words
@@ -71,8 +72,8 @@ docs/        living specs
   `~/.local/share/`), the user's alone (`0600`): they say what is planned.
 - Settings are in `os.UserConfigDir()/productmanager/settings.json`.
 - Question templates are in `questions.json` beside the settings.
-- The agent reads files only in the folder chosen for the project, only for
-  quick questions, and only through `--restricted`.
+- The agent reads files only in the application's folder, connected by the
+  user, and only through `--restricted`. Every request goes with it.
 - What the user wrote goes to the agent on standard input, never in its
   arguments, which others on the computer can read.
 

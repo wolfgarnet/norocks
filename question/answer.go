@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/wolfgarnet/productmanager/part"
 )
 
 // Section is one matter of an answer.
@@ -14,6 +16,43 @@ type Section struct {
 	Body string `json:"body"`
 	// Part is the ID of the part made of it in the spec, if one was.
 	Part string `json:"part,omitempty"`
+	// Thread is what was said about it, Earlier what it said before a
+	// conclusion took its place, and Under conclusions of their own.
+	Thread  []part.Exchange `json:"thread,omitempty"`
+	Earlier []part.Version  `json:"earlier,omitempty"`
+	Under   []Section       `json:"under,omitempty"`
+}
+
+// Rewrite has the section say what was concluded about it.
+func (section *Section) Rewrite(title string, body string) {
+	section.Earlier = append(section.Earlier, part.Version{Title: section.Title, Body: section.Body})
+	section.Title, section.Body = title, body
+}
+
+// PutBack has it say what it said before.
+func (section *Section) PutBack() {
+	if count := len(section.Earlier); count > 0 {
+		section.Title, section.Body = section.Earlier[count-1].Title, section.Earlier[count-1].Body
+		section.Earlier = section.Earlier[:count-1]
+	}
+}
+
+// Section is the one at a path: the turn, its place there, then places
+// under it. Nil when there is none.
+func (answer *Answer) Section(path ...int) *Section {
+	if len(path) < 2 || path[0] < 0 || path[0] >= len(answer.Turns) {
+		return nil
+	}
+	sections := answer.Turns[path[0]].Sections
+	var found *Section
+	for _, place := range path[1:] {
+		if place < 0 || place >= len(sections) {
+			return nil
+		}
+		found = &sections[place]
+		sections = found.Under
+	}
+	return found
 }
 
 // Turn is something asked and what came back; no sections, no reply yet.

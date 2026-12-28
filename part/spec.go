@@ -27,18 +27,18 @@ func (board *Board) Spec(title string) string {
 			if !slices.Contains(topics, topic) {
 				topics = append(topics, topic)
 			}
-			byTopic[topic] = append(byTopic[topic], item(part.Title, part.Body))
+			byTopic[topic] = append(byTopic[topic], item(part.Title, part.Body)+concluded(part))
 		case part.Kind == Question && part.State == Answered:
-			answers = append(answers, item("**"+oneLine(part.Title)+"**", part.Outcome))
+			answers = append(answers, item("**"+oneLine(part.Title)+"**", part.Outcome)+concluded(part))
 		case part.Kind == Decision && part.State == Accepted:
 			why := part.Why
 			if part.Outcome != part.Title {
 				// The reason was for what the agent proposed instead.
 				why = "Chosen over: " + part.Title
 			}
-			decisions = append(decisions, item("**"+oneLine(part.Outcome)+"**", why))
+			decisions = append(decisions, item("**"+oneLine(part.Outcome)+"**", why)+concluded(part))
 		case part.Kind == Risk && part.State == Accepted:
-			risks = append(risks, item(part.Title, part.Body))
+			risks = append(risks, item(part.Title, part.Body)+concluded(part))
 		}
 	}
 	for _, topic := range topics {
@@ -48,6 +48,15 @@ func (board *Board) Spec(title string) string {
 	section(&out, "Decisions", decisions)
 	section(&out, "Known risks", risks)
 	return out.String()
+}
+
+// concluded is what was concluded about a part, as a list under it.
+func concluded(part *Part) string {
+	lines := ""
+	for _, each := range part.Concluded {
+		lines += "\n  - " + oneLine(each)
+	}
+	return lines
 }
 
 func section(out *strings.Builder, heading string, items []string) {

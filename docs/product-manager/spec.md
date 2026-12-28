@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 4 built, waiting to be tried**. Phases wait for
+Status: **phase 5 done, phase 6 begun**. Phases wait for
 confirmation.
 
 ## Goal
@@ -94,11 +94,11 @@ Asked for on 2026-12-28. A template is a question asked often, as
 - The Explain list on a part is the same thing: templates about a part.
 
 ### 8. Conversations
-Asked for on 2026-12-28; not built. Any part of any answer can be discussed on
+Asked for on 2026-12-28. Any part of any answer can be discussed on
 its own, in a window over the page: the part on top, the messages under it as
 bubbles, the user's at the right and the agent's at the left, and a box to
-write in. It takes the place of the thread on the card, which then says how
-many messages there are.
+write in. The card shows the last thing said and how many messages there
+are.
 
 It can end with a conclusion, written by the agent from what was said and
 edited by the user, which goes back in one of two ways:
@@ -117,6 +117,30 @@ the ways to go on are buttons at the bottom:
 - **Commit** and **Push,** once work has been done. The app runs git, not the
   agent. Commit shows the files and a message to edit; push is a step of its
   own and says where to.
+
+### 10. The code
+Asked for on 2026-12-28. A project is connected to the code of its
+application: an existing one's folder, or for a new one an empty folder it
+will be built in. The agent reads it for everything it is asked, so it doesn't
+ask what the code answers, and says when what is wanted is there already or
+goes against how the application is built. It changes nothing before a build.
+
+### 11. The code browser
+Asked for on 2026-12-28; not built. A page with the project's files as a tree,
+and the file picked beside it, coloured and to be searched. On a file, a type,
+a function or marked lines:
+
+- **Ask:** the user's own question, or a template about code. The answer comes
+  in sections on the answers page, with a link back to the lines.
+- **Refactor** and **optimize:** the agent proposes what to change and why, as
+  decisions to settle. Accepted, they are built as an iteration: nothing is
+  changed from the browser.
+- **Make a spec from it:** what the code does today, as requirements to
+  accept, so an application with no spec gets one.
+
+The code view, the colouring and finding the unit around a line exist in a
+review tool of ours. What any app could use of them belongs in pixframe, so
+the first step is to move it there.
 
 ## The limit of the rule
 An instruction can't guarantee that an agent reports every choice it makes.
@@ -200,18 +224,24 @@ Only the main package knows the UI, so the rest is tested without a display.
 - [x] **Phase 4: Quick questions.** Templates edited in the app, for a part or
   on their own; the starred ones as buttons; the input box; the answer in
   parts, with its follow-ups. The project's folder, which the agent may read.
-- [ ] **Phase 5: Conversations.** A part discussed in a window of its own, and
-  its conclusion taken back.
-- [ ] **Phase 6: What next.** The buttons under every answer: accept what is
+- [x] **Phase 5: Conversations, and the code.** A part discussed in a window of
+  its own, and its conclusion taken back. The project connected to its code,
+  which the agent reads for everything it is asked.
+- [ ] **Phase 6: Code browser.** The code beside what can be asked about it, by
+  file, type and function; what is wanted changed goes to the spec.
+- [ ] **Phase 7: What next.** The buttons under every answer: accept what is
   presented, recap, and the template's own.
-- [ ] **Phase 7: The spec ready.** Written to the repository, the check for
+- [ ] **Phase 8: The spec ready.** Written to the repository, the check for
   open parts, the decision log.
-- [ ] **Phase 8: Iterations planned.** The agent proposes them; each is
+- [ ] **Phase 9: Iterations planned.** The agent proposes them; each is
   planned and its decisions settled. Still read-only.
-- [ ] **Phase 9: Iterations built.** Building, stopping to ask, the report,
+- [ ] **Phase 10: Iterations built.** Building, stopping to ask, the report,
   the check for unapproved decisions; commit and push.
 
-Phases 1 to 7 are a complete tool for writing specs.
+Phases 1 to 8 are a complete tool for writing specs.
+
+**Version 2** takes the design: how the window looks and feels, once version 1
+works from the description to the build.
 
 ### Phase 1, as built
 - The made-up replies are in `sample/`: two rounds, one part that divides,
@@ -288,6 +318,25 @@ Phases 1 to 7 are a complete tool for writing specs.
   written when there is no room, or with no reply, is kept to ask again.
 - The project's file is version 3.
 
+### Phase 5, as built
+- **A conversation** is about one card (t, or Discuss…) or one section of an
+  answer, and keeps going when its window is closed. The agent answers
+  briefly and suggests what the user may want to say next.
+- **What is asked on a card** (Explain, Prompt…) is in the same conversation.
+- **Conclude…** has the agent write only what the user said or agreed to, and
+  what was left open. It is edited beside what the card says now, and then
+  changes the card or section, goes under it, or answers the question.
+  A changed card is open again. On cards all of it can be undone; a section
+  has "Put it back" and "Take it away".
+- **A conclusion under a card** follows it into the spec. One under a section
+  can be discussed and concluded in its turn.
+- **The code:** connected on the Describe page, or in the Project menu, which
+  also makes the folder of a new application. This replaces phase 4's rule
+  that only quick questions read it; the limits on what is read are the same.
+  Everything asked takes longer with code to read: a first round on a very
+  small one took 18 seconds.
+- The project's file is version 4.
+
 ## Open questions
 1. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
@@ -306,3 +355,7 @@ rounds and explanations at once; Claude only to begin with.
   to 6, the first taking in the configurable actions; the later phases moved.
 - 2026-12-28: phase 4 built. The agent may read a folder chosen per project,
   and answers live on a page apart from the spec, both as proposed.
+- 2026-12-28: phase 5 built, with the code read for everything. The code
+  browser added as phase 6, and the later phases moved.
+- 2026-12-28: tried by the user up to phase 5: good for a first version. The
+  design is left for version 2.

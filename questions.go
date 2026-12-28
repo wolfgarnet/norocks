@@ -15,6 +15,7 @@ import (
 
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/files"
+	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
 
@@ -123,18 +124,15 @@ func (app *app) questionItems() []menu.Item {
 		items = append(items, menu.Separator)
 	}
 	items = append(items, menu.Item{Name: "Edit the questions…", Run: func() { app.show(onTemplates) }})
-	if !app.demo {
-		items = append(items, menu.Item{Name: "The folder the agent may read…", Run: app.chooseFolder})
-	}
 	return items
 }
 
 // readsText says what the agent can read.
 func (app *app) readsText() string {
 	if app.project.Folder == "" {
-		return "The agent can't read any code: it goes by what you write and the spec."
+		return "Not connected to any code: the agent goes only by what you write."
 	}
-	return "The agent may read " + shortPath(app.project.Folder) + ". What it reads is sent to its provider. Common secret files, as .env, are left out."
+	return "Connected to " + shortPath(app.project.Folder) + ": the agent reads it, and changes nothing, to ask and answer. What it reads is sent to its provider. Common secret files, as .env, are left out."
 }
 
 // shortPath is a path with the home folder as ~.
@@ -157,6 +155,33 @@ func (app *app) chooseFolder() {
 	})
 }
 
+// newFolder makes the folder a new application will be built in: where it
+// goes, then its name.
+func (app *app) newFolder() {
+	app.leaveEditors()
+	app.picker.Open(files.Request{Kind: files.PickFolder, Title: "Where should the new application's folder be?"}, func(parent string) {
+		app.forms.Open(form.Form{
+			Title: "A folder in " + shortPath(parent), Submit: "Make it",
+			Fields: []form.Field{{Name: "name", Label: "Name", Required: true, Check: folderProblem}},
+		}, func(values form.Values) {
+			path := filepath.Join(parent, values["name"])
+			if err := os.Mkdir(path, 0o755); err != nil {
+				app.window.Notices.Notify(sentence(err.Error()))
+				return
+			}
+			app.useFolder(path)
+		})
+	})
+}
+
+// folderProblem says why a name can't be a folder's, or "".
+func folderProblem(name string) string {
+	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return "a name, not a path"
+	}
+	return ""
+}
+
 // useFolder lets the agent read a folder; "" lets it read none.
 func (app *app) useFolder(path string) {
 	if path != "" && holdsHome(path) {
@@ -168,7 +193,22 @@ func (app *app) useFolder(path string) {
 		app.box.build()
 		app.focusSoon(app.box.editor)
 	}
+	app.describe.rebuild()
 	app.refresh()
+}
+
+// folderButtons connect the project to code, or let it go.
+func (app *app) folderButtons() []widget.PreferredSizeLocateableWidget {
+	if app.project.Folder == "" {
+		return []widget.PreferredSizeLocateableWidget{
+			app.kit.FlatButton("Connect to its code…", "An application there is already: choose its folder", app.chooseFolder),
+			app.kit.FlatButton("New app: make its folder…", "Where it will be built", app.newFolder),
+		}
+	}
+	return []widget.PreferredSizeLocateableWidget{
+		app.kit.FlatButton("Change the folder…", "", app.chooseFolder),
+		app.kit.FlatButton("Disconnect", "The agent goes only by what you write", func() { app.useFolder("") }),
+	}
 }
 
 // holdsHome says a folder is the user's home, or above it.
@@ -226,16 +266,7 @@ func (app *app) runQuestion(answer *question.Answer) {
 		app.refresh()
 		return
 	}
-	folder := app.project.Folder
-	started, err := (*asking)(nil), error(nil)
-	if folder != "" {
-		if info, statErr := os.Stat(folder); statErr != nil || !info.IsDir() {
-			err = fmt.Errorf("the folder %s can't be read: choose where the application's files are now", shortPath(folder))
-		}
-	}
-	if err == nil {
-		started, err = app.start(prompt.Question(answer, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), folder))
-	}
+	started, err := app.start(prompt.Question(answer, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder))
 	if err != nil {
 		app.unanswered[answer.ID] = sentence(err.Error())
 	} else {
@@ -310,6 +341,13 @@ func (app *app) removeAnswer(answer *question.Answer) {
 			delete(app.answering, answer.ID)
 		}
 		delete(app.unanswered, answer.ID)
+		for key, run := range app.talks {
+			if strings.HasPrefix(key, "section:"+answer.ID+"/") {
+				run.cancel()
+				delete(app.talks, key)
+			}
+		}
+		app.talk.forget("section:" + answer.ID + "/")
 		app.project.Answers = slices.DeleteFunc(app.project.Answers, func(each *question.Answer) bool { return each == answer })
 		app.asked.picked = ""
 		app.refresh()
@@ -332,6 +370,25 @@ func (app *app) toSpec(section *question.Section, kind part.Kind) {
 		return
 	}
 	app.window.Notices.Notify("Sent to the spec as a " + lower(kind) + ", for you to settle there")
+	app.refresh()
+}
+
+// takeAway removes a conclusion under a section. Others then move up, so
+// none under the answer can be talked about meanwhile.
+func (app *app) takeAway(answer *question.Answer, path []int) {
+	about := "section:" + answer.ID + "/"
+	for key := range app.talks {
+		if strings.HasPrefix(key, about) {
+			app.window.Notices.Notify("The agent is replying about this answer: wait for it")
+			return
+		}
+	}
+	over, place := answer.Section(path[:len(path)-1]...), path[len(path)-1]
+	if over == nil || place >= len(over.Under) {
+		return
+	}
+	over.Under = slices.Delete(over.Under, place, place+1)
+	app.talk.forget(about)
 	app.refresh()
 }
 
@@ -359,10 +416,11 @@ type questionsPage struct {
 	names  slot
 	bar    slot
 	inside slot
+	depths map[int]*slot
 }
 
 func newQuestionsPage(app *app) *questionsPage {
-	page := &questionsPage{app: app, unfolded: map[string]bool{}}
+	page := &questionsPage{app: app, unfolded: map[string]bool{}, depths: map[int]*slot{}}
 	kit := app.kit
 	page.list = app.column(6, kit.Insets(16, 8, 14, 16))
 	factor := kit.Factor()
@@ -505,14 +563,7 @@ func (page *questionsPage) makeHeader(answer *question.Answer) {
 		return
 	}
 	page.header.AddChild(app.wrapped(app.kit, app.readsText(), theme.Dim, &page.bar))
-	choose := "Choose the app's folder…"
-	if app.project.Folder != "" {
-		choose = "Change the folder…"
-	}
-	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(choose, "Where the agent may read the application's files", app.chooseFolder)}
-	if app.project.Folder != "" {
-		buttons = append(buttons, app.kit.FlatButton("Stop reading", "The agent goes by what you write and the spec", func() { app.useFolder("") }))
-	}
+	buttons := app.folderButtons()
 	if answer != nil {
 		buttons = append(buttons, app.kit.FlatButton("Remove this answer…", "", func() { app.removeAnswer(answer) }))
 	}
@@ -542,7 +593,7 @@ func (page *questionsPage) addTurn(answer *question.Answer, index int) {
 	page.cards.AddChild(asked)
 	page.last = asked
 	for place := range turn.Sections {
-		page.cards.AddChild(page.makeSection(&turn.Sections[place], place))
+		page.cards.AddChild(page.makeSection(answer, []int{index, place}))
 	}
 	if len(turn.Sections) > 0 {
 		return
@@ -592,19 +643,30 @@ func shorten(text string) string {
 	return short
 }
 
+// depth is the width inside a section so far under another.
+func (page *questionsPage) depth(steps int) *slot {
+	if page.depths[steps] == nil {
+		page.depths[steps] = &slot{}
+	}
+	return page.depths[steps]
+}
+
 // makeSection is a section's card, coloured by its place.
-func (page *questionsPage) makeSection(section *question.Section, place int) *widget.Container {
+func (page *questionsPage) makeSection(answer *question.Answer, path []int) *widget.Container {
 	app, theme := page.app, page.app.palette
+	section, place := answer.Section(path...), path[len(path)-1]
+	inside := page.depth(len(path))
 	colour := theme.kind(part.Kinds[place%len(part.Kinds)])
 	box := app.column(8, app.kit.Insets(16, 14, 10, 10))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
 		return widgets.RoundedImage(theme.Raised, colour, int(10*scale), int(5*scale))
 	})
 	if section.Title != "" {
-		box.AddChild(app.wrapped(app.kit, section.Title, colour, &page.inside))
+		box.AddChild(app.wrapped(app.kit, section.Title, colour, inside))
 	}
-	box.AddChild(app.markdown(section.Body, &page.inside)...)
-	buttons := []widget.PreferredSizeLocateableWidget{}
+	box.AddChild(app.markdown(section.Body, inside)...)
+	key := sectionTopic(answer.ID, path)
+	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(app.talkLabel(key, section.Thread), "A conversation about this section alone", func() { app.talk.open(key) })}
 	if app.board.Find(section.Part) != nil {
 		buttons = append(buttons, app.kit.FlatButton("√ In the spec", "Shows the part made of it", func() {
 			app.specify.filter.Show(showAll)
@@ -626,7 +688,20 @@ func (page *questionsPage) makeSection(section *question.Section, place int) *wi
 	buttons = append(buttons, app.kit.FlatButton("Copy", "", func() {
 		app.kit.Copy(strings.TrimSpace(section.Title+"\n\n"+section.Body), &app.window.Notices)
 	}))
-	box.AddChild(app.flow(&page.inside, buttons...))
+	if count := len(section.Earlier); count > 0 {
+		box.AddChild(app.wrapped(app.kit, "Before: "+section.Earlier[count-1].Title, theme.Dim, inside))
+		buttons = append(buttons, app.kit.FlatButton("Put it back", "Says what it said before", func() {
+			section.PutBack()
+			app.refresh()
+		}))
+	}
+	if len(path) > 2 {
+		buttons = append(buttons, app.kit.FlatButton("Take it away", "Removes this conclusion, and the talk about it", func() { app.takeAway(answer, path) }))
+	}
+	box.AddChild(app.flow(inside, buttons...))
+	for under := range section.Under {
+		box.AddChild(page.makeSection(answer, append(slices.Clone(path), under)))
+	}
 	return box
 }
 

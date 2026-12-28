@@ -10,6 +10,8 @@ import (
 	"github.com/wolfgarnet/pixframe/help"
 	"github.com/wolfgarnet/pixframe/keys"
 	"github.com/wolfgarnet/pixframe/menu"
+
+	"github.com/wolfgarnet/productmanager/part"
 )
 
 // keySections are the keys on the help page.
@@ -18,6 +20,7 @@ var keySections = []help.Section{
 		{Key: "↑ ↓", Does: "pick the part before or after"},
 		{Key: "Enter", Does: "accept it, or write an answer"},
 		{Key: "x", Does: "explain it: a list of what to ask"},
+		{Key: "t", Does: "talk about it, in a window of its own"},
 		{Key: "p", Does: "write a prompt about this part only"},
 		{Key: "o", Does: "object, with a reason"},
 		{Key: "e", Does: "edit a requirement"},
@@ -81,7 +84,7 @@ func (app *app) keys(typing bool) {
 
 // partKeys are the keys that act on the picked part.
 func partKeys() []ebiten.Key {
-	used := []ebiten.Key{ebiten.KeyArrowUp, ebiten.KeyArrowDown, ebiten.KeyX, ebiten.KeyEnter}
+	used := []ebiten.Key{ebiten.KeyArrowUp, ebiten.KeyArrowDown, ebiten.KeyX, ebiten.KeyT, ebiten.KeyEnter}
 	for _, each := range otherCommands {
 		used = append(used, each.key)
 	}
@@ -108,6 +111,12 @@ func (app *app) partKey(key ebiten.Key) {
 		page.openPrompts(picked.ID, stdimage.Pt(rect.Min.X+rect.Dx()/3, max(rect.Min.Y, 0)), true)
 		return
 	}
+	if key == ebiten.KeyT {
+		if picked.Allows(part.Ask) {
+			app.talk.open(partTopic(picked.ID))
+		}
+		return
+	}
 	for _, each := range commandsOf(picked) {
 		if each.key == key {
 			page.act(picked.ID, each.action)
@@ -128,6 +137,9 @@ func (app *app) menuList() []menu.Menu {
 			action("New project", "Ctrl+N", app.newProject),
 			{Name: "Open", Items: app.openItems()},
 			action("Rename…", "", app.rename),
+			menu.Separator,
+			action("The app's code…", "", app.chooseFolder),
+			action("A folder for a new app…", "", app.newFolder),
 			menu.Separator,
 			action("Quit", "Ctrl+Q", app.window.Quit),
 		}},
@@ -158,5 +170,6 @@ func (app *app) partItems() []menu.Item {
 	for _, each := range commandsOf(picked) {
 		items = append(items, menu.Action(pixframe.Action{Name: each.label, Key: each.keyName, Run: func() { app.specify.act(picked.ID, each.action) }}))
 	}
-	return append(items, menu.Separator, menu.Item{Name: "Explain", Items: app.specify.promptItems(picked.ID)})
+	items = append(items, menu.Separator, menu.Action(pixframe.Action{Name: "Discuss…", Key: "t", Run: func() { app.talk.open(partTopic(picked.ID)) }}))
+	return append(items, menu.Item{Name: "Explain", Items: app.specify.promptItems(picked.ID)})
 }

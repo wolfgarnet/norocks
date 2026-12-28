@@ -89,6 +89,7 @@ type app struct {
 	forms  *form.Modal
 	picker *files.Dialog
 	box    *askBox
+	talk   *talkWindow
 
 	// settings are the user's, read from settingsPath.
 	settings     config.Settings
@@ -126,6 +127,9 @@ type app struct {
 	// others got no reply, by the answer's ID.
 	answering  map[string]*asking
 	unanswered map[string]string
+	// talks are the conversations the agent is replying in, by what they
+	// are about.
+	talks map[string]*asking
 	// steps are what the user did since the last round, to undo.
 	steps history.History
 	// rounds are the made-up replies not shown yet, in a demo.
@@ -215,6 +219,7 @@ func newApp(given options) (*app, error) {
 	result.asked = newQuestionsPage(result)
 	result.editing = newTemplatesPage(result)
 	result.box = &askBox{app: result}
+	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
 	result.specify = newSpecifyPage(result)
 	result.root.AddChild(result.menus, result.strip, result.body, result.status)
@@ -224,6 +229,7 @@ func newApp(given options) (*app, error) {
 	result.popup.Register(result.window)
 	result.help.Register(result.window)
 	result.forms.Register(result.window)
+	result.talk.register(result.window)
 	result.box.register(result.window)
 	result.picker.Register(result.window) // opened from the box too
 	result.window.AddKeyTaker(func() bool { return result.focused() != nil })
@@ -286,6 +292,7 @@ func (app *app) refresh() {
 	app.strip.AddChild(app.makeStrip(), app.makeQuick())
 	app.specify.rebuild()
 	app.asked.rebuild()
+	app.talk.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
 	settled, total := app.board.Progress()
@@ -405,6 +412,11 @@ func (app *app) focused() *editor.Editor {
 	}
 	if app.box.editor != nil && app.box.editor.IsFocused() {
 		return app.box.editor
+	}
+	for _, each := range app.talk.editors() {
+		if each.IsFocused() {
+			return each
+		}
 	}
 	for _, each := range app.editing.editors() {
 		if each.IsFocused() {

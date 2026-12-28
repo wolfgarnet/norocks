@@ -49,8 +49,6 @@ type specifyPage struct {
 	document  *document.Document
 	// shown are the cards by part, as last made.
 	shown map[string]*card
-	// unfolded are the settled parts whose threads are shown.
-	unfolded map[string]bool
 	// picked is the part the keys act on.
 	picked  string
 	writing *writing
@@ -70,7 +68,7 @@ type specifyPage struct {
 }
 
 func newSpecifyPage(app *app) *specifyPage {
-	page := &specifyPage{app: app, shown: map[string]*card{}, progress: map[string]*widget.Text{}, unfolded: map[string]bool{}}
+	page := &specifyPage{app: app, shown: map[string]*card{}, progress: map[string]*widget.Text{}}
 	kit := app.kit
 
 	page.filter = kit.Segmented([]widgets.Choice{
@@ -107,7 +105,6 @@ func newSpecifyPage(app *app) *specifyPage {
 // reset forgets what was picked and written.
 func (page *specifyPage) reset() {
 	page.picked, page.writing = "", nil
-	clear(page.unfolded)
 	page.filter.Show(showAll)
 }
 

@@ -128,6 +128,14 @@ func Sections(title string, asked string) ([]question.Section, []string) {
 	return []question.Section{{Title: "No agent here", Body: NoAgent}}, nil
 }
 
+// Suggestions are the made-up next things to say in a conversation.
+var Suggestions = []string{"Say it more simply", "What would you do?"}
+
+// Conclusion is the made-up end of a conversation.
+func Conclusion(title string) string {
+	return title + "\nWith what you agreed on in the conversation added here."
+}
+
 // Pieces are the smaller parts a part divides into; none when none were
 // made up.
 func Pieces(id string) []part.Part {

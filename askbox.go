@@ -75,8 +75,8 @@ func (box *askBox) build() {
 	app, theme := box.app, box.app.palette
 	factor := app.kit.Factor()
 	width := int(boxWidth * factor)
-	if room := app.window.Bounds().Dx() - int(40*factor); room > 0 {
-		width = min(width, room)
+	if bounds := app.window.Bounds(); !bounds.Empty() {
+		width = min(width, int(float64(bounds.Dx())*modalRoom))
 	}
 	box.width.width = width - int(36*factor)
 	box.panel = widget.NewContainer(
@@ -104,7 +104,7 @@ func (box *askBox) build() {
 	if box.asks.reads {
 		box.panel.AddChild(app.wrapped(app.kit, app.readsText(), theme.Dim, &box.width))
 		if app.project.Folder == "" && !app.demo {
-			buttons = append(buttons, app.button("Choose the app's folder…", "Lets the agent read the code to answer", theme.Button, theme.Text, app.chooseFolder))
+			buttons = append(buttons, app.button("Connect to the code…", "Lets the agent read the code to answer", theme.Button, theme.Text, app.chooseFolder))
 		}
 	}
 	box.panel.AddChild(app.flow(&box.width, buttons...))

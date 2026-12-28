@@ -42,6 +42,8 @@ type asking struct {
 	// id is the part, or the answer, asked about.
 	id string
 	about
+	// concludes says a conversation's conclusion is asked for.
+	concludes bool
 }
 
 // about is something asked about a part: what for, and the words.
@@ -60,8 +62,14 @@ type failed struct {
 	reason string
 }
 
-// start runs the agent on a request, in the project's own folder.
+// start runs the agent on a request, in the application's folder, or the
+// project's own when it has none.
 func (app *app) start(request agent.Request) (*asking, error) {
+	if request.Folder != "" {
+		if info, err := os.Stat(request.Folder); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("the application's folder, %s, can't be read: choose where it is now", shortPath(request.Folder))
+		}
+	}
 	folder := app.store.Path(app.project.ID)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nil, fmt.Errorf("making the project's folder: %w", err)
@@ -74,7 +82,7 @@ func (app *app) start(request agent.Request) (*asking, error) {
 
 // told is the project as the agent is told of it.
 func (app *app) told() prompt.Project {
-	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.Parts, Changed: app.board.Changed()}
+	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.Parts, Changed: app.board.Changed(), Folder: app.project.Folder}
 	if app.redescribed() {
 		made.Before = app.project.Sent
 	}
@@ -160,7 +168,7 @@ func (app *app) askAbout(id string, asked about) bool {
 
 // busy says, to the user too, that no more can be asked at once.
 func (app *app) busy() bool {
-	if len(app.asides)+len(app.answering) < asideLimit {
+	if len(app.asides)+len(app.answering)+len(app.talks) < asideLimit {
 		return false
 	}
 	app.window.Notices.Notify(fmt.Sprintf("The agent is working on %d things: wait for one", asideLimit))
@@ -181,6 +189,11 @@ func (app *app) pollAgent() {
 			app.finishAside(aside, last)
 		} else {
 			app.specify.showProgress(id, app.asideProgress(aside))
+		}
+	}
+	for key, run := range app.talks {
+		if last, ended := run.poll(); ended {
+			app.finishTalk(key, run, last)
 		}
 	}
 	for id, run := range app.answering {
@@ -225,6 +238,9 @@ func (app *app) progress() string {
 	seconds, titles := app.seconds(app.asking), app.asking.titles
 	first := !app.project.Begun
 	if len(titles) == 0 {
+		if app.asking.activity != "" {
+			return fmt.Sprintf("%s… %d s", app.asking.activity, seconds)
+		}
 		if first {
 			return fmt.Sprintf("Reading your description… %d s", seconds)
 		}
@@ -247,6 +263,9 @@ func (app *app) asideProgress(aside *asking) string {
 	doing := map[part.Action]string{part.Divide: "Dividing it", part.Delegate: "Working out a proposal"}[aside.action]
 	if doing == "" {
 		doing = "You: " + aside.asked + "\nThinking"
+	}
+	if aside.activity != "" && aside.partial.Len() == 0 {
+		doing += " · " + aside.activity
 	}
 	return fmt.Sprintf("%s… %d s", doing, app.seconds(aside))
 }
@@ -458,6 +477,10 @@ func (app *app) close() error {
 	for id, run := range app.answering {
 		running = append(running, run)
 		delete(app.answering, id)
+	}
+	for key, run := range app.talks {
+		running = append(running, run)
+		delete(app.talks, key)
 	}
 	for _, each := range running {
 		each.cancel()
