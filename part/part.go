@@ -3,7 +3,10 @@
 // accepted. It knows nothing of the UI or of any agent.
 package part
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Kind is what a part is, and so how it is settled.
 type Kind int
@@ -124,11 +127,60 @@ type Part struct {
 	Thread  []Exchange `json:"thread,omitempty"`
 	// Parent is the part this one was divided from or proposed for.
 	Parent string `json:"parent,omitempty"`
+	// Proposal is a change the agent wants to make, until it is used or
+	// refused. The part stays as it is meanwhile.
+	Proposal *Proposal `json:"proposal,omitempty"`
+	// Earlier are the versions before this one, the oldest first, and
+	// Refused those the product manager turned down.
+	Earlier []Version `json:"earlier,omitempty"`
+	Refused []Version `json:"refused,omitempty"`
+}
+
+// Version is what a part says, apart from how it was settled.
+type Version struct {
+	Title   string   `json:"title"`
+	Body    string   `json:"body,omitempty"`
+	Topic   string   `json:"topic,omitempty"`
+	Why     string   `json:"why,omitempty"`
+	Affects string   `json:"affects,omitempty"`
+	Choices []string `json:"choices,omitempty"`
+}
+
+// Proposal is a new version of a part, or the parts to take its place.
+type Proposal struct {
+	Version *Version `json:"version,omitempty"`
+	Pieces  []Part   `json:"pieces,omitempty"`
+}
+
+// Asks says the part waits for the product manager: open, or with a change
+// to settle. One objected to waits for the agent.
+func (part *Part) Asks() bool {
+	return part.Proposal != nil || part.Kind != Note && part.State == Open
+}
+
+// Replaced says other parts stand for this one, so it has no words of its
+// own to change.
+func (part *Part) Replaced() bool { return part.State == Divided || part.State == Delegated }
+
+// Version is what the part says now.
+func (part *Part) Version() Version {
+	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices}
+}
+
+// become makes the part say something else, what it said kept.
+func (part *Part) become(version Version) {
+	part.Earlier = append(slices.Clone(part.Earlier), part.Version())
+	part.Title, part.Body, part.Topic = version.Title, version.Body, version.Topic
+	part.Why, part.Affects, part.Choices = version.Why, version.Affects, version.Choices
 }
 
 // Settled says whether nothing more is asked of the product manager or the
-// agent. A note asks nothing to begin with.
+// agent. A note asks nothing to begin with; a change proposed asks for a yes
+// or a no, whatever it is proposed for.
 func (part *Part) Settled() bool {
+	if part.Proposal != nil {
+		return false
+	}
 	if part.Kind == Note {
 		return true
 	}

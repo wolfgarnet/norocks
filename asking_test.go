@@ -16,7 +16,6 @@ import (
 	"github.com/wolfgarnet/productmanager/agent"
 	"github.com/wolfgarnet/productmanager/agent/agenttest"
 	"github.com/wolfgarnet/productmanager/config"
-	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/project"
 )
 
@@ -25,8 +24,8 @@ const clocks = `{"title":"Two clocks","parts":[
 	{"kind":"decision","title":"Use the names of cities","why":"Clearer","choices":["Use codes"]},
 	{"kind":"requirement","title":"Two clocks show at once","topic":"Main screen"}]}`
 
-// asks is how the app runs an agent of a test's.
-func asks(fake agent.Settings) config.Settings {
+// runs is how the app runs an agent of a test's.
+func runs(fake agent.Settings) config.Settings {
 	return config.Settings{Agent: config.AgentSettings{Command: fake.Command}}
 }
 
@@ -44,7 +43,7 @@ func until(t *testing.T, app *app, what string, holds func() bool) {
 func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 	fake, folder := agenttest.Replies(t, clocks)
 	store := project.Store{Folder: t.TempDir()}
-	app := build(t, options{store: store, settings: asks(fake)})
+	app := build(t, options{store: store, settings: runs(fake)})
 	assert.False(t, app.specifying)
 	app.describe.editor.SetText("Shows the time in two cities")
 	app.send()
@@ -65,7 +64,7 @@ func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 	assert.Empty(t, app.unsaved())
 	require.NoError(t, app.close())
 
-	again := build(t, options{store: store, settings: asks(fake)})
+	again := build(t, options{store: store, settings: runs(fake)})
 	assert.True(t, again.specifying, "the last project opens")
 	assert.Equal(t, "Shows the time in two cities", again.describe.editor.GetText())
 	assert.Equal(t, app.specify.document.Source(), again.specify.document.Source())
@@ -75,7 +74,7 @@ func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 
 func TestAFailureSaysWhyAndCanBeTriedAgain(t *testing.T) {
 	broken, _ := agenttest.Script(t, "echo 'no connection' >&2; exit 1")
-	app := build(t, options{settings: asks(broken)})
+	app := build(t, options{settings: runs(broken)})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	until(t, app, "the failure", func() bool { return app.asking == nil })
@@ -85,7 +84,7 @@ func TestAFailureSaysWhyAndCanBeTriedAgain(t *testing.T) {
 	assert.Equal(t, "Shows the time", app.describe.editor.GetText())
 
 	works, _ := agenttest.Replies(t, clocks)
-	app.settings = asks(works)
+	app.settings = runs(works)
 	again := buttons(app.specify.cards)["Try again"]
 	require.NotNil(t, again)
 	again.Click()
@@ -95,7 +94,7 @@ func TestAFailureSaysWhyAndCanBeTriedAgain(t *testing.T) {
 }
 
 func TestAMissingAgentSaysWhatToDo(t *testing.T) {
-	app := build(t, options{settings: asks(agent.Settings{Command: []string{"no-such-agent-here"}}), settingsPath: "/somewhere/settings.json"})
+	app := build(t, options{settings: runs(agent.Settings{Command: []string{"no-such-agent-here"}}), settingsPath: "/somewhere/settings.json"})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	until(t, app, "the failure", func() bool { return app.asking == nil })
@@ -105,14 +104,14 @@ func TestAMissingAgentSaysWhatToDo(t *testing.T) {
 
 func TestCancellingChangesNothing(t *testing.T) {
 	slow, _ := agenttest.Script(t, agenttest.Lines(t, agenttest.Partial(`{"title":"T","parts":[{"title":"The first part"}`))+"sleep 30")
-	app := build(t, options{settings: asks(slow)})
+	app := build(t, options{settings: runs(slow)})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	until(t, app, "a title", func() bool {
-		return app.specify.progress != nil && len(app.asking.titles) > 0
+		return app.specify.progress[""] != nil && len(app.asking.titles) > 0
 	})
 	tick(t, app, 1280, 820)
-	assert.Contains(t, app.specify.progress.Label, "The first part")
+	assert.Contains(t, app.specify.progress[""].Label, "The first part")
 	app.send()
 	app.newProject()
 	assert.Equal(t, "Shows the time", app.describe.editor.GetText(), "a project being written to can't be left")
@@ -128,7 +127,7 @@ func TestCancellingChangesNothing(t *testing.T) {
 
 func TestClosingStopsTheAgent(t *testing.T) {
 	slow, _ := agenttest.Script(t, "sleep 30")
-	app := build(t, options{settings: asks(slow)})
+	app := build(t, options{settings: runs(slow)})
 	app.describe.editor.SetText("Shows the time")
 	app.send()
 	started := time.Now()
@@ -181,25 +180,9 @@ func TestAFailedSaveStaysOnShow(t *testing.T) {
 	assert.Empty(t, app.unsaved())
 }
 
-func TestWhatWaitsForTheNextPhaseSaysSo(t *testing.T) {
-	fake, _ := agenttest.Replies(t, clocks)
-	app := build(t, options{settings: asks(fake)})
-	app.describe.editor.SetText("Shows the time")
-	app.send()
-	until(t, app, "the reply", app.settling)
-	app.specify.act("part-1", part.Delegate)
-	app.specify.act("part-3", part.Divide)
-	app.specify.ask("part-2", prompts[0])
-	app.send()
-	assert.Contains(t, app.window.Notices.Notice(), "next phase")
-	assert.Len(t, app.board.Parts, 3)
-	assert.Empty(t, app.board.Find("part-2").Thread)
-	assert.Zero(t, app.board.Unsent())
-}
-
 func TestRenaming(t *testing.T) {
 	fake, _ := agenttest.Replies(t, clocks)
-	app := build(t, options{settings: asks(fake)})
+	app := build(t, options{settings: runs(fake)})
 	app.rename()
 	for _, character := range "Mine" {
 		app.forms.Typed(character)

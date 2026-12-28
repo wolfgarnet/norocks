@@ -128,6 +128,8 @@ func TestSettlingByButtons(t *testing.T) {
 	click(t, app, "question-approve", "No, the owner approves")
 	assert.Contains(t, app.specify.document.Source(), "No, the owner approves")
 	click(t, app, "requirement-customers", "Divide")
+	assert.Nil(t, app.board.Find("requirement-work"), "only proposed")
+	click(t, app, "requirement-customers", "Use the change")
 	assert.NotNil(t, app.board.Find("requirement-work"))
 	click(t, app, "question-paid", "You propose")
 	assert.Equal(t, part.Decision, app.board.Find("decision-paid").Kind)
@@ -205,7 +207,10 @@ func TestCardsHoldWhatIsOnThem(t *testing.T) {
 	for name, size := range map[string][2]int{"wide": {1600, 1000}, "usual": {1280, 820}, "narrow": {820, 600}} {
 		t.Run(name, func(t *testing.T) {
 			app := specified(t)
-			app.specify.ask("decision-offline", prompts[0])
+			app.specify.ask("decision-offline", part.Ask, prompts[0])
+			require.NoError(t, app.board.Propose("decision-numbers", part.Proposal{Version: &part.Version{Title: "Number invoices per phone, with the phone's letter first", Why: "No signal is needed, and two phones can never collide"}}))
+			require.NoError(t, app.board.Propose("requirement-customers", part.Proposal{Pieces: sample.Pieces("requirement-customers")}))
+			app.failures["risk-lost"] = failed{action: part.Ask, asked: "Why?", reason: "There was no connection to the agent, which can happen on a train"}
 			app.specify.write("question-approve", part.Answer)
 			tick(t, app, size[0], size[1])
 			bottom := 0

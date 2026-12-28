@@ -25,6 +25,8 @@ var keySections = []help.Section{
 		{Key: "d", Does: "divide it into smaller parts"},
 		{Key: "Delete", Does: "drop it"},
 		{Key: "r", Does: "reopen it"},
+		{Key: "Enter, k", Does: "on a change proposed: use it, or keep the part as it is"},
+		{Key: "Ctrl+Z, Ctrl+Y", Does: "undo and redo, back to the last reply"},
 	}},
 	{Name: "Writing", Keys: []help.Key{
 		{Key: "Enter", Does: "take what was written on a part"},
@@ -120,6 +122,7 @@ func (app *app) menuList() []menu.Menu {
 			menu.Separator,
 			action("Quit", "Ctrl+Q", app.window.Quit),
 		}},
+		{Name: "&Edit", Items: app.steps.Items()},
 		{Name: "P&art", Items: app.partItems()},
 		{Name: "&View", Items: []menu.Item{
 			action("Describe", "Ctrl+1", func() { app.show(false) }),

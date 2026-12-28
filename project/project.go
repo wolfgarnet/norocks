@@ -21,7 +21,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 1
+const version = 2
 
 const fileName = "project.json"
 
@@ -34,12 +34,14 @@ type Project struct {
 	ID      string `json:"id"`
 	// Title names it; Named says the user gave the title, so a reply
 	// doesn't change it.
-	Title       string       `json:"title"`
-	Named       bool         `json:"named,omitempty"`
-	Description string       `json:"description"`
-	Created     time.Time    `json:"created"`
-	Changed     time.Time    `json:"changed"`
-	Parts       []*part.Part `json:"parts"`
+	Title       string `json:"title"`
+	Named       bool   `json:"named,omitempty"`
+	Description string `json:"description"`
+	// Sent is the description as the agent last answered it.
+	Sent    string       `json:"sent,omitempty"`
+	Created time.Time    `json:"created"`
+	Changed time.Time    `json:"changed"`
+	Parts   []*part.Part `json:"parts"`
 	// Unsent are the parts changed since the last round.
 	Unsent []string `json:"unsent,omitempty"`
 }
@@ -134,7 +136,7 @@ func (store Store) Load(id string) (*Project, error) {
 	}
 	loaded.Parts = slices.DeleteFunc(loaded.Parts, func(each *part.Part) bool { return each == nil })
 	// The folder's name is where it is saved again.
-	loaded.ID = id
+	loaded.ID, loaded.Version = id, version
 	return loaded, nil
 }
 

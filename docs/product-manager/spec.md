@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 2 built, waiting to be tried**. Phases wait for
+Status: **phase 3 built, waiting to be tried**. Phases wait for
 confirmation.
 
 ## Goal
@@ -77,6 +77,46 @@ drop, reorder, explain. Each iteration then goes through:
 Every decision in one table: what, who proposed it, the alternatives, what
 was chosen, when, in which iteration. Reopening one shows the parts that
 rest on it.
+
+### 7. Quick questions
+Asked for on 2026-12-28; not built. A template is a question asked often, as
+"Explain error":
+
+- **What it has:** a title; what its input box asks for ("Paste the error");
+  instructions for the agent, on what to look up (the code the error names,
+  who calls it) and how to present the answer; follow-ups; whether it is
+  starred; and whether it is about a part, and of which kinds, or stands alone.
+- **Where it is:** all in a menu, the starred ones as small buttons at the
+  top. Each opens an input box.
+- **The answer** comes in parts, as every reply. Under it are the follow-ups,
+  as "How severe is it?", "How is it solved?", "What does it affect?", "How
+  hard is it to fix?": the template's own, and any the agent suggests.
+- The Explain list on a part is the same thing: templates about a part.
+
+### 8. Conversations
+Asked for on 2026-12-28; not built. Any part of any answer can be discussed on
+its own, in a window over the page: the part on top, the messages under it as
+bubbles, the user's at the right and the agent's at the left, and a box to
+write in. It takes the place of the thread on the card, which then says how
+many messages there are.
+
+It can end with a conclusion, written by the agent from what was said and
+edited by the user, which goes back in one of two ways:
+- **into the part,** as a change proposed, old beside new;
+- **under the part,** as an answer of its own.
+
+Closed without one, the conversation is kept and changes nothing.
+
+### 9. What next
+Asked for on 2026-12-28; not built. Whenever an answer is shown or changed,
+the ways to go on are buttons at the bottom:
+
+- **Accept what is presented:** says what it will accept before it does, and
+  can be undone. It never answers an open question.
+- **Recap:** what is agreed, and what is still needed.
+- **Commit** and **Push,** once work has been done. The app runs git, not the
+  agent. Commit shows the files and a message to edit; push is a step of its
+  own and says where to.
 
 ## The limit of the rule
 An instruction can't guarantee that an agent reports every choice it makes.
@@ -155,17 +195,23 @@ Only the main package knows the UI, so the rest is tested without a display.
   agent. For judging look and feel before anything rests on it.
 - [x] **Phase 2: The first round.** Projects on disk, the agent run, a real
   description turned into real parts; cancel; failures shown.
-- [ ] **Phase 3: Iterating.** All built-in actions, threads, old beside new,
+- [x] **Phase 3: Iterating.** All built-in actions, threads, old beside new,
   gathered rounds, ruled-out parts, undo.
-- [ ] **Phase 4: Configurable actions,** edited in the app.
-- [ ] **Phase 5: The spec ready.** Written to the repository, the check for
+- [ ] **Phase 4: Quick questions.** Templates edited in the app, for a part or
+  on their own; the starred ones as buttons; the input box; the answer in
+  parts, with its follow-ups. The project's folder, which the agent may read.
+- [ ] **Phase 5: Conversations.** A part discussed in a window of its own, and
+  its conclusion taken back.
+- [ ] **Phase 6: What next.** The buttons under every answer: accept what is
+  presented, recap, and the template's own.
+- [ ] **Phase 7: The spec ready.** Written to the repository, the check for
   open parts, the decision log.
-- [ ] **Phase 6: Iterations planned.** The agent proposes them; each is
+- [ ] **Phase 8: Iterations planned.** The agent proposes them; each is
   planned and its decisions settled. Still read-only.
-- [ ] **Phase 7: Iterations built.** Building, stopping to ask, the report,
-  the check for unapproved decisions.
+- [ ] **Phase 9: Iterations built.** Building, stopping to ask, the report,
+  the check for unapproved decisions; commit and push.
 
-Phases 1 to 5 are a complete tool for writing specs.
+Phases 1 to 7 are a complete tool for writing specs.
 
 ### Phase 1, as built
 - The made-up replies are in `sample/`: two rounds, one part that divides,
@@ -200,8 +246,35 @@ Phases 1 to 5 are a complete tool for writing specs.
   explaining, prompting, dividing and "You propose".
 - Not in it: deleting a project.
 
+### Phase 3, as built
+- **A round** sends the whole project: the description (and the one before,
+  when it changed), every part with its state, what is ruled out, what was
+  asked. What changed since the last round is marked. A round that fails or
+  is cancelled leaves it all to be sent again.
+- **Something asked about one part** runs beside the work, up to four parts at
+  once. A round waits for these, and none starts during a round.
+- **Explaining can't change anything:** its reply has no place for a change.
+  The user's own prompt can bring one, shown old beside new.
+- **A change is a proposal,** whether it answers an objection, divides a part
+  or alters one already accepted. The part, and the spec, stay as they are
+  until it is used; used, it is open, to be settled as any part. Refused, it
+  is remembered and the agent is told.
+- **"You propose"** gives a decision at once, as it settles nothing by itself.
+- **Undo** (Ctrl+Z) covers what the user did since the last round. Replies in
+  threads are not undone, and the steps are not kept when the app closes.
+- A new version keeps the ones before it in the project's file; the card shows
+  the last ("Before: …").
+- The project's file is version 2: the app of phase 2 refuses it rather than
+  lose what it doesn't know.
+
 ## Open questions
-1. During a build, how far is the agent let loose: editing files and running
+1. May the agent read the project's folder (proposed: yes, chosen per project,
+   reading only)? "Explain error" needs it to look in the code. What it reads
+   is sent to the agent's provider.
+2. Where do answers to quick questions live: on a page of their own, apart
+   from the spec, with a way to send a part to it (proposed), or among the
+   spec's parts?
+3. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
    asking before each command?
 
@@ -213,3 +286,6 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: first draft.
 - 2026-12-28: phase 1 built.
 - 2026-12-28: phase 2 built; three open questions settled.
+- 2026-12-28: phase 3 built.
+- 2026-12-28: quick questions, conversations and what next added as phases 4
+  to 6, the first taking in the configurable actions; the later phases moved.

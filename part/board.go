@@ -3,7 +3,9 @@ package part
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -30,10 +32,17 @@ const (
 	Drop
 	Reopen
 	Ask
+	Use
+	Refuse
 )
 
 // Allows says whether an action applies to a part as it is now.
 func (part *Part) Allows(action Action) bool {
+	if part.Proposal != nil {
+		// The change is settled first: the rest would act on words that
+		// may be about to go.
+		return action == Use || action == Refuse || action == Ask
+	}
 	waiting := part.State == Open || part.State == Objected
 	switch action {
 	case Ask:
@@ -64,9 +73,16 @@ func (part *Part) Allows(action Action) bool {
 // Board is a project's parts, in the order they are shown.
 type Board struct {
 	Parts []*Part
-	// unsent are the parts changed since the last round was sent.
-	unsent map[string]bool
+	// unsent are the parts changed since the last round was sent, and
+	// sending those in a round under way.
+	unsent  map[string]bool
+	sending map[string]bool
+	// last is the number of the last ID given: one of a part gone isn't
+	// given to another, which replies on their way would be put on.
+	last int
 }
+
+const idPrefix = "part-"
 
 // Restore is a board of parts kept, and those of them not sent.
 func Restore(parts []*Part, unsent []string) *Board {
@@ -79,11 +95,11 @@ func Restore(parts []*Part, unsent []string) *Board {
 	return board
 }
 
-// Changed are the parts changed since the last round, in order.
+// Changed are the parts changed since the last round answered, in order.
 func (board *Board) Changed() []string {
 	var changed []string
 	for _, part := range board.Parts {
-		if board.unsent[part.ID] {
+		if board.unsent[part.ID] || board.sending[part.ID] {
 			changed = append(changed, part.ID)
 		}
 	}
@@ -92,16 +108,23 @@ func (board *Board) Changed() []string {
 
 // Add puts an agent's parts at the end, giving those without one an ID.
 func (board *Board) Add(parts ...Part) {
-	next := 1
 	for _, added := range parts {
-		for added.ID == "" {
-			if id := fmt.Sprintf("part-%d", next); board.Find(id) == nil {
-				added.ID = id
-			}
-			next++
-		}
-		board.Parts = append(board.Parts, &added)
+		board.insert(len(board.Parts), added)
 	}
+}
+
+// insert puts a part at a place, with an ID if it has none.
+func (board *Board) insert(at int, added Part) {
+	if added.ID == "" {
+		for _, each := range board.Parts {
+			if number, err := strconv.Atoi(strings.TrimPrefix(each.ID, idPrefix)); err == nil {
+				board.last = max(board.last, number)
+			}
+		}
+		board.last++
+		added.ID = idPrefix + strconv.Itoa(board.last)
+	}
+	board.Parts = slices.Insert(board.Parts, at, &added)
 }
 
 // Find is the part with an ID; nil for none.
@@ -200,7 +223,11 @@ func (board *Board) Edit(id string, text string) error {
 	if text == "" {
 		return ErrEmpty
 	}
-	found.Title, found.Body = text, ""
+	if text != found.Title {
+		version := found.Version()
+		version.Title, version.Body = text, ""
+		found.become(version)
+	}
 	return board.settle(id, Edit, Accepted, "")
 }
 
@@ -228,7 +255,7 @@ func (board *Board) replace(id string, action Action, state State, pieces []Part
 	at := board.index(id) + 1
 	for offset, piece := range pieces {
 		piece.Parent = id
-		board.Parts = slices.Insert(board.Parts, at+offset, &piece)
+		board.insert(at+offset, piece)
 	}
 	return nil
 }
@@ -250,6 +277,7 @@ func (board *Board) removeUnder(id string) {
 		}
 		board.removeUnder(child.ID)
 		delete(board.unsent, child.ID)
+		delete(board.sending, child.ID)
 		board.Parts = slices.Delete(board.Parts, board.index(child.ID), board.index(child.ID)+1)
 	}
 }
@@ -264,15 +292,122 @@ func (board *Board) Ask(id string, asked string, reply string) error {
 	if strings.TrimSpace(asked) == "" {
 		return ErrEmpty
 	}
-	found.Thread = append(found.Thread, Exchange{Asked: strings.TrimSpace(asked), Reply: reply})
+	found.Thread = append(slices.Clone(found.Thread), Exchange{Asked: strings.TrimSpace(asked), Reply: reply})
 	return nil
 }
 
-// Unsent is how many parts changed since the last round.
-func (board *Board) Unsent() int { return len(board.unsent) }
+// Propose puts a change to a part before the product manager. A part gone
+// meanwhile is ErrNotFound.
+func (board *Board) Propose(id string, proposal Proposal) error {
+	found := board.Find(id)
+	if found == nil {
+		return fmt.Errorf("%w: %q", ErrNotFound, id)
+	}
+	if proposal.Version == nil && len(proposal.Pieces) == 0 {
+		return ErrEmpty
+	}
+	found.Proposal = &proposal
+	return nil
+}
 
-// Sent begins a new round.
-func (board *Board) Sent() { board.unsent = nil }
+// Use takes the change proposed. A new version is open, to be settled as
+// any part; pieces take the part's place.
+func (board *Board) Use(id string) error {
+	found, err := board.allowed(id, Use)
+	if err != nil {
+		return err
+	}
+	proposal := found.Proposal
+	found.Proposal = nil
+	found.State, found.Outcome = Open, ""
+	board.removeUnder(id)
+	board.mark(id)
+	if proposal.Version != nil {
+		found.become(*proposal.Version)
+		return nil
+	}
+	return board.Divide(id, proposal.Pieces)
+}
+
+// Refuse turns the change down: the part stays as it is, and the agent is
+// told with the next round.
+func (board *Board) Refuse(id string) error {
+	found, err := board.allowed(id, Refuse)
+	if err != nil {
+		return err
+	}
+	if version := found.Proposal.Version; version != nil {
+		found.Refused = append(slices.Clone(found.Refused), *version)
+	}
+	for _, piece := range found.Proposal.Pieces {
+		found.Refused = append(slices.Clone(found.Refused), piece.Version())
+	}
+	found.Proposal = nil
+	if found.State == Objected {
+		// The objection was answered, and the answer turned down.
+		found.State, found.Outcome = Open, ""
+	}
+	board.mark(id)
+	return nil
+}
+
+// Unsent is how many parts changed since the last round answered.
+func (board *Board) Unsent() int { return len(board.Changed()) }
+
+// Send begins a round: what changed so far goes with it, and what changes
+// from now goes with the next.
+func (board *Board) Send() {
+	board.unsend()
+	board.sending, board.unsent = board.unsent, nil
+}
+
+// Sent ends the round: answered, or not, when what went with it waits again.
+func (board *Board) Sent(answered bool) {
+	if !answered {
+		board.unsend()
+	}
+	board.sending = nil
+}
+
+func (board *Board) unsend() {
+	for id := range board.sending {
+		board.mark(id)
+	}
+	board.sending = nil
+}
+
+// Snapshot is the board as it is, for undoing: changes to either leave the
+// other alone.
+type Snapshot struct {
+	parts  []Part
+	unsent map[string]bool
+}
+
+// Snapshot copies the board.
+func (board *Board) Snapshot() Snapshot {
+	copied := Snapshot{unsent: maps.Clone(board.unsent)}
+	for _, each := range board.Parts {
+		copied.parts = append(copied.parts, *each)
+	}
+	return copied
+}
+
+// Return puts the board back to a snapshot. What was asked and replied
+// since stays: it changed nothing, and is not to be asked again.
+func (board *Board) Return(snapshot Snapshot) {
+	threads := map[string][]Exchange{}
+	for _, each := range board.Parts {
+		threads[each.ID] = each.Thread
+	}
+	board.Parts = nil
+	for _, each := range snapshot.parts {
+		if thread, ok := threads[each.ID]; ok {
+			each.Thread = thread
+		}
+		board.Parts = append(board.Parts, &each)
+	}
+	board.unsent = maps.Clone(snapshot.unsent)
+}
 
 // Waiting is how many parts of a kind aren't settled.
 func (board *Board) Waiting(kind Kind) int {

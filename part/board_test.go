@@ -110,3 +110,79 @@ func TestWhatIsRefused(t *testing.T) {
 	}
 	assert.Equal(t, 1, board.Unsent(), "what was refused changed nothing")
 }
+
+func TestAChangeIsOnlyProposed(t *testing.T) {
+	board := newBoard()
+	require.NoError(t, board.Accept("requirement"))
+	require.NoError(t, board.Object("decision", "Too costly"))
+	board.Send()
+	board.Sent(true)
+	before := board.Spec("App")
+	require.NoError(t, board.Propose("requirement", Proposal{Version: &Version{Title: "It is slow", Topic: "Writing"}}))
+	require.NoError(t, board.Propose("decision", Proposal{Version: &Version{Title: "Use C"}}))
+	assert.Equal(t, before, board.Spec("App"), "what was accepted stands")
+	assert.Equal(t, 1, board.Waiting(Requirement), "but asks again")
+	assert.ErrorIs(t, board.Accept("decision"), ErrNotAllowed, "the change is settled first")
+
+	require.NoError(t, board.Use("requirement"))
+	found := board.Find("requirement")
+	assert.Equal(t, "It is slow", found.Title)
+	assert.Equal(t, Open, found.State, "using a change doesn't accept it")
+	assert.Equal(t, "It is quick", found.Earlier[0].Title)
+	assert.NotContains(t, board.Spec("App"), "slow")
+
+	require.NoError(t, board.Refuse("decision"))
+	found = board.Find("decision")
+	assert.Equal(t, "Use A", found.Title)
+	assert.Equal(t, Open, found.State)
+	assert.Equal(t, "Use C", found.Refused[0].Title)
+	assert.Equal(t, []string{"decision", "requirement"}, board.Changed(), "the agent is told")
+}
+
+func TestPiecesProposedTakeThePlace(t *testing.T) {
+	board := newBoard()
+	require.NoError(t, board.Accept("requirement"))
+	require.NoError(t, board.Propose("requirement", Proposal{Pieces: []Part{{Kind: Requirement, Title: "One"}, {Kind: Requirement, Title: "Two"}}}))
+	assert.Len(t, board.Parts, 5)
+	require.NoError(t, board.Use("requirement"))
+	assert.Len(t, board.Parts, 7)
+	assert.Equal(t, "part-1", board.Parts[4].ID)
+	assert.Equal(t, "requirement", board.Parts[5].Parent)
+	require.NoError(t, board.Reopen("requirement"))
+	board.Add(Part{Title: "Three"})
+	assert.Equal(t, "part-3", board.Parts[5].ID, "an ID isn't given twice")
+}
+
+func TestWhatWentWithARoundThatFailedWaitsAgain(t *testing.T) {
+	board := newBoard()
+	require.NoError(t, board.Accept("decision"))
+	board.Send()
+	require.NoError(t, board.Accept("risk"))
+	assert.Equal(t, 2, board.Unsent(), "kept, should the app close")
+	board.Sent(false)
+	assert.Equal(t, []string{"decision", "risk"}, board.Changed())
+	board.Send()
+	require.NoError(t, board.Accept("requirement"))
+	board.Sent(true)
+	assert.Equal(t, []string{"requirement"}, board.Changed(), "settled while it ran")
+}
+
+func TestGoingBackKeepsWhatWasAsked(t *testing.T) {
+	board := newBoard()
+	before := board.Snapshot()
+	require.NoError(t, board.Edit("requirement", "Mine"))
+	require.NoError(t, board.Divide("risk", []Part{{ID: "piece", Title: "Piece"}}))
+	require.NoError(t, board.Ask("risk", "Why?", "Because"))
+	after := board.Snapshot()
+	board.Return(before)
+	assert.Equal(t, "It is quick", board.Find("requirement").Title)
+	assert.Nil(t, board.Find("piece"))
+	assert.Len(t, board.Find("risk").Thread, 1)
+	assert.Zero(t, board.Unsent())
+	board.Return(after)
+	assert.Equal(t, "Mine", board.Find("requirement").Title)
+	assert.NotNil(t, board.Find("piece"))
+	require.NoError(t, board.Drop("piece"))
+	board.Return(after)
+	assert.Equal(t, Open, board.Find("piece").State, "a snapshot isn't changed by what follows")
+}

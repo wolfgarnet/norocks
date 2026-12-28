@@ -70,6 +70,9 @@ func (page *describePage) rebuild() {
 	label := "Ask the agent"
 	if len(app.board.Parts) > 0 {
 		label = "See the parts"
+		if app.redescribed() {
+			label = "Send the new description"
+		}
 	}
 	actions := app.flow(&page.width,
 		app.button(label, "Ctrl+Enter", app.palette.Accent, app.palette.OnKind, app.send),

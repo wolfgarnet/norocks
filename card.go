@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	stdimage "image"
 	"image/color"
 	"strings"
@@ -90,7 +91,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 		}
 	}
 	say(shown.Title, ink)
-	if !settled {
+	if !settled && shown.Proposal == nil {
 		say(shown.Body, theme.Text)
 		if shown.Why != "" {
 			say("Why: "+shown.Why, theme.Text)
@@ -102,12 +103,26 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 	if shown.Outcome != "" && shown.Outcome != shown.Title {
 		say(outcomeLead(shown)+shown.Outcome, kind)
 	}
+	if count := len(shown.Earlier); count > 0 && !settled && shown.Proposal == nil {
+		say("Before: "+shown.Earlier[count-1].Title, theme.Dim)
+	}
+	if shown.Proposal != nil {
+		page.addProposal(made.container, shown)
+	}
 	if shown.Allows(part.Choose) {
 		page.addChoices(made.container, shown, fill)
 	}
-	for _, exchange := range shown.Thread {
-		made.container.AddChild(page.makeExchange(exchange))
+	if count := len(shown.Thread); settled && !page.unfolded[shown.ID] && count > 0 {
+		made.container.AddChild(app.flow(&page.inside, app.kit.FlatButton(fmt.Sprintf("► %s and what came back", counted(count, "question")), "", func() {
+			page.unfolded[shown.ID] = true
+			app.refresh()
+		})))
+	} else {
+		for _, exchange := range shown.Thread {
+			made.container.AddChild(page.makeExchange(exchange))
+		}
 	}
+	page.addAside(made.container, shown)
 	if page.writing != nil && page.writing.id == shown.ID {
 		made.container.AddChild(page.writing.editor, app.flow(&page.inside,
 			app.button(submits[page.writing.action], "Enter", kind, theme.OnKind, page.submit),
@@ -142,10 +157,88 @@ func (page *specifyPage) addChoices(onto *widget.Container, shown *part.Part, fi
 	var choices []widget.PreferredSizeLocateableWidget
 	for _, choice := range shown.Choices {
 		choices = append(choices, app.button(choice, "", mix(theme.kind(shown.Kind), fill, 0.18), theme.Text, func() {
-			page.done(shown.ID, app.board.Choose(shown.ID, choice))
+			page.done(shown.ID, "Choose", func() error { return app.board.Choose(shown.ID, choice) })
 		}))
 	}
 	onto.AddChild(app.flow(&page.inside, choices...))
+}
+
+// addProposal shows a change proposed: what the part says now beside what
+// it would say.
+func (page *specifyPage) addProposal(onto *widget.Container, shown *part.Part) {
+	app, theme := page.app, page.app.palette
+	sides := widget.NewContainer(
+		widget.ContainerOpts.Layout(app.kit.GridLayout(8, 0,
+			widget.GridLayoutOpts.Columns(2),
+			widget.GridLayoutOpts.Stretch([]bool{true, true}, []bool{true}),
+		)),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
+	)
+	side := func(heading string, ink color.Color, versions ...part.Version) {
+		box := app.column(6, app.kit.InsetsSimple(10))
+		app.kit.Background(box, func(scale float64) *image.NineSlice {
+			return widgets.RoundedImage(theme.Raised, ink, int(pieceRadius*scale), int(3*scale))
+		})
+		box.AddChild(app.wrapped(app.kit, heading, ink, &page.half))
+		for _, version := range versions {
+			box.AddChild(app.wrapped(app.kit, version.Title, theme.Strong, &page.half))
+			for _, more := range versionLines(version) {
+				box.AddChild(app.wrapped(app.kit, more, theme.Text, &page.half))
+			}
+		}
+		sides.AddChild(box)
+	}
+	side("Now", theme.Dim, shown.Version())
+	if version := shown.Proposal.Version; version != nil {
+		side("Proposed", theme.Accent, *version)
+	} else {
+		var versions []part.Version
+		for _, piece := range shown.Proposal.Pieces {
+			version := piece.Version()
+			version.Title = piece.Kind.String() + ": " + version.Title
+			versions = append(versions, version)
+		}
+		side("Proposed in its place", theme.Accent, versions...)
+	}
+	onto.AddChild(sides)
+}
+
+// versionLines are what a version says after its title.
+func versionLines(version part.Version) []string {
+	var lines []string
+	add := func(lead string, value string) {
+		if value != "" {
+			lines = append(lines, lead+value)
+		}
+	}
+	add("", version.Body)
+	add("Why: ", version.Why)
+	add("Affects: ", version.Affects)
+	add("Or: ", strings.Join(version.Choices, " · "))
+	return lines
+}
+
+// addAside shows what is being asked about a part, or why it got no reply.
+func (page *specifyPage) addAside(onto *widget.Container, shown *part.Part) {
+	app, theme := page.app, page.app.palette
+	if aside := app.asides[shown.ID]; aside != nil {
+		holder := app.wrapped(app.kit, app.asideProgress(aside), theme.Dim, &page.inside)
+		page.progress[shown.ID], _ = holder.Children()[0].(*widget.Text)
+		onto.AddChild(holder, app.flow(&page.inside,
+			app.button("Stop", "Nothing is changed", theme.Button, theme.Text, func() { app.cancelAside(shown.ID) })))
+	}
+	if failure, ok := app.failures[shown.ID]; ok {
+		onto.AddChild(
+			app.wrapped(app.kit, "No reply: "+failure.reason, theme.Risk, &page.inside),
+			app.flow(&page.inside,
+				app.button("Try again", "", theme.Accent, theme.OnKind, func() { page.ask(shown.ID, failure.action, failure.asked) }),
+				app.button("Never mind", "", theme.Button, theme.Text, func() {
+					delete(app.failures, shown.ID)
+					app.refresh()
+				}),
+			),
+		)
+	}
 }
 
 // makeExchange is something asked about a part and its reply.
@@ -177,6 +270,8 @@ type command struct {
 func mainCommand(shown *part.Part) (command, bool) {
 	made := command{key: ebiten.KeyEnter, keyName: "Enter"}
 	switch {
+	case shown.Allows(part.Use):
+		made.action, made.label, made.tip = part.Use, "Use the change", "The part becomes what is proposed, for you to settle"
 	case shown.Allows(part.Answer):
 		made.action, made.label, made.tip = part.Answer, "Answer…", "Write your own answer"
 	case shown.Allows(part.Accept) && shown.Kind == part.Risk:
@@ -191,6 +286,7 @@ func mainCommand(shown *part.Part) (command, bool) {
 
 // otherCommands are the actions after the main one, in order.
 var otherCommands = []command{
+	{part.Refuse, "Keep it as it is", "The change is turned down, and not proposed again", ebiten.KeyK, "k"},
 	{part.Delegate, "You propose", "The agent proposes an answer, as a decision for you to settle", ebiten.KeyY, "y"},
 	{part.Edit, "Edit…", "Put it in your own words", ebiten.KeyE, "e"},
 	{part.Object, "Object…", "Send it back with a reason", ebiten.KeyO, "o"},
@@ -243,7 +339,7 @@ func (page *specifyPage) openPrompts(id string, point stdimage.Point, byKeyboard
 func (page *specifyPage) promptItems(id string) []menu.Item {
 	var items []menu.Item
 	for _, prompt := range prompts {
-		items = append(items, menu.Item{Name: prompt, Run: func() { page.ask(id, prompt) }})
+		items = append(items, menu.Item{Name: prompt, Run: func() { page.ask(id, part.Ask, prompt) }})
 	}
 	return items
 }

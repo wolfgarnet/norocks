@@ -5,17 +5,30 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/wolfgarnet/pixframe/history"
+
 	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/productmanager/sample"
 )
 
 // closeWait is how long closing waits for a stopped agent to be gone.
 const closeWait = 2 * time.Second
 
-// asking is a run of the agent under way.
+// asideLimit is how many parts can be asked about at once.
+const asideLimit = 4
+
+// titlesShown is how many of the titles being written a round shows, as it
+// shows them beside the parts there are.
+const titlesShown = 3
+
+// asking is a run of the agent under way: a round, or something asked
+// about one part.
 type asking struct {
 	events  <-chan agent.Event
 	cancel  context.CancelFunc
@@ -23,70 +36,212 @@ type asking struct {
 	// partial is the reply so far, and titles its parts' as read from it.
 	partial strings.Builder
 	titles  []string
+	// sent is the description a round went with.
+	sent string
+	// id is the part asked about, action what for, and asked the words.
+	id     string
+	action part.Action
+	asked  string
 }
 
-// ask starts the agent on a request, in the project's own folder.
-func (app *app) ask(request agent.Request) {
-	app.failure = ""
+// failed is something asked about a part with no reply, to try again.
+type failed struct {
+	action part.Action
+	asked  string
+	reason string
+}
+
+// start runs the agent on a request, in the project's own folder.
+func (app *app) start(request agent.Request) (*asking, error) {
 	folder := app.store.Path(app.project.ID)
 	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return nil, fmt.Errorf("making the project's folder: %w", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &asking{
+		events: agent.Run(ctx, app.settings.Agent.Run(), folder, request), cancel: cancel, started: app.now(),
+	}, nil
+}
+
+// told is the project as the agent is told of it.
+func (app *app) told() prompt.Project {
+	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.Parts, Changed: app.board.Changed()}
+	if app.redescribed() {
+		made.Before = app.project.Sent
+	}
+	return made
+}
+
+// redescribed says the description isn't the one the agent answered.
+func (app *app) redescribed() bool {
+	return len(app.board.Parts) > 0 && app.project.Sent != "" &&
+		strings.TrimSpace(app.describe.editor.GetText()) != strings.TrimSpace(app.project.Sent)
+}
+
+// changes is how much there is to send in a round.
+func (app *app) changes() int {
+	count := app.board.Unsent()
+	if app.redescribed() {
+		count++
+	}
+	return count
+}
+
+// startRound sends the description, or all that changed since the last
+// round.
+func (app *app) startRound() {
+	request := prompt.First(app.describe.editor.GetText())
+	if len(app.board.Parts) > 0 {
+		request = prompt.Round(app.told())
+	}
+	app.failure = ""
+	started, err := app.start(request)
+	if err != nil {
 		app.failure = sentence(err.Error())
 		return
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	app.asking = &asking{
-		events: agent.Run(ctx, app.settings.Agent.Run(), folder, request), cancel: cancel, started: app.now(),
+	started.sent = app.describe.editor.GetText()
+	app.asking = started
+	app.board.Send()
+}
+
+// askAbout asks something about a part: to explain it, a prompt, to divide
+// it, or to propose an answer. The rest can be worked on meanwhile.
+func (app *app) askAbout(id string, action part.Action, asked string) {
+	found := app.board.Find(id)
+	switch {
+	case found == nil || !found.Allows(action):
+		app.window.Notices.Notify("Not possible for this part")
+		return
+	case app.asking != nil:
+		app.window.Notices.Notify("A round is on its way: wait for it, or cancel it")
+		return
+	case app.asides[id] != nil:
+		app.window.Notices.Notify("The agent is already working on this part")
+		return
+	case len(app.asides) >= asideLimit:
+		app.window.Notices.Notify(fmt.Sprintf("%d parts are being worked on: wait for one", asideLimit))
+		return
 	}
+	delete(app.failures, id)
+	if app.demo {
+		app.answerDemo(found, action, asked)
+		return
+	}
+	var request agent.Request
+	switch {
+	case action == part.Divide:
+		request = prompt.Divide(app.told(), id)
+	case action == part.Delegate:
+		request = prompt.Propose(app.told(), id)
+	case slices.Contains(prompts, asked) || found.Replaced() || found.Proposal != nil:
+		request = prompt.Explain(app.told(), id, asked)
+	default:
+		request = prompt.Prompt(app.told(), id, asked)
+	}
+	started, err := app.start(request)
+	if err != nil {
+		app.failures[id] = failed{action: action, asked: asked, reason: sentence(err.Error())}
+		return
+	}
+	started.id, started.action, started.asked = id, action, asked
+	app.asides[id] = started
 }
 
 // pollAgent takes what the agent has reported.
 func (app *app) pollAgent() {
-	for app.asking != nil {
-		select {
-		case event, open := <-app.asking.events:
-			switch {
-			case !open:
-				app.finish(agent.Event{Err: errors.New("the agent stopped without a reply")})
-			case event.Done || event.Err != nil:
-				app.finish(event)
-			default:
-				app.asking.partial.WriteString(event.Partial)
-				app.asking.titles = prompt.Titles(app.asking.partial.String())
-			}
-		default:
-			app.specify.showProgress(app.progress())
-			return
+	if app.asking != nil {
+		if last, ended := app.asking.poll(); ended {
+			app.finishRound(last)
+		} else {
+			app.specify.showProgress("", app.progress())
+		}
+	}
+	for id, aside := range app.asides {
+		if last, ended := aside.poll(); ended {
+			app.finishAside(aside, last)
+		} else {
+			app.specify.showProgress(id, app.asideProgress(aside))
 		}
 	}
 }
 
-// progress says how the run goes: how long, and what has been written.
-func (app *app) progress() string {
-	seconds := int(app.now().Sub(app.asking.started).Seconds())
-	lines := []string{fmt.Sprintf("Reading your description… %d s", seconds)}
-	if len(app.asking.titles) > 0 {
-		lines = []string{fmt.Sprintf("Writing the parts… %d s", seconds), ""}
-		for _, title := range app.asking.titles {
-			lines = append(lines, "·  "+title)
+// poll takes what a run has reported; true with its last event once it has
+// ended.
+func (asking *asking) poll() (agent.Event, bool) {
+	for {
+		select {
+		case event, open := <-asking.events:
+			switch {
+			case !open:
+				return agent.Event{Err: errors.New("the agent stopped without a reply")}, true
+			case event.Done || event.Err != nil:
+				asking.cancel()
+				return event, true
+			}
+			asking.partial.WriteString(event.Partial)
+			asking.titles = prompt.Titles(asking.partial.String())
+		default:
+			return agent.Event{}, false
 		}
+	}
+}
+
+// seconds is how long a run has taken.
+func (app *app) seconds(asking *asking) int { return int(app.now().Sub(asking.started).Seconds()) }
+
+// progress says how a round goes: how long, and what has been written.
+func (app *app) progress() string {
+	seconds, titles := app.seconds(app.asking), app.asking.titles
+	first := len(app.board.Parts) == 0
+	if len(titles) == 0 {
+		if first {
+			return fmt.Sprintf("Reading your description… %d s", seconds)
+		}
+		return fmt.Sprintf("Reading what you settled… %d s", seconds)
+	}
+	lines := []string{fmt.Sprintf("Writing the parts… %d s", seconds)}
+	if first {
+		lines = append(lines, "")
+	} else {
+		titles = titles[max(0, len(titles)-titlesShown):]
+	}
+	for _, title := range titles {
+		lines = append(lines, "·  "+title)
 	}
 	return strings.Join(lines, "\n")
 }
 
-// finish takes the end of a run: the parts, or what went wrong. A failure
-// leaves the project as it was.
-func (app *app) finish(event agent.Event) {
-	app.asking.cancel()
-	app.asking = nil
-	reply, err := prompt.Reply{}, event.Err
-	if err == nil {
-		reply, err = prompt.Read(event)
+// asideProgress says what is being done about a part.
+func (app *app) asideProgress(aside *asking) string {
+	doing := map[part.Action]string{part.Divide: "Dividing it", part.Delegate: "Working out a proposal"}[aside.action]
+	if doing == "" {
+		doing = "You: " + aside.asked + "\nThinking"
 	}
+	return fmt.Sprintf("%s… %d s", doing, app.seconds(aside))
+}
+
+// finishRound takes the end of a round: the parts, or what went wrong. A
+// failure leaves the project as it was, all of it still to send.
+func (app *app) finishRound(last agent.Event) {
+	sent := app.asking.sent
+	first := len(app.board.Parts) == 0
+	app.asking = nil
+	reply, err := prompt.Reply{}, last.Err
+	switch {
+	case err != nil:
+	case first:
+		reply, err = prompt.Read(last)
+	default:
+		reply, err = prompt.ReadRound(last, app.board.Parts)
+	}
+	app.board.Sent(err == nil)
 	if err != nil {
 		app.failure = app.explain(err)
 		app.refresh()
 		return
 	}
+	app.project.Sent = sent
 	app.receive(reply)
 }
 
@@ -99,42 +254,186 @@ func (app *app) explain(err error) string {
 	return text
 }
 
-// receive puts a reply in the project; its parts then show one by one.
+// receive puts a round's reply in the project; its parts then show one by
+// one, and changes wait on the parts they are for. Undo reaches back to
+// here: what came before is what the reply rests on.
 func (app *app) receive(reply prompt.Reply) {
 	if reply.Title != "" && !app.project.Named {
 		app.project.Title = reply.Title
 	}
 	app.board.Add(reply.Parts...)
+	for id, change := range reply.Changes {
+		if err := app.board.Propose(id, change); err != nil {
+			// The part went while the round ran; what was to take its
+			// place is still worth seeing.
+			app.window.Notices.Notify("A change was for a part that is gone")
+		}
+	}
+	if len(reply.Parts) == 0 && len(reply.Changes) == 0 {
+		app.window.Notices.Notify("Nothing more follows from what you settled")
+	}
+	app.steps.Clear()
 	app.hidden, app.wait = len(reply.Parts), 0
+	for _, each := range app.board.Parts {
+		if each.Proposal != nil {
+			// What answers the user's own objections comes first.
+			app.specify.picked, app.specify.scrollWait = each.ID, scrollTicks
+			break
+		}
+	}
 	app.refresh()
 }
 
-// cancelAsking stops the agent; nothing it wrote is kept.
+// finishAside takes the end of something asked about a part.
+func (app *app) finishAside(aside *asking, last agent.Event) {
+	delete(app.asides, aside.id)
+	found := app.board.Find(aside.id)
+	if found == nil {
+		app.window.Notices.Notify("The part asked about is gone")
+		return
+	}
+	reply, err := prompt.Reply{}, last.Err
+	if err == nil {
+		reply, err = prompt.ReadAbout(last, found)
+	}
+	if err != nil {
+		app.failures[aside.id] = failed{action: aside.action, asked: aside.asked, reason: app.explain(err)}
+		app.refresh()
+		return
+	}
+	app.takeAside(found, aside.action, aside.asked, reply)
+}
+
+// asks are what dividing and proposing are called in a part's thread, when
+// the agent answers in words.
+var asks = map[part.Action]string{part.Divide: "Divide this", part.Delegate: "Propose an answer"}
+
+// takeAside puts a reply about a part where it belongs: words in its
+// thread, a change before the user, a proposed answer as a decision.
+func (app *app) takeAside(found *part.Part, action part.Action, asked string, reply prompt.Reply) {
+	if asked == "" {
+		asked = asks[action]
+	}
+	var err error
+	if reply.Answer != "" && (action == part.Ask || len(reply.Parts) == 0) {
+		err = app.board.Ask(found.ID, asked, reply.Answer)
+	}
+	if len(reply.Parts) > 0 {
+		switch {
+		case action == part.Delegate:
+			proposed := reply.Parts[0]
+			proposed.Kind = part.Decision
+			err = app.change("Agent's proposal", func() error { return app.board.Delegate(found.ID, proposed) })
+			if errors.Is(err, part.ErrNotAllowed) {
+				app.window.Notices.Notify("You settled it meanwhile, so the proposal was left out")
+				err = nil
+			}
+		case found.Replaced() || found.State == part.Dropped:
+			// Replaced or ruled out while the agent worked.
+			app.window.Notices.Notify("You settled it meanwhile, so the change was left out")
+		default:
+			err = app.change("Agent's change", func() error { return app.board.Propose(found.ID, reply.Changes[found.ID]) })
+		}
+	}
+	if err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+	}
+	app.specify.answered(found.ID)
+	app.refresh()
+}
+
+// answerDemo answers with what was made up.
+func (app *app) answerDemo(found *part.Part, action part.Action, asked string) {
+	reply := prompt.Reply{Answer: sample.Reply(found.ID, asked)}
+	switch action {
+	case part.Divide:
+		if pieces := sample.Pieces(found.ID); len(pieces) > 0 {
+			reply.Parts = pieces
+			reply.Changes = map[string]part.Proposal{found.ID: {Pieces: pieces}}
+		}
+	case part.Delegate:
+		if proposed, ok := sample.Proposal(found.ID); ok {
+			reply.Parts = []part.Part{proposed}
+		}
+	}
+	app.takeAside(found, action, asked, reply)
+}
+
+// change makes a change to the board that can be undone, named as the menu
+// says it.
+func (app *app) change(name string, make func() error) error {
+	before := app.board.Snapshot()
+	if err := make(); err != nil {
+		return err
+	}
+	after := app.board.Snapshot()
+	app.steps.Add(history.Step{
+		Name: name,
+		Undo: func() { app.putBack(before) },
+		Redo: func() { app.putBack(after) },
+	})
+	return nil
+}
+
+// putBack shows the board as it was at a step.
+func (app *app) putBack(snapshot part.Snapshot) {
+	app.leaveEditors()
+	app.specify.writing = nil
+	app.board.Return(snapshot)
+	if app.board.Find(app.specify.picked) == nil {
+		app.specify.pickNext()
+	}
+	app.refresh()
+}
+
+// cancelAsking stops the round; nothing it wrote is kept, and what went
+// with it is still to send.
 func (app *app) cancelAsking() {
 	if app.asking == nil {
 		return
 	}
 	app.asking.cancel()
 	app.asking = nil
+	app.board.Sent(false)
 	app.window.Notices.Notify("Cancelled: nothing was changed")
 	app.show(len(app.board.Parts) > 0)
 }
 
+// cancelAside stops what was asked about a part.
+func (app *app) cancelAside(id string) {
+	if aside := app.asides[id]; aside != nil {
+		aside.cancel()
+		delete(app.asides, id)
+		app.refresh()
+	}
+}
+
 // close stops the agent and saves, when the window has closed.
 func (app *app) close() error {
+	var running []*asking
 	if app.asking != nil {
-		app.asking.cancel()
-		// The channel closes once the agent is stopped; left early, it
-		// would live on.
-		timeout := time.After(closeWait)
+		running = append(running, app.asking)
+		app.asking = nil
+		app.board.Sent(false)
+	}
+	for id, aside := range app.asides {
+		running = append(running, aside)
+		delete(app.asides, id)
+	}
+	for _, each := range running {
+		each.cancel()
+	}
+	// The channels close once the agents are stopped; left early, they
+	// would live on.
+	timeout := time.After(closeWait)
+	for _, each := range running {
 		for open := true; open; {
 			select {
-			case _, open = <-app.asking.events:
+			case _, open = <-each.events:
 			case <-timeout:
-				open = false
+				return app.flush()
 			}
 		}
-		app.asking = nil
 	}
 	return app.flush()
 }

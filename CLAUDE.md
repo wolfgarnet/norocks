@@ -21,7 +21,8 @@ The tests start ebiten and need a display.
 ```
 main.go      starts the window
 app.go       the window: steps, pages, sending, the reply arriving
-asking.go    a run of the agent in the window: progress, cancel, failure
+asking.go    the agent in the window: rounds, what is asked about a part,
+             progress, cancel, failure; undo
 saving.go    saving as the user works; new, open and rename a project
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
@@ -56,7 +57,9 @@ docs/        living specs
 - Wrap errors with `fmt.Errorf("context: %w", err)`. Never format an error
   with `%v` or `%s`.
 - Comments say why, briefly.
-- Only what the user accepted, answered or wrote enters the spec.
+- Only what the user accepted, answered or wrote enters the spec. A change
+  the agent wants to make is a `part.Proposal` until the user takes it.
+- A change to the board goes through `app.change`, so it can be undone.
 
 ## Data
 

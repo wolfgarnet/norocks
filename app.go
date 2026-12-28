@@ -18,6 +18,7 @@ import (
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/help"
+	"github.com/wolfgarnet/pixframe/history"
 	"github.com/wolfgarnet/pixframe/look"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/status"
@@ -94,6 +95,12 @@ type app struct {
 	// the last one failed, until the next.
 	asking  *asking
 	failure string
+	// asides are what is asked about parts, and failures what got no
+	// reply, by the part's ID.
+	asides   map[string]*asking
+	failures map[string]failed
+	// steps are what the user did since the last round, to undo.
+	steps history.History
 	// rounds are the made-up replies not shown yet, in a demo.
 	rounds [][]part.Part
 	// hidden is how many of the last parts still wait to show, one by one.
@@ -125,6 +132,8 @@ func newApp(given options) (*app, error) {
 		store: given.store, settings: given.settings, settingsPath: given.settingsPath, demo: given.demo,
 	}
 	result.project = &project.Project{}
+	result.asides, result.failures = map[string]*asking{}, map[string]failed{}
+	result.steps.OnChange = func() { result.menus.SetMenus(result.menuList()) }
 	if result.demo {
 		result.rounds = sample.Rounds()
 	}
@@ -184,6 +193,7 @@ func newApp(given options) (*app, error) {
 	result.window.AddEscape(result.escape)
 	result.window.AddOpener(result.keys)
 	result.window.AddPoll(result.poll)
+	result.steps.Register(result.window)
 	if !result.demo {
 		result.list()
 		if len(result.projects) > 0 {
@@ -270,41 +280,39 @@ func (app *app) switchTheme() {
 
 // send sends the description, or the round.
 func (app *app) send() {
+	begun := len(app.board.Parts) > 0
 	switch {
 	case !app.settling():
 		app.window.Notices.Notify("The reply is still on its way")
-	case len(app.board.Parts) > 0 && !app.specifying:
-		app.show(true)
 	case strings.TrimSpace(app.describe.editor.GetText()) == "":
 		app.window.Notices.Notify("Write a few words first, or fill in the example")
+	case begun && !app.specifying && !app.redescribed():
+		app.show(true)
+	case begun && app.changes() == 0:
+		app.window.Notices.Notify("Settle or change something first: there is nothing new to send")
+	case app.specify.writing != nil:
+		app.window.Notices.Notify("Finish what you are writing first, or press Escape")
+	case len(app.asides) > 0:
+		app.window.Notices.Notify("The agent is working on a part: wait for it, or cancel it")
 	case app.demo:
 		app.sendDemo()
-	case len(app.board.Parts) > 0:
-		app.window.Notices.Notify("Sending rounds " + laterPhase)
 	default:
-		app.ask(prompt.First(app.describe.editor.GetText()))
+		app.startRound()
 		app.show(true)
 	}
 }
 
-// laterPhase says what isn't built yet.
-const laterPhase = "comes in the next phase. What you settle is kept until then."
-
 // sendDemo shows the next made-up reply.
 func (app *app) sendDemo() {
-	if len(app.board.Parts) > 0 && app.board.Unsent() == 0 {
-		app.window.Notices.Notify("Settle or change something first: there is nothing new to send")
-		return
-	}
-	app.board.Sent()
+	app.board.Send()
+	app.board.Sent(true)
+	app.project.Sent = app.describe.editor.GetText()
 	app.show(true)
-	if len(app.rounds) == 0 {
-		app.window.Notices.Notify("The made-up agent has nothing more to add")
-		app.refresh()
-		return
+	reply := prompt.Reply{Title: sample.Title}
+	if len(app.rounds) > 0 {
+		reply.Parts = app.rounds[0]
+		app.rounds = app.rounds[1:]
 	}
-	reply := prompt.Reply{Title: sample.Title, Parts: app.rounds[0]}
-	app.rounds = app.rounds[1:]
 	app.receive(reply)
 }
 
