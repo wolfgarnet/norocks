@@ -23,7 +23,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 6
+const version = 7
 
 const fileName = "project.json"
 
@@ -54,8 +54,22 @@ type Project struct {
 	Folder string `json:"folder,omitempty"`
 	// Materials go with everything the agent is asked.
 	Materials []material.Material `json:"materials,omitempty"`
+	// NoPicking says no documents are to be picked for a question.
+	NoPicking bool `json:"no_picking,omitempty"`
+	// Written is the spec as last written to the application's folder.
+	Written Written `json:"written,omitzero"`
 	// Answers are what was asked outside the spec, the oldest first.
 	Answers []*question.Answer `json:"answers,omitempty"`
+}
+
+// Written is a spec in the application's folder.
+type Written struct {
+	// Path is where, from the folder; Sum tells the text, "" while it isn't
+	// written; Open is how many parts were left open.
+	Path string    `json:"path"`
+	Sum  string    `json:"sum,omitempty"`
+	Open int       `json:"open,omitempty"`
+	When time.Time `json:"when,omitzero"`
 }
 
 // Untitled is a project with no title yet.

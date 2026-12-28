@@ -46,6 +46,13 @@ type along struct {
 	// before is what went with it the last time; nil offers what goes with
 	// everything in the project.
 	before *material.Choice
+	// about is what the question is about, to pick documents by, and not
+	// the answer it goes on from, which goes along anyway.
+	about string
+	not   *question.Answer
+	// place is the code it is about, to find its uses and reasons; nil for
+	// none, or when they went along before.
+	place *question.Place
 	// request is what would be sent, to show it.
 	request func(text string, choice material.Choice) agent.Request
 }
@@ -56,6 +63,8 @@ type offer struct {
 	tip      string
 	on       bool
 	material *material.Material
+	// picked says the app picked it, and the user hasn't touched it.
+	picked bool
 	// leave notes in the choice that it is left out.
 	leave func(choice *material.Choice)
 }
@@ -141,21 +150,37 @@ func (box *askBox) makeAlong() []widget.PreferredSizeLocateableWidget {
 		chips = append(chips, app.pill(cut(each, 70), mix(theme.Accent, theme.Background, 0.18), theme.Text))
 	}
 	for _, each := range box.offers {
-		label, fill, ink, tip := cut(each.label, 60), theme.Button, theme.Dim, "Click to take it along"
+		name := cut(each.label, 60)
+		if each.picked {
+			name += " · picked"
+		}
+		label, fill, ink, tip := name, theme.Button, theme.Dim, "Click to take it along"
 		if each.on {
-			label, fill, ink, tip = "√ "+label, theme.Accent, theme.OnKind, "Click to leave it out"
+			label, fill, ink, tip = "√ "+name, theme.Accent, theme.OnKind, "Click to leave it out"
 		}
 		if each.tip != "" {
 			tip = each.tip + "\n" + tip
 		}
-		chips = append(chips, app.button(label, tip, fill, ink, func() { box.again(func() { each.on = !each.on }) }))
+		chips = append(chips, app.button(label, tip, fill, ink, func() {
+			box.again(func() { each.on, each.picked = !each.on, false })
+		}))
+	}
+	if box.finding != nil {
+		chips = append(chips, app.pill("Looking for uses and reasons…", theme.Raised, theme.Dim))
+	}
+	picks := "√ Picks documents for me"
+	if app.project.NoPicking {
+		picks = "Pick documents for me"
 	}
 	var add *widget.Button
 	add = app.kit.FlatButton("Add ▼", "A document, code or an earlier answer for the agent to go by", func() {
 		rect := add.GetWidget().Rect
 		app.popup.Open(box.addItems(), rect.Min.Add(rect.Size()), app.root.GetWidget().Rect, false)
 	})
-	chips = append(chips, add, app.kit.FlatButton("See the whole prompt", "Just what would be sent", box.preview))
+	chips = append(chips, add, app.kit.FlatButton(picks, "Documents and earlier answers that share the question's words, and for code where it is used and what its commits say", func() {
+		box.again(func() { app.project.NoPicking = !app.project.NoPicking })
+		box.pick()
+	}), app.kit.FlatButton("See the whole prompt", "Just what would be sent", box.preview))
 	return []widget.PreferredSizeLocateableWidget{
 		app.wrapped(app.kit, "What goes along with it", theme.Dim, &box.goes),
 		app.flow(&box.goes, chips...),
@@ -191,9 +216,8 @@ func (box *askBox) addItems() []menu.Item {
 		if each.Waiting() || len(answers) == answersOffered {
 			continue
 		}
-		line, _, _ := strings.Cut(each.Turns[0].Asked, "\n")
-		name := each.Title + ": " + cut(line, 40)
-		answers = append(answers, menu.Item{Name: name, Run: func() { box.add(material.Material{Name: name, Text: each.Markdown()}) }})
+		made := answerMaterial(each)
+		answers = append(answers, menu.Item{Name: made.Name, Run: func() { box.add(made) }})
 	}
 	if len(answers) > 0 {
 		items = append(items, menu.Item{Name: "An earlier answer", Items: answers})
@@ -213,7 +237,7 @@ func (box *askBox) add(added material.Material) {
 		}
 		for _, each := range box.offers {
 			if each.material != nil && each.material.Same(added) {
-				each.on = true
+				each.on, each.picked = true, false
 				return
 			}
 		}
@@ -286,5 +310,6 @@ func (box *askBox) connected() {
 	choice.NoFolder = false
 	asks := box.asks.along
 	asks.before = &choice
+	box.app.readLibrary()
 	box.again(func() { box.offers = box.app.offers(asks) })
 }

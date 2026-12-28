@@ -28,6 +28,8 @@ questions.go quick questions: the row at the top, asking, the answers page
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
 along.go     what goes along with a question, and the prompt to read
+picking.go   the documents picked for a question by the app
+ready.go     the Ready page: the check, the spec in the repository, the log
 reader.go    something to read over the window
 next.go      accepting what is presented, the recap
 templates.go the page where the questions are changed
@@ -43,7 +45,7 @@ part/        parts, what can be done with them, the spec from them; no UI
 question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
-codebase/    lists and reads the application's files; no UI
+codebase/    lists and reads the application's files, writes the spec; no UI
 material/    documents and other texts for the agent to go by; no UI
 prompt/      what the agent is asked, and its reply read into parts
 project/     projects on disk
@@ -82,6 +84,8 @@ docs/        living specs
   user, and only through `--restricted`. Every request goes with it.
 - Files that tend to hold secrets (`agent.Unread`) are kept from the agent
   and from the Code page alike.
+- The app writes one file in the application's folder, the spec, and only
+  when the user asks (`codebase.WriteSpec`).
 - What the user wrote goes to the agent on standard input, never in its
   arguments, which others on the computer can read.
 

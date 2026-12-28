@@ -1,6 +1,7 @@
 package question
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -46,4 +47,16 @@ func TestQuestionsAboutCodeComeToAnEarlierFile(t *testing.T) {
 	list, err = Load(path)
 	require.NoError(t, err)
 	assert.Empty(t, list.Code(), "what the user removed stays away")
+}
+
+func TestExplainAsksForReasonsInAnEarlierFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "questions.json")
+	for instructions, want := range map[string]string{explainedBefore: explaining, "My own": "My own"} {
+		data, err := json.Marshal(file{Version: 2, Questions: []*Template{{ID: "code-explain", Title: "Explain", Instructions: instructions}}})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, data, 0o600))
+		list, err := Load(path)
+		require.NoError(t, err)
+		assert.Equal(t, want, list.Find("code-explain").Instructions)
+	}
 }

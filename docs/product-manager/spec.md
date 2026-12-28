@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 7 done, phase 8 begun**. Phases wait for
+Status: **phase 8 done, phase 9 begun**. Phases wait for
 confirmation.
 
 ## Goal
@@ -153,6 +153,9 @@ agent is given to go by, and the product manager changes it:
 - **The whole prompt** can be read before it is sent.
 - **Documents of the project** go with everything asked, rounds and
   conversations too, and can be left out of a single question.
+- **What the app picks** by itself, among the application's documents and the
+  earlier answers: shown as picked, on, and left out with a click. Nothing
+  picked is sent unseen.
 
 ## The limit of the rule
 An instruction can't guarantee that an agent reports every choice it makes.
@@ -244,7 +247,7 @@ Only the main package knows the UI, so the rest is tested without a display.
 - [x] **Phase 7: What goes along, and what next.** Before a question goes, what
   goes with it is seen and chosen. The buttons under every answer: accept
   what is presented, recap, and the template's own.
-- [ ] **Phase 8: The spec ready.** Written to the repository, the check for
+- [x] **Phase 8: The spec ready.** Written to the repository, the check for
   open parts, the decision log.
 - [ ] **Phase 9: Iterations planned.** The agent proposes them; each is
   planned and its decisions settled. Still read-only.
@@ -398,6 +401,40 @@ works from the description to the build.
 - Tried with the real agent: a document's rules were used, and named, in 11 s.
 - The project's file is version 6.
 
+### Phase 8, as built
+- **A page of its own,** Ready (Ctrl+5), a step between Specify and the
+  iterations: the check, the spec in the repository, the decision log.
+- **The check** counts what is open of each kind, and changes not sent to the
+  agent yet. Going ahead with parts open asks first and lists them; the file
+  names them under "Left open".
+- **The file** is `docs/<project>/spec.md` in the application's folder unless
+  put elsewhere: Markdown, inside the folder only. A file the app didn't
+  write, or that was changed since, is replaced only when the user says so.
+  It is written when asked, never by itself, and not committed: that comes
+  with phase 10.
+- **The decision log** holds decisions accepted, changed and ruled out, and
+  questions answered: when, instead of what, why, who proposed it. It is in
+  the file too, as a table. The iteration comes with phase 9.
+- **Reopening** shows the parts that came of a decision, by dividing it or by
+  a proposal. Others may rest on it without the app knowing; the next round
+  asks the agent what follows.
+- **Picking documents** is the app's own work, by the words a question shares
+  with them, rare words counting most: no agent, so it is at once and costs
+  nothing. At most three, none over 40 KB, from `.md`, `.txt`, `.rst` and
+  `.adoc` files. It goes on as the question is written, and can be turned
+  off for the project. It picks by words, not meaning.
+- **Code asked about brings its uses and its reasons,** asked for on
+  2026-12-28, as an explanation is only good with them: the lines elsewhere
+  that name it, and what the commits say that made it what it is (not who).
+  Both show in the box, on, and can be left out. Uses are found by name, for
+  a function or a type; a file or loose lines get the commits only. Documents
+  are picked by the code's name and comments when nothing is written.
+- **Explain** asks for the uses and the reasons, where each is found, and to
+  say so when no reason is written down. A template the user changed is left
+  as it is.
+- Decisions settled before this phase have no time in the log.
+- The project's file is version 7.
+
 ## Open questions
 1. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
@@ -422,3 +459,4 @@ rounds and explanations at once; Claude only to begin with.
   design is left for version 2.
 - 2026-12-28: phase 6 built.
 - 2026-12-28: phase 7 built, what goes along with a question added to it.
+- 2026-12-28: phase 8 built; documents picked for a question, asked for then, added to it.

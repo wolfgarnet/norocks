@@ -245,6 +245,9 @@ func (page *specifyPage) makeFooter() {
 		}
 	}
 	parts = append(parts, app.nextButtons(page.visible())...)
+	if app.board.Ready() && app.settling() {
+		parts = append(parts, app.button("The spec is ready…", "Check it, and write it to the repository (Ctrl+5)", theme.Requirement, theme.OnKind, func() { app.show(onReady) }))
+	}
 	page.footer.AddChild(app.flow(&page.bar, parts...))
 }
 

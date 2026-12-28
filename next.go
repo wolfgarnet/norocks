@@ -76,9 +76,7 @@ func (app *app) recap() {
 	for _, each := range app.board.Parts {
 		if each.Asks() {
 			shown.next, shown.nextRun = "Go to the first that needs you", func() {
-				app.specify.filter.Show(showAll)
-				app.specify.picked, app.specify.scrollWait = each.ID, scrollTicks
-				app.show(onSpecify)
+				app.goToPart(each.ID)
 			}
 			break
 		}

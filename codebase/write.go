@@ -1,0 +1,125 @@
+package codebase
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/wolfgarnet/productmanager/agent"
+)
+
+// ErrOthers is a file there that this app didn't write, or that was changed
+// since it did.
+var ErrOthers = errors.New("the file there isn't as this app left it")
+
+// Sum tells a text from others.
+func Sum(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])
+}
+
+// SpecProblem says why a spec can't be written to a path in the folder, or
+// "".
+func SpecProblem(path string) string {
+	switch {
+	case !strings.EqualFold(filepath.Ext(path), ".md"):
+		return "a Markdown file, ending in .md"
+	case !filepath.IsLocal(filepath.FromSlash(path)):
+		return "a path inside the application's folder"
+	case slices.Contains(strings.Split(filepath.ToSlash(path), "/"), ".git"), agent.Unread(path):
+		return "not a place for a spec"
+	}
+	return ""
+}
+
+// SumOf is the sum of the file at a path in the folder; "" when there is
+// none.
+func SumOf(folder string, path string) (string, error) {
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return "", fmt.Errorf("reading the application's folder: %w", err)
+	}
+	defer root.Close()
+	return sumIn(root, path)
+}
+
+func sumIn(root *os.Root, path string) (string, error) {
+	info, err := root.Lstat(filepath.FromSlash(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is no plain file", path)
+	}
+	data, err := root.ReadFile(filepath.FromSlash(path))
+	if err != nil {
+		return "", fmt.Errorf("reading %s: %w", path, err)
+	}
+	return Sum(string(data)), nil
+}
+
+// WriteSpec writes a spec to a path in the folder, whole or not at all, and
+// never outside it. left is the sum of the file as this app last wrote it,
+// "" for never: one that is otherwise is ErrOthers, unless replace says to
+// write over it.
+func WriteSpec(folder string, path string, text string, left string, replace bool) error {
+	if problem := SpecProblem(path); problem != "" {
+		return fmt.Errorf("the spec's place must be %s", problem)
+	}
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return fmt.Errorf("opening the application's folder: %w", err)
+	}
+	defer root.Close()
+	there, err := sumIn(root, path)
+	if err != nil {
+		return err
+	}
+	if there != "" && there != left && there != Sum(text) && !replace {
+		return ErrOthers
+	}
+	local := filepath.FromSlash(path)
+	mode := fs.FileMode(0o644)
+	if info, err := root.Lstat(local); err == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := root.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+		return fmt.Errorf("making the spec's folder: %w", err)
+	}
+	beside := local + "." + rand.Text()[:8]
+	file, err := root.OpenFile(beside, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return fmt.Errorf("writing the spec: %w", err)
+	}
+	_, err = file.WriteString(text)
+	err = errors.Join(err, file.Sync(), file.Close())
+	if err == nil {
+		err = root.Rename(beside, local)
+	}
+	if err != nil {
+		return fmt.Errorf("writing the spec: %w", errors.Join(err, root.Remove(beside)))
+	}
+	return nil
+}
+
+// Documents are those of the files that are written to be read.
+func Documents(files []string) []string {
+	var found []string
+	for _, each := range files {
+		switch strings.ToLower(filepath.Ext(each)) {
+		case ".md", ".markdown", ".txt", ".adoc", ".rst":
+			found = append(found, each)
+		}
+	}
+	return found
+}

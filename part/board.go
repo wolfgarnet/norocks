@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var (
@@ -80,6 +81,15 @@ type Board struct {
 	// last is the number of the last ID given: one of a part gone isn't
 	// given to another, which replies on their way would be put on.
 	last int
+	// Now is the clock; time.Now when nil.
+	Now func() time.Time
+}
+
+func (board *Board) now() time.Time {
+	if board.Now != nil {
+		return board.Now()
+	}
+	return time.Now()
 }
 
 const idPrefix = "part-"
@@ -157,7 +167,10 @@ func (board *Board) settle(id string, action Action, state State, outcome string
 	if err != nil {
 		return err
 	}
-	found.State, found.Outcome = state, outcome
+	found.State, found.Outcome, found.When = state, outcome, board.now()
+	if state == Open {
+		found.When = time.Time{}
+	}
 	board.mark(id)
 	return nil
 }
@@ -319,7 +332,7 @@ func (board *Board) Use(id string) error {
 	}
 	proposal := found.Proposal
 	found.Proposal = nil
-	found.State, found.Outcome = Open, ""
+	found.State, found.Outcome, found.When = Open, "", time.Time{}
 	board.removeUnder(id)
 	board.mark(id)
 	if proposal.Version != nil {
@@ -406,7 +419,7 @@ func (board *Board) Refuse(id string) error {
 	found.Proposal = nil
 	if found.State == Objected {
 		// The objection was answered, and the answer turned down.
-		found.State, found.Outcome = Open, ""
+		found.State, found.Outcome, found.When = Open, "", time.Time{}
 	}
 	board.mark(id)
 	return nil

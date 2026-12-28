@@ -20,6 +20,7 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/codebase"
 	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/prompt"
@@ -280,7 +281,8 @@ func (app *app) openQuestion(template *question.Template, place *question.Place,
 	}
 	asks.along.tells = true
 	if place != nil {
-		asks.along.always = []string{place.String()}
+		asks.along.always, asks.along.about = []string{place.String()}, place.File+" "+place.Name+"\n"+codebase.Comments(place.Text)
+		asks.along.place = place
 		asks.along.folderStays = place.Text == ""
 		if template.Makes != question.Answers {
 			// What there is already must be known, so it isn't proposed again.
@@ -320,7 +322,7 @@ func (app *app) questionRequest(answer *question.Answer) agent.Request {
 // followWith opens a box to ask more about an answer.
 func (app *app) followWith(answer *question.Answer) {
 	app.box.open(boxed{title: "More about: " + answer.Title, text: "What do you want to know?", along: along{
-		always: []string{"All that was asked and answered here"}, tells: true, before: &answer.Goes,
+		always: []string{"All that was asked and answered here"}, tells: true, before: &answer.Goes, not: answer,
 		request: func(text string, choice material.Choice) agent.Request {
 			next := *answer
 			next.Goes, next.Turns = choice, append(slices.Clone(answer.Turns), question.Turn{Asked: text})
@@ -423,6 +425,7 @@ func (app *app) takeMade(answer *question.Answer, last agent.Event) ([]question.
 	var sections []question.Section
 	err = app.change(answer.Title, func() error {
 		for _, each := range made {
+			each.Source = answer.Title
 			app.board.Add(each)
 			body := each.Body
 			if each.Why != "" {
@@ -490,7 +493,7 @@ func (app *app) toSpec(section *question.Section, kind part.Kind) {
 		return
 	}
 	err := app.change("Send to the spec", func() error {
-		app.board.Add(part.Part{Kind: kind, Title: section.Title, Body: section.Body})
+		app.board.Add(part.Part{Kind: kind, Title: section.Title, Body: section.Body, Source: "An answer to a question of yours"})
 		section.Part = app.board.Parts[len(app.board.Parts)-1].ID
 		return nil
 	})
@@ -809,9 +812,7 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(app.talkLabel(key, section.Thread), "A conversation about this section alone", func() { app.talk.open(key) })}
 	if app.board.Find(section.Part) != nil {
 		buttons = append(buttons, app.kit.FlatButton("√ In the spec", "Shows the part made of it", func() {
-			app.specify.filter.Show(showAll)
-			app.specify.picked, app.specify.scrollWait = section.Part, scrollTicks
-			app.show(onSpecify)
+			app.goToPart(section.Part)
 		}))
 	} else {
 		var send *widget.Button

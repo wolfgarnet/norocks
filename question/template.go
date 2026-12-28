@@ -115,7 +115,7 @@ Present it as: what happened, in one or two plain sentences; the cause, naming t
 		{ID: "skip", Title: "What if we skip this?", AboutPart: true, Instructions: "Say what would be lost, what would be gained, and whether it can be added later without much rework."},
 		{
 			ID: "code-explain", Title: "Explain", AboutCode: true,
-			Instructions: "Say what it is for, what goes in and what comes out, and when it runs. Then how it goes about it, step by step, in plain words. Name what calls it.",
+			Instructions: explaining,
 			FollowUps:    []string{"Explain it more simply", "What depends on it?", "Is it tested?"},
 		},
 		{
@@ -218,8 +218,18 @@ func (list *List) Restore() int {
 	return count
 }
 
-// version is the file's format: 2 has questions about code.
-const version = 2
+// version is the file's format: 2 has questions about code, 3 has Explain
+// ask for the reasons.
+const version = 3
+
+// explaining is how code is explained, and explainedBefore how it was until
+// version 3.
+const (
+	explaining = "Say what it is for, what goes in and what comes out. Say where it is used and what for, from the code that uses it. " +
+		"Say why it is there and why it is made this way, from the documents, the commits and the comments, and name where each reason is found. " +
+		"Never guess a reason: where none is written down, say so. Then how it goes about it, step by step, in plain words."
+	explainedBefore = "Say what it is for, what goes in and what comes out, and when it runs. Then how it goes about it, step by step, in plain words. Name what calls it."
+)
 
 // ErrNewer is a file written by a later version of the app.
 var ErrNewer = errors.New("saved by a newer version of the app")
@@ -290,6 +300,10 @@ func Load(path string) (*List, error) {
 				list.Templates = append(list.Templates, each)
 			}
 		}
+	}
+	if explain := list.Find("code-explain"); read.Version < 3 && explain != nil && explain.Instructions == explainedBefore {
+		// As the app wrote it: the user's own words are left alone.
+		explain.Instructions = explaining
 	}
 	return list, nil
 }

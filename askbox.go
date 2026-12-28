@@ -52,6 +52,12 @@ type askBox struct {
 	problem string
 	// opening keeps the key that opened it from acting in it.
 	opening bool
+	// pickedFor is the text documents were last picked for, and pickSoon
+	// counts down to picking again.
+	pickedFor string
+	pickSoon  int
+	// finding brings what is found out about the code; nil when not looking.
+	finding chan []*offer
 	width   slot
 	// goes is the width inside what goes with it.
 	goes   slot
@@ -79,6 +85,9 @@ func (box *askBox) open(asks boxed, take func(text string, choice material.Choic
 	box.asks, box.take, box.problem, box.opening = asks, take, "", true
 	box.offers = app.offers(asks.along)
 	box.editor = app.editor(options)
+	box.pickedFor, box.pickSoon = "", 1
+	app.readLibrary()
+	box.find()
 	box.build()
 	app.focusSoon(box.editor)
 }
@@ -147,6 +156,7 @@ func (box *askBox) update() {
 	if box.app.window.Bounds() != box.bounds {
 		box.build()
 	}
+	box.pollPicks()
 	box.ui.Update()
 }
 

@@ -61,6 +61,9 @@ const (
 	onTemplates
 	// onCode shows the application's code, to ask about.
 	onCode
+	// onReady checks the spec, writes it to the repository, and shows the
+	// decisions made.
+	onReady
 )
 
 // app is the window and the project it shows.
@@ -94,6 +97,9 @@ type app struct {
 	box    *askBox
 	talk   *talkWindow
 	reader *reader
+	ready  *readyPage
+	// library is what documents are picked from.
+	library library
 
 	// settings are the user's, read from settingsPath.
 	settings     config.Settings
@@ -222,7 +228,7 @@ func newApp(given options) (*app, error) {
 	result.describe = newDescribePage(result)
 	result.asked = newQuestionsPage(result)
 	result.editing = newTemplatesPage(result)
-	result.browser = newCodePage(result)
+	result.browser, result.ready = newCodePage(result), newReadyPage(result)
 	result.box, result.reader = &askBox{app: result}, &reader{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
@@ -295,6 +301,8 @@ func (app *app) show(page page) {
 	case onCode:
 		app.browser.enter()
 		app.body.AddChild(app.browser.container)
+	case onReady:
+		app.body.AddChild(app.ready.container)
 	}
 	app.refresh()
 }
@@ -306,6 +314,7 @@ func (app *app) refresh() {
 	app.specify.rebuild()
 	app.asked.rebuild()
 	app.browser.rebuild()
+	app.ready.rebuild()
 	app.talk.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
@@ -504,6 +513,12 @@ func (app *app) makeStrip() *widget.Container {
 	step(describe, "What the app is, in your words", app.page == onDescribe, onDescribe)
 	arrow()
 	step(specify, "The reply in parts, and the spec that grows from them", app.page == onSpecify, onSpecify)
+	ready := "Ready"
+	if app.specWritten() {
+		ready = "√ Ready"
+	}
+	arrow()
+	step(ready, "What is still open, the spec in the repository, and every decision made (Ctrl+5)", app.page == onReady, onReady)
 	for index, name := range sample.Iterations {
 		arrow()
 		row.AddChild(widget.NewText(

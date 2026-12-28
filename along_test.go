@@ -36,6 +36,7 @@ func sentPrompt(t *testing.T, folder string) string {
 func TestChoosingWhatGoesAlong(t *testing.T) {
 	app, folder := browsing(t, cause)
 	app.describe.editor.SetText("Counts the harvest")
+	app.project.NoPicking = true // only what the user chooses
 	app.project.Materials = []material.Material{written(t, "rules.md", "Kilos only"), written(t, "brief.md", "The brief")}
 	goTo(t, app, "farm/", "harvest.go", "func Total:4")
 	press(t, app, app.browser.header, "What can go wrong?…")

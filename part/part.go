@@ -6,6 +6,7 @@ package part
 import (
 	"fmt"
 	"slices"
+	"time"
 )
 
 // Kind is what a part is, and so how it is settled.
@@ -127,6 +128,10 @@ type Part struct {
 	Thread  []Exchange `json:"thread,omitempty"`
 	// Parent is the part this one was divided from or proposed for.
 	Parent string `json:"parent,omitempty"`
+	// Source is the question outside the spec it came from, and When it was
+	// settled.
+	Source string    `json:"source,omitempty"`
+	When   time.Time `json:"when,omitzero"`
 	// Proposal is a change the agent wants to make, until it is used or
 	// refused. The part stays as it is meanwhile.
 	Proposal *Proposal `json:"proposal,omitempty"`

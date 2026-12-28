@@ -380,6 +380,7 @@ func (page *specifyPage) askFrom(id string, template *question.Template) {
 	app.box.open(boxed{
 		title: template.Name() + ": " + cut(found.Title, 100), text: input, optional: template.Input == "",
 		along: along{
+			about:  found.Title + "\n" + found.Body,
 			always: []string{"The description", "This part, and the rest of the spec's"},
 			request: func(text string, choice material.Choice) agent.Request {
 				return app.aboutPart(found, make(text, choice))
