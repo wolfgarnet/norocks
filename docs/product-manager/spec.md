@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 9 done, phase 10 proposed**. Phases wait for
+Status: **phase 9 done, phase 10 begun**. Phases wait for
 confirmation.
 
 ## Goal
@@ -251,8 +251,12 @@ Only the main package knows the UI, so the rest is tested without a display.
   open parts, the decision log.
 - [x] **Phase 9: Iterations planned.** The agent proposes them; each is
   planned and its decisions settled. Still read-only.
-- [ ] **Phase 10: Iterations built.** Building, stopping to ask, the report,
-  the check for unapproved decisions; commit and push.
+- [ ] **Phase 10: Iterations built.** A settled plan is built in the mode chosen,
+  manual, accepting edits or auto, and stops to ask.
+- [ ] **Phase 11: The work reviewed.** The report, the changes in the code, the
+  check for decisions no one approved; accepted or sent back.
+- [ ] **Phase 12: The work kept.** Commit, merge and push, each when asked; the
+  spec updated, the next iteration begun.
 
 Phases 1 to 8 are a complete tool for writing specs.
 
@@ -460,10 +464,73 @@ works from the description to the build.
 - Not in it: building, so a settled plan leads nowhere yet.
 - The project's file is version 8.
 
+### Phases 10 to 12, as agreed
+The app is a window on Claude Code, or on the agent the user
+has, and not a second set of rules beside it: what the agent may do in a build
+is what its own modes and settings say.
+
+**The modes are the agent's own**
+- **Manual:** it asks before it changes a file or runs a command. The question
+  shows as a card, with the change or the exact command: allow, always allow
+  this, or say no and why.
+- **Accept edits:** files are changed without asking, the rest is asked for.
+- **Auto:** Claude Code judges each action itself, and asks or refuses where it
+  sees a danger.
+- The mode shows by the build at all times and is chosen there. A new project
+  begins in manual. Skipping all checks isn't offered.
+- The user's and the project's Claude Code settings apply as in a terminal:
+  what is always allowed or refused, instructions, hooks. The runs that only
+  answer and plan stay read-only as they are.
+- Another agent brings its own modes: `agent/` says which there are, and the
+  window shows those.
+
+**A mode is about actions, not about the product**
+- Auto lets the agent work without asking for each step. It doesn't let it
+  choose for the product manager. In every mode it is told to ask when the plan
+  doesn't settle something, and that question comes as a card and waits.
+- Being told isn't being unable: that is what the check below is for, and it
+  matters most in auto.
+
+**Where it works**
+- Chosen when a build begins: in a git worktree of its own, on a branch named
+  by the iteration, or in the application's folder as Claude Code does.
+- The worktree begins from the last commit, so what isn't committed is neither
+  seen nor lost. The app says when there is such work.
+- Stop is always there. What was done stays, to go on from.
+
+**Tried on 2026-12-28,** with Claude Code 2.1.358 on made-up files, answered by
+a script in the app's place:
+- Its questions reach the app in manual and in auto, and the answer is used.
+- In manual, each edit and command waited for a yes, and a no was respected
+  with its reason.
+- In auto, the same edits and commands ran unasked. One deleted a file that was
+  never committed, as it was told to. That is why a worktree is proposed first.
+- Not tried: changing mode in the middle of a build, going on with one after
+  the app was closed, and what auto refuses.
+
+**The review**
+- **What the app knows by itself:** the files changed, the changes, new
+  libraries, and how the checks went. The agent's word isn't taken for these.
+- **What the agent says,** as parts: what was built, what differs from the plan,
+  what to try.
+- **The check for unapproved decisions:** another run, read-only and without the
+  builder's account, compares the changes with the plan and the decision log.
+  What it finds is a decision to accept, or object to and send back. It can miss
+  some, so the changes are always there to read.
+- Accepting the iteration takes every such decision being settled.
+
+**Keeping it**
+- **Commit** shows the message and the files first. **Merge** takes the branch
+  into the one it began from, and stops at a conflict, changing nothing.
+  **Push** names the remote and the branch, and is never part of another step.
+- The spec's file is written anew and goes in the same commit.
+
 ## Open questions
-1. During a build, how far is the agent let loose: editing files and running
-   the commands the project allows, on a branch of its own (proposed), or
-   asking before each command?
+None now.
+
+Settled when phase 10 began, as proposed: a new project builds in manual mode;
+a build works in a worktree unless the application's folder is chosen; and
+building, reviewing and keeping are three phases.
 
 Settled when phase 2 began, as proposed: the spec goes to the target
 repository and the working state to the user's data folder; changes go in
@@ -486,3 +553,6 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: phase 7 built, what goes along with a question added to it.
 - 2026-12-28: phase 8 built; documents picked for a question, asked for then, added to it.
 - 2026-12-28: phase 9 built; the right-click menu and folders first added.
+- 2026-12-28: phase 10 proposed as three, building, reviewing and keeping.
+- 2026-12-28: the proposal changed: the agent's own modes, as Claude Code has
+  them, in place of limits of the app's.
