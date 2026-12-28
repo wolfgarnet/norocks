@@ -256,10 +256,11 @@ func (page *buildPage) makeBeginning() {
 			say(sentence(counted(count, "file"))+" not committed there: what the agent changes in them can't be told from yours, or taken back alone.", theme.Risk)
 		}
 	}
-	say("Your Claude Code settings apply, and those in the app's folder, as in a terminal.", theme.Dim)
+	say("With the account in "+shortPath(app.agent().Folder())+". Its Claude Code settings apply, and those in the app's folder, as in a terminal.", theme.Dim)
 	box.AddChild(app.flow(&page.inside,
 		app.button("Build it", "", theme.Accent, theme.OnKind, func() { app.startBuild(page.iteration, copied) }),
 		app.kit.FlatButton("The plan", "", func() { app.showScope(page.iteration) }),
+		app.kit.FlatButton("Another account…", "The project's settings (Ctrl+,)", func() { app.show(onSettings) }),
 	))
 }
 

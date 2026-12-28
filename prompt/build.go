@@ -28,6 +28,16 @@ Build the iteration with the id ` + id + `, and only that one. Its plan is the p
 `
 }
 
+// TakeOver asks for a build to be gone on with by one who wasn't there
+// before.
+func TakeOver(project Project, id string, said string) string {
+	asked := project.write() + "\nAnother agent began to build the iteration with the id " + id + ", and you take over. This is the plan as it is now. See what has been done in the files first, and go on from there.\n"
+	if strings.TrimSpace(said) == "" {
+		return asked
+	}
+	return asked + "The product manager says, about what is built:\n\n" + quoted(said)
+}
+
 // GoOn asks for a build that ended to be gone on with. The plan is told
 // again, as it may have changed.
 func GoOn(project Project, id string, said string) string {

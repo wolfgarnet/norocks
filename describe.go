@@ -79,7 +79,7 @@ func (page *describePage) rebuild() {
 		app.button("Fill in an example", "", app.palette.Button, app.palette.Text, page.useExample),
 	)
 	if !app.demo {
-		title.AddChild(app.wrapped(app.kit, app.readsText(), app.palette.Text, &page.width), app.flow(&page.width, app.folderButtons()...),
+		title.AddChild(app.wrapped(app.kit, app.readsText(), app.palette.Text, &page.width), app.flow(&page.width, append(app.folderButtons(), app.kit.FlatButton("Settings…", "The account, the program and the model for this project (Ctrl+,)", func() { app.show(onSettings) }))...),
 			app.wrapped(app.kit, "Documents that go with everything you ask, as notes, rules or a brief", app.palette.Dim, &page.width), app.flow(&page.width, app.documentButtons()...))
 	}
 	page.container.AddChild(title, app.flow(&page.width, starters...), page.editor, actions)

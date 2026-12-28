@@ -87,7 +87,7 @@ func (app *app) start(request agent.Request, materials []material.Material) (*as
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &asking{
-		events: agent.Run(ctx, app.settings.Agent.Run(), folder, request), cancel: cancel, started: app.now(),
+		events: agent.Run(ctx, app.agent(), folder, request), cancel: cancel, started: app.now(),
 	}, nil
 }
 
@@ -366,7 +366,7 @@ func (app *app) finishRound(last agent.Event) {
 func (app *app) explain(err error) string {
 	text := sentence(err.Error())
 	if errors.Is(err, agent.ErrNotFound) {
-		text += ". Install Claude Code, or name the program in " + app.settingsPath
+		text += ". Install Claude Code, or choose the program in the project's settings (Ctrl+,), or for all projects in " + app.settingsPath
 	}
 	return text
 }

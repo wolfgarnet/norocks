@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 10
+const version = 11
 
 const fileName = "project.json"
 
@@ -63,8 +63,21 @@ type Project struct {
 	// agent does in one without asking, "" for its asking for everything.
 	Builds []*build.Build `json:"builds,omitempty"`
 	Mode   string         `json:"mode,omitempty"`
+	// Agent is how the agent is run for this project, over the app's
+	// settings.
+	Agent Agent `json:"agent,omitzero"`
 	// Answers are what was asked outside the spec, the oldest first.
 	Answers []*question.Answer `json:"answers,omitempty"`
+}
+
+// Agent is what a project says of the agent. What is "" is as the app's
+// settings have it.
+type Agent struct {
+	// Account is the folder of the account it is signed in with.
+	Account string `json:"account,omitempty"`
+	// Program is the agent's program, a path or a name.
+	Program string `json:"program,omitempty"`
+	Model   string `json:"model,omitempty"`
 }
 
 // Written is a spec in the application's folder.

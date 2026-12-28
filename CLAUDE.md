@@ -39,6 +39,7 @@ specify.go   the Specify page: the parts beside the spec, what is written
 iterate.go   the same page on the iterations and their plans
 building.go  a build under way: starting, answering, stopping, going on
 buildpage.go the Build page
+settings.go  the Settings page: account, program and model of the project
 review.go    the review of a build: the check, sending back, accepting
 card.go      a part's card, its actions, what can be asked about it
 keys.go      keys, menus and the help page's text
@@ -87,6 +88,8 @@ docs/        living specs
 - Projects are in `$XDG_DATA_HOME/productmanager/projects/` (else
   `~/.local/share/`), the user's alone (`0600`): they say what is planned.
 - Settings are in `os.UserConfigDir()/productmanager/settings.json`.
+  A project's own (account, program, model) are in its file, over those:
+  run the agent with `app.agent()`.
 - Question templates are in `questions.json` beside the settings.
 - Outside a build, the agent reads files only in the application's folder,
   connected by the user, and only through `--restricted`. Every request goes

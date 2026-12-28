@@ -31,6 +31,9 @@ type Settings struct {
 	// Environment are variables set for the agent. A value may start with
 	// ~/ and name other variables as $NAME.
 	Environment map[string]string
+	// Account is the folder of the account to use, over what the variables
+	// say; "" goes by them.
+	Account string
 }
 
 // Request is one thing asked. It stands alone: no session is kept, as the
@@ -110,7 +113,16 @@ func (settings Settings) environment() []string {
 		}
 		environment = append(environment, name+"="+value)
 	}
-	return environment
+	if settings.Account == "" {
+		return environment
+	}
+	environment = slices.DeleteFunc(environment, func(each string) bool { return strings.HasPrefix(each, accountVariable+"=") })
+	if filepath.Clean(settings.Account) == usualAccount() {
+		// Named, it isn't the same to Claude Code: part of what belongs to
+		// the usual account lies outside its folder.
+		return environment
+	}
+	return append(environment, accountVariable+"="+settings.Account)
 }
 
 // Run asks the agent, started in the request's folder, or in directory when

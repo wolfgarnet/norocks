@@ -86,6 +86,8 @@ func (app *app) keys(typing bool) {
 		app.showBuild("")
 	case keys.ControlPressed(ebiten.KeyDigit8):
 		app.showReview("")
+	case keys.ControlPressed(ebiten.KeyComma) && !app.demo:
+		app.show(onSettings)
 	case keys.ControlPressed(ebiten.KeyF) && app.page == onCode:
 		app.focusSoon(app.browser.find)
 	case keys.ControlPressed(ebiten.KeyR):
@@ -161,6 +163,7 @@ func (app *app) menuList() []menu.Menu {
 			action("New project", "Ctrl+N", app.newProject),
 			{Name: "Open", Items: app.openItems()},
 			action("Rename…", "", app.rename),
+			action("Settings…", "Ctrl+,", func() { app.show(onSettings) }),
 			menu.Separator,
 			action("The app's code…", "", app.chooseFolder),
 			action("A folder for a new app…", "", app.newFolder),

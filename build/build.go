@@ -4,6 +4,7 @@
 package build
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -50,8 +51,11 @@ type Build struct {
 	Base string `json:"base"`
 	Mode string `json:"mode"`
 	// Session names the agent's conversation; Begun says it knows it.
-	Session string    `json:"session"`
-	Begun   bool      `json:"begun,omitempty"`
+	Session string `json:"session"`
+	Begun   bool   `json:"begun,omitempty"`
+	// Account is the folder of the account the conversation is kept in, ""
+	// when it isn't known.
+	Account string    `json:"account,omitempty"`
 	Started time.Time `json:"started"`
 	Log     []Entry   `json:"log,omitempty"`
 	// Ended says the agent ended its last turn by itself, rather than being
@@ -65,6 +69,11 @@ type Build struct {
 	// Print then.
 	Approved time.Time `json:"approved,omitzero"`
 	Kept     string    `json:"kept,omitempty"`
+}
+
+// Worked says the agent has done something in it.
+func (build *Build) Worked() bool {
+	return slices.ContainsFunc(build.Log, func(each Entry) bool { return each.Kind == Did })
 }
 
 // LastSaid is the last the agent said, "" for nothing since it was last

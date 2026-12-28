@@ -111,7 +111,7 @@ func (app *app) startBuild(id string, copied bool) {
 	}
 	made := &build.Build{
 		Iteration: id, Source: app.project.Folder, Folder: app.project.Folder, Base: state.Head,
-		Mode: app.mode(), Session: sessionID(), Started: app.now(),
+		Mode: app.mode(), Session: sessionID(), Started: app.now(), Account: app.agent().Folder(),
 	}
 	if copied {
 		tree, inside, branch, err := build.Copy(app.project.Folder, cutName(folderName(app.board.Find(id).Title)))
@@ -152,12 +152,26 @@ func (app *app) goOn(made *build.Build, said string) bool {
 		app.window.Notices.Notify(problem)
 		return false
 	}
+	account := app.agent().Folder()
+	moved := made.Begun && made.Account != "" && made.Account != account
+	if moved {
+		// The conversation is kept in the other account, where this one
+		// can't reach it.
+		made.Session, made.Begun = sessionID(), false
+	}
+	made.Account = account
 	text := prompt.GoOn(app.toldToBuild(made.Iteration), made.Iteration, said)
 	if !made.Begun {
 		text = prompt.Build(app.toldToBuild(made.Iteration), made.Iteration)
+		if said != "" || made.Worked() {
+			text = prompt.TakeOver(app.toldToBuild(made.Iteration), made.Iteration, said)
+		}
 	}
 	if said == "" {
 		said = "Go on"
+	}
+	if moved {
+		said += "\n(With the account in " + shortPath(account) + ": it begins a new conversation, told the plan and shown the files.)"
 	}
 	made.Add(build.Entry{Kind: build.You, Text: said, When: app.now()})
 	return app.work(made, text)
@@ -166,7 +180,7 @@ func (app *app) goOn(made *build.Build, said string) bool {
 func (app *app) work(made *build.Build, said string) bool {
 	made.Ended = false
 	made.Approved, made.Kept = time.Time{}, "" // it was for the work as it was
-	session, err := agent.Begin(app.settings.Agent.Run(), agent.Work{
+	session, err := agent.Begin(app.agent(), agent.Work{
 		Folder: made.Folder, Mode: made.Mode, Session: made.Session, Resume: made.Begun, Rules: prompt.BuildRules, Said: said,
 	})
 	if err != nil {

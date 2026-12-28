@@ -66,6 +66,8 @@ const (
 	onReady
 	// onBuild is an iteration being built.
 	onBuild
+	// onSettings is what is chosen for the project.
+	onSettings
 )
 
 // app is the window and the project it shows.
@@ -101,6 +103,7 @@ type app struct {
 	reader *reader
 	ready  *readyPage
 	works  *buildPage
+	setup  *settingsPage
 	// working is the build under way; nil for none.
 	working *working
 	// examined is the work last looked at in a review.
@@ -239,6 +242,7 @@ func newApp(given options) (*app, error) {
 	result.editing = newTemplatesPage(result)
 	result.browser, result.ready = newCodePage(result), newReadyPage(result)
 	result.works = newBuildPage(result)
+	result.setup = newSettingsPage(result)
 	result.box, result.reader = &askBox{app: result}, &reader{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
@@ -316,6 +320,9 @@ func (app *app) show(page page) {
 	case onBuild:
 		app.works.look()
 		app.body.AddChild(app.works.container)
+	case onSettings:
+		app.setup.look()
+		app.body.AddChild(app.setup.container)
 	}
 	app.refresh()
 }
@@ -329,6 +336,7 @@ func (app *app) refresh() {
 	app.browser.rebuild()
 	app.ready.rebuild()
 	app.works.rebuild()
+	app.setup.rebuild()
 	app.talk.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
@@ -457,6 +465,7 @@ func (app *app) poll() {
 	app.browser.poll()
 	app.pollBuild()
 	app.works.poll()
+	app.setup.poll()
 }
 
 // focusSoon gives an editor the keys once the key that opened it has been

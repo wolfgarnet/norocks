@@ -586,6 +586,27 @@ a script in the app's place:
   seconds, and more. It is no proof that it finds all.
 - The project's file is version 10.
 
+### Settings for a project, as built
+Asked for before phase 12.
+
+- **The Settings page** (Ctrl+,) is for the project on show: the Claude account,
+  the agent's program, the model, the mode builds begin in, the name and the
+  folder. What isn't chosen is as in the app's own settings file.
+- **An account** is the folder Claude Code keeps it in (`CLAUDE_CONFIG_DIR`).
+  Those in the home folder, `~/.claude` and `~/.claude-…`, are listed, and
+  another can be picked. The program is asked who is signed in to each. The
+  project keeps the folder, not who it is.
+- `~/.claude` is chosen by leaving the variable out, as Claude Code keeps part
+  of the usual account outside that folder.
+- **Signing in** is done in a terminal: the page gives the command.
+- **The program** is a file picked, or a name or path written. It has to be
+  Claude Code, or take the same arguments.
+- A change counts from the next thing asked. What runs goes on as it began.
+- **A build moved to another account** begins a new conversation, as the old one
+  is kept in the account it was with. The agent is told the plan and that it
+  takes over, and what it needs of the rest it sees in the files.
+- The project's file is version 11.
+
 ## Open questions
 None now.
 
@@ -619,3 +640,4 @@ rounds and explanations at once; Claude only to begin with.
   them, in place of limits of the app's.
 - 2026-12-28: phase 10 built.
 - 2026-12-28: phase 11 built.
+- 2026-12-28: settings for a project: account, program and model.
