@@ -197,6 +197,11 @@ func (app *app) pollAgent() {
 		}
 	}
 	for id, run := range app.answering {
+		if answer := app.answer(id); answer != nil && answer.MakesParts() && !app.settling() {
+			// What it brings goes among the parts, which a round is at.
+			app.asked.showProgress(id, "Waiting for the round to finish…")
+			continue
+		}
 		if last, ended := run.poll(); ended {
 			app.finishAnswer(run, last)
 		} else {

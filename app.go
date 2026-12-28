@@ -59,6 +59,8 @@ const (
 	// the questions themselves, to change.
 	onQuestions
 	onTemplates
+	// onCode shows the application's code, to ask about.
+	onCode
 )
 
 // app is the window and the project it shows.
@@ -84,6 +86,7 @@ type app struct {
 	specify  *specifyPage
 	asked    *questionsPage
 	editing  *templatesPage
+	browser  *codePage
 	page     page
 
 	forms  *form.Modal
@@ -218,6 +221,7 @@ func newApp(given options) (*app, error) {
 	result.describe = newDescribePage(result)
 	result.asked = newQuestionsPage(result)
 	result.editing = newTemplatesPage(result)
+	result.browser = newCodePage(result)
 	result.box = &askBox{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
@@ -237,6 +241,7 @@ func newApp(given options) (*app, error) {
 	result.window.AddOpener(result.keys)
 	result.window.AddPoll(result.poll)
 	result.steps.Register(result.window)
+	result.browser.register(result.window)
 	if !result.demo {
 		result.list()
 		if len(result.projects) > 0 {
@@ -269,6 +274,9 @@ func (app *app) settling() bool { return app.asking == nil && app.hidden == 0 }
 func (app *app) show(page page) {
 	app.leaveEditors()
 	app.editing.collect()
+	if app.page == onCode && page != onCode {
+		app.browser.leave()
+	}
 	app.page = page
 	app.body.RemoveChildren()
 	switch page {
@@ -282,6 +290,9 @@ func (app *app) show(page page) {
 	case onTemplates:
 		app.editing.rebuild()
 		app.body.AddChild(app.editing.container)
+	case onCode:
+		app.browser.enter()
+		app.body.AddChild(app.browser.container)
 	}
 	app.refresh()
 }
@@ -292,6 +303,7 @@ func (app *app) refresh() {
 	app.strip.AddChild(app.makeStrip(), app.makeQuick())
 	app.specify.rebuild()
 	app.asked.rebuild()
+	app.browser.rebuild()
 	app.talk.rebuild()
 	app.menus.SetMenus(app.menuList())
 	app.window.SetTitle(app.project.Name() + " — Product manager")
@@ -327,6 +339,7 @@ func (app *app) switchTheme() {
 	}
 	app.describe.rebuild()
 	app.specify.document.Restyle()
+	app.browser.restyle()
 	app.editing.collect()
 	app.editing.rebuild()
 	app.refresh()
@@ -397,6 +410,7 @@ func (app *app) poll() {
 	app.specify.poll()
 	app.asked.poll()
 	app.editing.poll()
+	app.browser.poll()
 }
 
 // focusSoon gives an editor the keys once the key that opened it has been
@@ -412,6 +426,9 @@ func (app *app) focused() *editor.Editor {
 	}
 	if app.box.editor != nil && app.box.editor.IsFocused() {
 		return app.box.editor
+	}
+	if app.browser.find.IsFocused() {
+		return app.browser.find
 	}
 	for _, each := range app.talk.editors() {
 		if each.IsFocused() {
@@ -447,7 +464,7 @@ func (app *app) escape() bool {
 		app.leaveEditors()
 		return true
 	}
-	return false
+	return app.page == onCode && app.browser.stopFinding()
 }
 
 // makeStrip is the project's steps, the one shown lit; the iterations are

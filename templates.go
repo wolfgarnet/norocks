@@ -135,12 +135,12 @@ func (page *templatesPage) rebuild() {
 	page.title, page.input, page.instructions, page.followUps = nil, nil, nil, nil
 
 	for _, group := range []struct {
-		name      string
-		aboutPart bool
-	}{{"On their own", false}, {"About a part: the Explain list", true}} {
+		name  string
+		group question.Group
+	}{{"On their own", question.Alone}, {"About a part: the Explain list", question.OnPart}, {"About code: the buttons over it", question.OnCode}} {
 		page.list.AddChild(app.wrapped(app.kit, group.name, theme.Dim, &page.narrow))
 		for _, each := range list.Templates {
-			if each.AboutPart != group.aboutPart {
+			if each.Group() != group.group {
 				continue
 			}
 			fill, ink := theme.Button, theme.Text
@@ -152,7 +152,7 @@ func (page *templatesPage) rebuild() {
 			page.list.AddChild(app.flow(&page.narrow, button))
 		}
 		page.list.AddChild(app.flow(&page.narrow, app.kit.FlatButton("+ Add", "", page.again(func() {
-			page.picked = list.Add(group.aboutPart).ID
+			page.picked = list.Add(group.group).ID
 		}))))
 	}
 	page.list.AddChild(app.flow(&page.narrow, app.kit.FlatButton("Bring back the first ones", "Adds those the app came with that are gone; yours stay", page.again(func() {
@@ -190,7 +190,7 @@ func (page *templatesPage) makeFields(shown *question.Template) {
 
 	page.title = field("Title, as its button says it", shown.Title, "Explain error", 1)
 	inputLabel := "What its box asks for"
-	if shown.AboutPart {
+	if shown.Group() != question.Alone {
 		inputLabel += "; empty asks at once"
 	}
 	page.input = field(inputLabel, shown.Input, "Paste the error", 3)
@@ -208,8 +208,25 @@ func (page *templatesPage) makeFields(shown *question.Template) {
 		page.followUps = field("What to offer after the answer, one a line", strings.Join(shown.FollowUps, "\n"), "How severe is it?\nHow do we solve it?", 8)
 	}
 
+	if shown.AboutCode {
+		page.fields.AddChild(app.wrapped(app.kit, "What comes of it", theme.Dim, &page.width))
+		var makes []widget.PreferredSizeLocateableWidget
+		for _, each := range []struct {
+			label  string
+			tip    string
+			making question.Making
+		}{
+			{"An answer", "In sections, on the answers page", question.Answers},
+			{"Changes to settle", "Decisions in the spec; nothing in the code changes", question.Changes},
+			{"Requirements", "What the code does today, to accept into the spec", question.Requirements},
+		} {
+			makes = append(makes, toggle(each.label, each.tip, shown.Makes == each.making, func() { shown.Makes = each.making }))
+		}
+		page.fields.AddChild(app.flow(&page.width, makes...))
+	}
+
 	var buttons []widget.PreferredSizeLocateableWidget
-	if !shown.AboutPart {
+	if shown.Group() == question.Alone {
 		buttons = append(buttons, toggle("Starred", "A button of its own at the top", shown.Starred, func() { shown.Starred = !shown.Starred }))
 	}
 	buttons = append(buttons,
@@ -220,7 +237,7 @@ func (page *templatesPage) makeFields(shown *question.Template) {
 			}, page.again(func() { app.questions.Remove(shown.ID) }))
 		}),
 	)
-	if !shown.AboutPart {
+	if shown.Group() == question.Alone {
 		buttons = append(buttons, app.button("Try it…", "", theme.Accent, theme.OnKind, func() {
 			page.collect()
 			app.askQuestion(shown)
@@ -248,7 +265,7 @@ func flipKind(template *question.Template, kind part.Kind) {
 func moveUp(list *question.List, template *question.Template) {
 	at := slices.Index(list.Templates, template)
 	for above := at - 1; above >= 0; above-- {
-		if list.Templates[above].AboutPart == template.AboutPart {
+		if list.Templates[above].Group() == template.Group() {
 			list.Templates[at], list.Templates[above] = list.Templates[above], list.Templates[at]
 			return
 		}

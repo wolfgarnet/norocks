@@ -42,11 +42,12 @@ func Question(answer *question.Answer, description string, spec string, folder s
 		Description string   `json:"application,omitempty"`
 		Spec        string   `json:"spec,omitempty"`
 		Kind        string   `json:"kind_of_question"`
+		Code        *code    `json:"about_this_code,omitempty"`
 		How         string   `json:"how_to_answer,omitempty"`
 		Before      []turn   `json:"conversation_so_far,omitempty"`
 		Asked       string   `json:"asked_now"`
 		Offered     []string `json:"follow_ups_already_offered,omitempty"`
-	}{strings.TrimSpace(description), strings.TrimSpace(spec), answer.Title, strings.TrimSpace(answer.Instructions), before, answer.Last().Asked, answer.Next()}, "", " ")
+	}{strings.TrimSpace(description), strings.TrimSpace(spec), answer.Title, codeOf(answer.About), strings.TrimSpace(answer.Instructions), before, answer.Last().Asked, answer.Next()}, "", " ")
 	if err != nil {
 		// Strings of our own: it can't fail.
 		panic(fmt.Errorf("writing a question for the agent: %w", err))

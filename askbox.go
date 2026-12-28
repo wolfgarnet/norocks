@@ -29,6 +29,8 @@ type boxed struct {
 	text  string
 	// reads says the agent looks in the project's folder to answer.
 	reads bool
+	// optional says nothing need be written.
+	optional bool
 }
 
 // askBox is a box over the window to write or paste a question in.
@@ -124,7 +126,7 @@ func (box *askBox) update() {
 
 func (box *askBox) submit() {
 	text := strings.TrimSpace(box.editor.GetText())
-	if text == "" {
+	if text == "" && !box.asks.optional {
 		box.problem = "Write or paste something first."
 		box.build()
 		box.app.focusSoon(box.editor)

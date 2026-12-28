@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -64,7 +65,15 @@ var ErrNotFound = errors.New("the agent's program was not found")
 
 // unread are the files kept from the agent in a folder it may read: they
 // tend to hold secrets, and what it reads is sent to its provider.
-var unread = []string{"Read(**/.env)", "Read(**/.env.*)", "Read(**/*.pem)", "Read(**/*.key)", "Read(**/id_rsa*)", "Read(**/id_ed25519*)"}
+var unread = []string{".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_ed25519*"}
+
+// Unread says a file is kept from the agent, by its name.
+func Unread(name string) bool {
+	return slices.ContainsFunc(unread, func(pattern string) bool {
+		matches, err := path.Match(pattern, strings.ToLower(path.Base(name)))
+		return err == nil && matches
+	})
+}
 
 // arguments are the command line for a request. The agent loads none of the
 // user's hooks, plugins or instructions, and has no tools, or with a folder
@@ -81,7 +90,9 @@ func (settings Settings) arguments(request Request) []string {
 		arguments = append(arguments, "--tools", "")
 	} else {
 		arguments = append(arguments, "--restricted", "--tools", "Read,Grep,Glob", "--disallowedTools")
-		arguments = append(arguments, unread...)
+		for _, pattern := range unread {
+			arguments = append(arguments, "Read(**/"+pattern+")")
+		}
 	}
 	if settings.Model != "" {
 		arguments = append(arguments, "--model", settings.Model)

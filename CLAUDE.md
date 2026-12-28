@@ -28,6 +28,7 @@ questions.go quick questions: the row at the top, asking, the answers page
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
 templates.go the page where the questions are changed
+browse.go    the Code page: the files, the one picked, asking about it
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
 card.go      a part's card, its actions, what can be asked about it
@@ -39,6 +40,7 @@ part/        parts, what can be done with them, the spec from them; no UI
 question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
+codebase/    lists and reads the application's files; no UI
 prompt/      what the agent is asked, and its reply read into parts
 project/     projects on disk
 config/      the user's settings file
@@ -74,6 +76,8 @@ docs/        living specs
 - Question templates are in `questions.json` beside the settings.
 - The agent reads files only in the application's folder, connected by the
   user, and only through `--restricted`. Every request goes with it.
+- Files that tend to hold secrets (`agent.Unread`) are kept from the agent
+  and from the Code page alike.
 - What the user wrote goes to the agent on standard input, never in its
   arguments, which others on the computer can read.
 

@@ -31,6 +31,13 @@ var keySections = []help.Section{
 		{Key: "Enter, k", Does: "on a change proposed: use it, or keep the part as it is"},
 		{Key: "Ctrl+Z, Ctrl+Y", Does: "undo and redo, back to the last reply"},
 	}},
+	{Name: "Code", Keys: []help.Key{
+		{Key: "Click, drag", Does: "pick lines to ask about; Shift goes on from where they began"},
+		{Key: "Right click", Does: "what can be asked about them"},
+		{Key: "Ctrl+F", Does: "find in the file; Enter and Shift+Enter go on and back"},
+		{Key: "/", Does: "filter the files"},
+		{Key: "Ctrl+C", Does: "copy the lines picked"},
+	}},
 	{Name: "Writing", Keys: []help.Key{
 		{Key: "Enter", Does: "take what was written on a part"},
 		{Key: "Shift+Enter", Does: "a new line"},
@@ -38,7 +45,7 @@ var keySections = []help.Section{
 	}},
 	{Name: "Window", Keys: []help.Key{
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
-		{Key: "Ctrl+1, 2, 3", Does: "Describe, Specify, the answers to your questions"},
+		{Key: "Ctrl+1, 2, 3, 4", Does: "Describe, Specify, the answers to your questions, the code"},
 		{Key: "Alt+1 to Alt+9", Does: "the starred questions, in order"},
 		{Key: "Ctrl+N", Does: "new project; the one on show is kept"},
 		{Key: "Ctrl+T", Does: "switch between light and dark"},
@@ -67,6 +74,10 @@ func (app *app) keys(typing bool) {
 		app.show(onSpecify)
 	case keys.ControlPressed(ebiten.KeyDigit3):
 		app.show(onQuestions)
+	case keys.ControlPressed(ebiten.KeyDigit4):
+		app.show(onCode)
+	case keys.ControlPressed(ebiten.KeyF) && app.page == onCode:
+		app.focusSoon(app.browser.find)
 	case keys.ControlPressed(ebiten.KeyT):
 		app.switchTheme()
 	case keys.ControlPressed(ebiten.KeyN) && !app.demo:
@@ -150,6 +161,7 @@ func (app *app) menuList() []menu.Menu {
 			action("Describe", "Ctrl+1", func() { app.show(onDescribe) }),
 			action("Specify", "Ctrl+2", func() { app.show(onSpecify) }),
 			action("Answers", "Ctrl+3", func() { app.show(onQuestions) }),
+			action("Code", "Ctrl+4", func() { app.show(onCode) }),
 			menu.Separator,
 			action("Switch theme", "Ctrl+T", app.switchTheme),
 		}},

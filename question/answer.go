@@ -72,7 +72,15 @@ type Answer struct {
 	FollowUps    []string  `json:"follow_ups,omitempty"`
 	Asked        time.Time `json:"asked"`
 	Turns        []Turn    `json:"turns"`
+	// About is the code it was asked about, nil for none, and Makes what
+	// was to come of the first turn.
+	About *Place `json:"about,omitempty"`
+	Makes Making `json:"makes,omitempty"`
 }
+
+// MakesParts says the last turn brings parts for the spec: only the first
+// does, what follows it are answers.
+func (answer *Answer) MakesParts() bool { return answer.Makes != Answers && len(answer.Turns) == 1 }
 
 // Ask begins an answer: what was written in a template's box.
 func Ask(answers []*Answer, template *Template, input string, now time.Time) *Answer {

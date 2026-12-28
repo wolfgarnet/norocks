@@ -117,6 +117,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	clear(app.unanswered)
 	app.asked.reset()
 	app.talk.reset()
+	app.browser.reset()
 	for _, answer := range opened.Answers {
 		for _, turn := range answer.Turns {
 			for index := range turn.Sections {

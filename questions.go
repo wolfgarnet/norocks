@@ -94,6 +94,13 @@ func (app *app) makeQuick() *widget.Container {
 		app.popup.Open(app.questionItems(), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
 	})
 	quick = append(quick, more)
+	if app.project.Folder != "" {
+		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
+		if app.page == onCode {
+			fill, ink = theme.Accent, theme.OnKind
+		}
+		quick = append(quick, app.button("Code", "Read the code, and ask about what you pick in it (Ctrl+4)", fill, ink, func() { app.show(onCode) }))
+	}
 	if count := len(app.project.Answers); count > 0 {
 		label := "Answers · " + fmt.Sprint(count)
 		if len(app.answering) > 0 {
@@ -194,6 +201,9 @@ func (app *app) useFolder(path string) {
 		app.focusSoon(app.box.editor)
 	}
 	app.describe.rebuild()
+	if app.page == onCode {
+		app.browser.enter()
+	}
 	app.refresh()
 }
 
@@ -228,12 +238,38 @@ func (app *app) askQuestion(template *question.Template) {
 		text = "What is it about?"
 	}
 	app.box.open(boxed{title: template.Name(), text: text, reads: true}, func(input string) {
-		asked := question.Ask(app.project.Answers, template, input, app.now())
-		app.project.Answers = append(app.project.Answers, asked)
-		app.asked.pick(asked.ID)
-		app.show(onQuestions)
-		app.askOrKeep(asked)
+		app.ask(question.Ask(app.project.Answers, template, input, app.now()))
 	})
+}
+
+// ask shows a new answer, and asks for it.
+func (app *app) ask(asked *question.Answer) {
+	app.project.Answers = append(app.project.Answers, asked)
+	app.asked.pick(asked.ID)
+	app.show(onQuestions)
+	app.askOrKeep(asked)
+}
+
+// askCode asks a template, or with none the user's own question, about
+// code.
+func (app *app) askCode(template *question.Template, place question.Place) {
+	own := template == nil
+	if own {
+		template = &question.Template{Title: "About the code", Input: "What do you want to know about it?", FollowUps: []string{"Explain it more simply"}}
+	}
+	send := func(input string) {
+		if input == "" {
+			input = template.Name()
+		}
+		asked := question.Ask(app.project.Answers, template, input, app.now())
+		asked.About, asked.Makes = &place, template.Makes
+		app.ask(asked)
+	}
+	if template.Input == "" {
+		send("")
+		return
+	}
+	app.box.open(boxed{title: template.Name() + ": " + place.String(), text: template.Input, reads: true, optional: !own}, send)
 }
 
 // followUp asks more about an answer.
@@ -266,7 +302,11 @@ func (app *app) runQuestion(answer *question.Answer) {
 		app.refresh()
 		return
 	}
-	started, err := app.start(prompt.Question(answer, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder))
+	request := prompt.Question(answer, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder)
+	if answer.MakesParts() {
+		request = prompt.FromCode(app.told(), answer)
+	}
+	started, err := app.start(request)
 	if err != nil {
 		app.unanswered[answer.ID] = sentence(err.Error())
 	} else {
@@ -296,18 +336,51 @@ func (app *app) finishAnswer(run *asking, last agent.Event) {
 		return
 	}
 	sections, next, err := []question.Section(nil), []string(nil), last.Err
-	if err == nil {
+	switch {
+	case err != nil:
+	case answer.MakesParts():
+		sections, err = app.takeMade(answer, last)
+	default:
 		sections, next, err = prompt.ReadQuestion(last)
 	}
 	if err != nil {
 		app.unanswered[run.id] = app.explain(err)
 	} else {
 		answer.Last().Sections, answer.Last().FollowUps = sections, next
-		if app.page != onQuestions {
+		if app.page != onQuestions && !answer.MakesParts() {
 			app.window.Notices.Notify("Answered: " + answer.Title)
 		}
 	}
 	app.refresh()
+}
+
+// takeMade puts what came of code on the board, open, to settle as any
+// other part. The answer says the same, each section with its part.
+func (app *app) takeMade(answer *question.Answer, last agent.Event) ([]question.Section, error) {
+	made, words, err := prompt.ReadFromCode(last)
+	if err != nil {
+		return nil, err
+	}
+	if len(made) == 0 {
+		return []question.Section{{Title: "Nothing to add to the spec", Body: words}}, nil
+	}
+	var sections []question.Section
+	err = app.change(answer.Title, func() error {
+		for _, each := range made {
+			app.board.Add(each)
+			body := each.Body
+			if each.Why != "" {
+				body = strings.TrimSpace(body + "\n\n**Why:** " + each.Why)
+			}
+			sections = append(sections, question.Section{Title: each.Title, Body: body, Part: app.board.Parts[len(app.board.Parts)-1].ID})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	app.window.Notices.Notify(counted(len(made), "part") + " to settle in the spec, from " + answer.Title)
+	return sections, nil
 }
 
 // stopAnswer stops a question; it stays, to be asked again.
@@ -532,6 +605,9 @@ func (page *questionsPage) makeName(answer *question.Answer, lit bool) *widget.C
 	case answer.Waiting():
 		state = "No reply"
 	}
+	if answer.About != nil {
+		line = answer.About.String()
+	}
 	box.AddChild(
 		app.wrapped(app.kit, answer.Title, theme.Strong, &page.names),
 		app.wrapped(app.kit, cut(line, 60), theme.Text, &page.names),
@@ -564,6 +640,11 @@ func (page *questionsPage) makeHeader(answer *question.Answer) {
 	}
 	page.header.AddChild(app.wrapped(app.kit, app.readsText(), theme.Dim, &page.bar))
 	buttons := app.folderButtons()
+	if answer != nil && answer.About != nil {
+		buttons = append([]widget.PreferredSizeLocateableWidget{
+			app.button(cut(answer.About.String(), 70), "Shows this code", theme.Button, theme.Text, func() { app.browser.open(*answer.About) }),
+		}, buttons...)
+	}
 	if answer != nil {
 		buttons = append(buttons, app.kit.FlatButton("Remove this answer…", "", func() { app.removeAnswer(answer) }))
 	}

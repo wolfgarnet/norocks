@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 5 done, phase 6 begun**. Phases wait for
+Status: **phase 6 done, phase 7 begun**. Phases wait for
 confirmation.
 
 ## Goal
@@ -126,7 +126,7 @@ ask what the code answers, and says when what is wanted is there already or
 goes against how the application is built. It changes nothing before a build.
 
 ### 11. The code browser
-Asked for on 2026-12-28; not built. A page with the project's files as a tree,
+Asked for on 2026-12-28. A page with the project's files as a tree,
 and the file picked beside it, coloured and to be searched. On a file, a type,
 a function or marked lines:
 
@@ -138,9 +138,8 @@ a function or marked lines:
 - **Make a spec from it:** what the code does today, as requirements to
   accept, so an application with no spec gets one.
 
-The code view, the colouring and finding the unit around a line exist in a
-review tool of ours. What any app could use of them belongs in pixframe, so
-the first step is to move it there.
+The code view, the colouring and finding the unit around a line are
+pixframe's, as any app could use them.
 
 ## The limit of the rule
 An instruction can't guarantee that an agent reports every choice it makes.
@@ -227,7 +226,7 @@ Only the main package knows the UI, so the rest is tested without a display.
 - [x] **Phase 5: Conversations, and the code.** A part discussed in a window of
   its own, and its conclusion taken back. The project connected to its code,
   which the agent reads for everything it is asked.
-- [ ] **Phase 6: Code browser.** The code beside what can be asked about it, by
+- [x] **Phase 6: Code browser.** The code beside what can be asked about it, by
   file, type and function; what is wanted changed goes to the spec.
 - [ ] **Phase 7: What next.** The buttons under every answer: accept what is
   presented, recap, and the template's own.
@@ -337,6 +336,32 @@ works from the description to the build.
   small one took 18 seconds.
 - The project's file is version 4.
 
+### Phase 6, as built
+- **In pixframe:** `syntax` and `syntax/units`, brought from the review tool,
+  and `code`, a small view written for this. The tool's own view is tied to
+  changes and reviews, so it stayed. See pixframe's `docs/code-view/spec.md`.
+- **What is asked about** is picked by clicking. A line stands for the function
+  or type it is in; the line alone, the whole file and all of the code are a
+  click away. Folders can be asked about too.
+- **The questions are templates,** in a third group, "About code". Each says
+  what comes of it: an answer, changes to settle, or requirements. So the
+  user can change what Refactor asks for, and add their own. They are added
+  once to a questions file saved before there were any.
+- **What comes back as parts** goes to the board, open. The answers page keeps
+  the question, with a section for each part and the way to it. Parts that
+  arrive during a round wait for it to end. Follow-ups are answered in words.
+- **The way back to the code** finds lines that have moved by their text, kept
+  with the question (at most 24 KB). Changed since, it says so.
+- **Files** are those git knows or would; without git, all but hidden folders
+  and what others wrote. Links and the files kept from the agent are left
+  out, as what is shown can be asked about. At most 20,000 are listed, and
+  2 MB of one read.
+- Functions and types are listed under Go, TypeScript, JavaScript and CSS
+  files. In others a line stands for the indented block around it.
+- Tried with the real agent on made-up code: 10 to 12 s each. Asked to refactor
+  a function that needed none, it said so and proposed nothing.
+- Not in it: searching all files at once, and seeing the code beside an answer.
+
 ## Open questions
 1. During a build, how far is the agent let loose: editing files and running
    the commands the project allows, on a branch of its own (proposed), or
@@ -359,3 +384,4 @@ rounds and explanations at once; Claude only to begin with.
   browser added as phase 6, and the later phases moved.
 - 2026-12-28: tried by the user up to phase 5: good for a first version. The
   design is left for version 2.
+- 2026-12-28: phase 6 built.

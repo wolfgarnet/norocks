@@ -19,7 +19,7 @@ func TestTheListIsKept(t *testing.T) {
 	assert.Equal(t, Defaults(), list.Templates, "before there is a file")
 
 	list.Remove("skip")
-	added := list.Add(true)
+	added := list.Add(OnPart)
 	added.Title, added.Kinds = "Who pays?", []part.Kind{part.Decision}
 	data, err := list.Encode()
 	require.NoError(t, err)

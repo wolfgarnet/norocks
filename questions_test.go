@@ -164,7 +164,7 @@ func TestEditingTheQuestions(t *testing.T) {
 	press(t, app, app.editing.fields, "Starred")
 	assert.NotNil(t, buttons(app.strip)["Explain a crash"])
 
-	app.editing.again(func() { app.editing.picked = app.questions.Add(true).ID })()
+	app.editing.again(func() { app.editing.picked = app.questions.Add(question.OnPart).ID })()
 	app.editing.title.SetText("Who pays?")
 	app.editing.instructions.SetText("Name one person")
 	for _, kind := range []string{"√ Questions", "√ Risks", "√ Notes", "√ Requirements"} {

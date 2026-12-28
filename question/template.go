@@ -35,6 +35,43 @@ type Template struct {
 	// any when there are none. The others stand alone.
 	AboutPart bool        `json:"about_part,omitempty"`
 	Kinds     []part.Kind `json:"kinds,omitempty"`
+	// AboutCode says it is asked about code picked in the browser, and
+	// Makes what the agent brings back then.
+	AboutCode bool   `json:"about_code,omitempty"`
+	Makes     Making `json:"makes,omitempty"`
+}
+
+// Making is what comes of a question about code besides an answer.
+type Making string
+
+const (
+	// Answers are words alone.
+	Answers Making = ""
+	// Changes are proposed as decisions to settle.
+	Changes Making = "changes"
+	// Requirements say what the code does today, to accept or not.
+	Requirements Making = "requirements"
+)
+
+// Group is where a template is asked.
+type Group int
+
+const (
+	// Alone is on its own, OnPart about a part, OnCode about code.
+	Alone Group = iota
+	OnPart
+	OnCode
+)
+
+// Group is the template's.
+func (template *Template) Group() Group {
+	switch {
+	case template.AboutPart:
+		return OnPart
+	case template.AboutCode:
+		return OnCode
+	}
+	return Alone
 }
 
 // Name is the title, or a stand-in while it has none.
@@ -76,6 +113,33 @@ Present it as: what happened, in one or two plain sentences; the cause, naming t
 		{ID: "explain-simply", Title: "Explain simply", AboutPart: true, Instructions: "Explain it in simple terms, briefly, to someone who isn't technical. An everyday comparison helps."},
 		{ID: "alternatives", Title: "What are the alternatives?", AboutPart: true, Instructions: "Give the real alternatives, with what speaks for and against each, briefly."},
 		{ID: "skip", Title: "What if we skip this?", AboutPart: true, Instructions: "Say what would be lost, what would be gained, and whether it can be added later without much rework."},
+		{
+			ID: "code-explain", Title: "Explain", AboutCode: true,
+			Instructions: "Say what it is for, what goes in and what comes out, and when it runs. Then how it goes about it, step by step, in plain words. Name what calls it.",
+			FollowUps:    []string{"Explain it more simply", "What depends on it?", "Is it tested?"},
+		},
+		{
+			ID: "code-risks", Title: "What can go wrong?", AboutCode: true,
+			Instructions: "Look for what fails, loses data or surprises a user: a section each, the most serious first, with the line and when it happens. Say so when you find nothing.",
+			FollowUps:    []string{"How severe is it?", "How do we solve it?", "Is it tested?"},
+		},
+		{
+			ID: "code-refactor", Title: "Refactor", AboutCode: true, Makes: Changes,
+			Input:        "What bothers you about it? Leave it empty to let the agent look",
+			Instructions: "Look for what makes the code hard to understand or to change: too much in one place, the same thing twice, names that mislead, parts that know too much of each other. What it does must stay the same.",
+			FollowUps:    []string{"What could go wrong?", "How much work is it?", "In what order should they be done?"},
+		},
+		{
+			ID: "code-optimize", Title: "Optimize", AboutCode: true, Makes: Changes,
+			Input:        "What is slow or costly? Leave it empty to let the agent look",
+			Instructions: "Look for work done more often than needed, waiting that could be avoided, and memory held for nothing. Say for each what it costs today, how sure you are, and how to measure it. Leave out what no one would notice.",
+			FollowUps:    []string{"How would we measure it?", "What could go wrong?", "Which matters most?"},
+		},
+		{
+			ID: "code-spec", Title: "Make a spec from it", AboutCode: true, Makes: Requirements,
+			Instructions: "Cover what a user or another program can notice: what it does, its rules and limits, and what happens when something fails.",
+			FollowUps:    []string{"What did you leave out?", "What does it do that seems unintended?"},
+		},
 	}
 }
 
@@ -96,12 +160,17 @@ func (list *List) Find(id string) *Template {
 
 // Alone are the templates that stand alone.
 func (list *List) Alone() []*Template {
-	return list.which(func(each *Template) bool { return !each.AboutPart })
+	return list.which(func(each *Template) bool { return each.Group() == Alone })
 }
 
 // Starred are those with a button at the top.
 func (list *List) Starred() []*Template {
-	return list.which(func(each *Template) bool { return each.Starred && !each.AboutPart })
+	return list.which(func(each *Template) bool { return each.Starred && each.Group() == Alone })
+}
+
+// Code are those to ask about code.
+func (list *List) Code() []*Template {
+	return list.which(func(each *Template) bool { return each.Group() == OnCode })
 }
 
 // For are the templates to ask about a part of a kind.
@@ -119,9 +188,9 @@ func (list *List) which(fits func(each *Template) bool) []*Template {
 	return found
 }
 
-// Add makes an empty template at the end.
-func (list *List) Add(aboutPart bool) *Template {
-	added := &Template{AboutPart: aboutPart}
+// Add makes an empty template at the end, in a group.
+func (list *List) Add(group Group) *Template {
+	added := &Template{AboutPart: group == OnPart, AboutCode: group == OnCode}
 	for number := len(list.Templates) + 1; added.ID == ""; number++ {
 		if id := "question-" + strconv.Itoa(number); list.Find(id) == nil {
 			added.ID = id
@@ -149,8 +218,8 @@ func (list *List) Restore() int {
 	return count
 }
 
-// version is the file's format.
-const version = 1
+// version is the file's format: 2 has questions about code.
+const version = 2
 
 // ErrNewer is a file written by a later version of the app.
 var ErrNewer = errors.New("saved by a newer version of the app")
@@ -205,13 +274,22 @@ func Load(path string) (*List, error) {
 		}
 		if each.ID == "" || list.Find(each.ID) != nil {
 			// Written by hand: the ID is the app's matter.
-			fresh := list.Add(false)
+			fresh := list.Add(Alone)
 			id := fresh.ID
 			*fresh = *each
 			fresh.ID = id
 			continue
 		}
 		list.Templates = append(list.Templates, each)
+	}
+	if read.Version == 1 {
+		// Saved before there were any about code: the first ones come
+		// along, as they do for a new user.
+		for _, each := range Defaults() {
+			if each.Group() == OnCode && list.Find(each.ID) == nil {
+				list.Templates = append(list.Templates, each)
+			}
+		}
 	}
 	return list, nil
 }
