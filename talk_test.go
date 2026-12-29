@@ -343,11 +343,15 @@ func TestADoublePressInASession(t *testing.T) {
 	require.Equal(t, deciding, current(app))
 	tick(t, app, 1280, 820)
 	shown := app.session.deciding(app.answer(app.session.current))
-	for _, each := range app.session.content.Children() {
+	var holders []*widget.Container
+	walk(app.session.content, func(each widget.PreferredSizeLocateableWidget, _ stdimage.Rectangle) {
 		if holder, ok := each.(*widget.Container); ok && shows(holder, shown.Title) {
-			presses(holder, holder)
-			presses(holder, holder)
+			holders = append(holders, holder)
 		}
+	})
+	for _, each := range holders {
+		presses(each, each)
+		presses(each, each)
 	}
 	assert.True(t, app.talk.isOpen())
 	assert.Equal(t, partTopic(shown.ID), app.talk.key)

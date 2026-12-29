@@ -141,9 +141,9 @@ func (page *sessionPage) makeSpecWaiting() {
 		title = "Working on the plan"
 	}
 	page.large(title)
-	holder := app.wrapped(app.kit, app.progress(), app.palette.Agent, &page.inside)
+	holder := app.wrapped(app.kit, app.progress(), app.palette.Agent, &slot{})
 	page.progress, _ = holder.Children()[0].(*widget.Text)
-	page.content.AddChild(holder)
+	page.content.AddChild(app.ends(app.dots(app.palette.Agent), holder, app.column(0, app.kit.InsetsSimple(0))))
 	buttons := []widget.PreferredSizeLocateableWidget{page.other("Stop", "Nothing is changed", app.cancelAsking)}
 	page.offers(page.foot, append(buttons, page.readsWith(app.asking.runs)...)...)
 }
@@ -234,6 +234,8 @@ func (page *sessionPage) addSettled(shown *part.Part, again func(id string) erro
 	row.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, text, app.palette.Text, &slot{}), change))
 	if page.sought == shown.ID {
 		app.kit.Background(row, app.markedImage)
+	} else {
+		page.showSettled(row, shown)
 	}
 	if page.cards[shown.ID] == nil {
 		page.cards[shown.ID] = row

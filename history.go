@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -209,37 +210,24 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 	from := min(page.historyFrom, len(all))
 	if from > 0 {
 		page.offers(page.content, app.kit.FlatButton("Show what was said before", counted(from, "message")+" more", func() {
+			page.news.forget()
 			page.historyFrom = max(0, from-historyShown)
 			app.refresh()
 		}))
 	}
-	var theirs *widget.Container
-	for _, each := range all[from:] {
-		if each.you != "" {
-			theirs = nil
-			page.addYou(each.you, each.when)
+	for shown := all[from:]; len(shown) > 0; {
+		if shown[0].you != "" {
+			page.addYou(shown[0].you, shown[0].when)
+			shown = shown[1:]
 			continue
 		}
-		if theirs == nil {
-			theirs = page.addTheirs()
+		// What the agent said until the user spoke again is one card.
+		until := slices.IndexFunc(shown, func(each said) bool { return each.you != "" })
+		if until < 0 {
+			until = len(shown)
 		}
-		if each.about != nil {
-			page.addBecame(theirs, answer, each.about)
-			continue
-		}
-		if each.turn < 0 {
-			if each.text != "" {
-				theirs.AddChild(app.markdown(each.text, &page.theirs)...)
-			}
-			if len(each.cards) > 0 {
-				page.addCards(theirs, &page.theirs, each.cards)
-			}
-			continue
-		}
-		for place := range answer.Turns[each.turn].Sections {
-			path := []int{each.turn, place}
-			page.addSection(theirs, &page.theirs, answer, answer.Section(path...), path)
-		}
+		page.addSaid(answer, shown[:until])
+		shown = shown[until:]
 	}
 	if stands.waits() {
 		return // what is said next goes right on
@@ -256,10 +244,14 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 // addYou is something the user said: a bubble at the right, in the app's own
 // colour, and when.
 func (page *sessionPage) addYou(text string, when time.Time) {
+	page.app.comesIn(page.content, 12, page.news.came("you/"+text), func(onto *widget.Container) { page.putYou(onto, text, when) })
+}
+
+func (page *sessionPage) putYou(onto *widget.Container, text string, when time.Time) {
 	app, theme := page.app, page.app.palette
 	text = shorten(text)
 	fill, ink := app.yours(text)
-	app.bubble(page.content, page.room(), text, fill, ink, true)
+	onto.AddChild(app.bubble(page.room(), text, fill, ink, true))
 	if when.IsZero() {
 		return
 	}
@@ -268,22 +260,75 @@ func (page *sessionPage) addYou(text string, when time.Time) {
 		shown = when.Local().Format("2 Jan 15:04")
 	}
 	small := widget.NewText(widget.TextOpts.Text(shown, app.small.TextFace(), theme.Dim))
-	page.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.column(0, app.kit.InsetsSimple(0)), small))
+	onto.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.column(0, app.kit.InsetsSimple(0)), small))
+}
+
+// name tells something said from the rest.
+func (each said) name() string {
+	switch {
+	case each.about != nil:
+		return "became/" + each.about.Asked
+	case each.turn >= 0:
+		return "answer/" + strconv.Itoa(each.turn)
+	case each.text == "" && len(each.cards) > 0:
+		return "card/" + each.cards[0]
+	}
+	return "said/" + each.text
+}
+
+// addSaid is a card with all the agent said in a row. What is new in it comes
+// in by itself, and a new one as a whole.
+func (page *sessionPage) addSaid(answer *question.Answer, all []said) {
+	app := page.app
+	came := make([]time.Time, len(all))
+	for index, each := range all {
+		came[index] = page.news.came(each.name())
+	}
+	page.addTheirs(came[0], func(theirs *widget.Container) {
+		for index, each := range all {
+			if came[index].Equal(came[0]) {
+				came[index] = time.Time{}
+			}
+			app.comesIn(theirs, 8, came[index], func(onto *widget.Container) { page.addOne(onto, answer, each) })
+		}
+	})
+}
+
+func (page *sessionPage) addOne(onto *widget.Container, answer *question.Answer, each said) {
+	app := page.app
+	switch {
+	case each.about != nil:
+		page.addBecame(onto, answer, each.about)
+	case each.turn < 0:
+		if each.text != "" {
+			onto.AddChild(app.markdown(each.text, &page.theirs)...)
+		}
+		if len(each.cards) > 0 {
+			page.addCards(onto, &page.theirs, each.cards)
+		}
+	default:
+		for place := range answer.Turns[each.turn].Sections {
+			path := []int{each.turn, place}
+			page.addSection(onto, &page.theirs, answer, answer.Section(path...), path)
+		}
+	}
 }
 
 // addTheirs is a card for what the agent said until the user spoke again: at
-// the left, with its name in a colour of its own.
-func (page *sessionPage) addTheirs() *widget.Container {
+// the left, with its name in a colour of its own. fill puts it in.
+func (page *sessionPage) addTheirs(came time.Time, fill func(theirs *widget.Container)) {
 	app, theme := page.app, page.app.palette
 	card := app.column(8, app.kit.Insets(20, 20, 12, 12))
 	app.kit.Background(card, func(scale float64) *image.NineSlice {
 		return widgets.EdgedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
 	})
 	card.AddChild(app.ends(app.icon(markClaude, theme.Agent), app.wrapped(app.strong, "Claude", theme.Agent, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
-	holder := app.column(0, app.kit.Insets(0, theirsRest, 0, 0))
-	holder.AddChild(card)
-	page.content.AddChild(holder)
-	return card
+	fill(card)
+	app.comesIn(page.content, 12, came, func(onto *widget.Container) {
+		holder := app.column(0, app.kit.Insets(0, theirsRest, 0, 0))
+		holder.AddChild(card)
+		onto.AddChild(holder)
+	})
 }
 
 // room is how wide what is read is, before it is laid out too.

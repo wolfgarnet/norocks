@@ -146,6 +146,9 @@ func (page *sessionPage) addCard(onto *widget.Container, inside *slot, shown *pa
 	mark, ink, state := app.cardLook(shown)
 	box := page.cardBox(onto, shown.ID, mark, ink, cardLine(shown), state)
 	page.cards[shown.ID] = box
+	if page.sought != shown.ID {
+		page.showSettled(box, shown)
+	}
 	app.talksOnDouble(box, partTopic(shown.ID), nil)
 	onRightPress(box, func(point stdimage.Point) {
 		app.popup.Open(app.starters(partTopic(shown.ID), shown.Kind), point, app.root.GetWidget().Rect, false)
@@ -345,6 +348,7 @@ func (page *sessionPage) seek(id string) {
 	}
 	page.opened[id] = true
 	if page.cards[id] == nil {
+		page.news.forget()
 		page.historyFrom = 0 // it may be further back than what shows
 	}
 	page.sought, page.soughtSoon = id, scrollTicks
@@ -396,14 +400,21 @@ func (page *sessionPage) scrollTo(target *widget.Container) {
 // addSoFar shows what was just settled over what is asked next, so it is seen
 // to have become a card.
 func (page *sessionPage) addSoFar(answer *question.Answer) {
-	parts := page.app.board.JustDecided(answer.Job())
+	app := page.app
+	parts := app.board.JustDecided(answer.Job())
 	if len(parts) == 0 {
 		return
 	}
-	theirs := page.addTheirs()
-	for _, each := range parts {
-		page.addCard(theirs, &page.theirs, each)
-	}
+	whole := page.news.came("so far")
+	page.addTheirs(whole, func(theirs *widget.Container) {
+		for _, each := range parts {
+			came := page.news.came("settled/" + each.ID)
+			if came.Equal(whole) {
+				came = time.Time{} // it comes in with the rest
+			}
+			app.comesIn(theirs, 8, came, func(onto *widget.Container) { page.addCard(onto, &page.theirs, each) })
+		}
+	})
 }
 
 // cardItemsHere is the list at the right as a menu.

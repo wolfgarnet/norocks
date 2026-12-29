@@ -44,7 +44,7 @@ func TestZoomingThePagesAndTheDialogs(t *testing.T) {
 
 	kept, err := config.LoadSizes(sizes)
 	require.NoError(t, err)
-	assert.Equal(t, config.Sizes{Pages: 1.3, Dialogs: mostZoom}, kept)
+	assert.Equal(t, config.Sizes{Pages: 1.3, Dialogs: mostZoom, Still: app.still}, kept)
 	again := opened(t, options{sizesPath: sizes})
 	assert.InDelta(t, 1.3, again.pages.factor, 0.001)
 	assert.InDelta(t, mostZoom, again.dialogs.factor, 0.001)

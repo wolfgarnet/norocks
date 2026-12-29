@@ -61,6 +61,7 @@ pieces.go    wrapped text, flows, buttons, pills, editors
 zoom.go      the sizes of text, the pages and the dialogs resized
 prose.go     text to read, with bold and code within a line
 marks.go     the icons beside text, drawn
+motion.go    what is new comes in, the dots beat, what was settled lights up
 theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
@@ -146,6 +147,8 @@ docs/        living specs
   or by what it asked with `app.askedBy`. Only one may be in the app's own folder.
 - What a session shows follows from `app.stage`, and the spec there from
   `app.specStage`; keep no other state of them.
+- What is new on a screen is told by its name (`news.came`): give anything new
+  that is shown one. Tests run with `app.still`, but for those of movement.
 - Tests of the window keep all they draw in memory: run the whole suite in small
   groups, a few at a time.
 - A dialog is made in `app.inDialog`, for its own size. `app.kit` is then the

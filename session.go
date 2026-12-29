@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
@@ -83,6 +84,10 @@ type sessionPage struct {
 	top   int
 	// waited says that screen was of the agent at it.
 	waited bool
+	// news is what is new on it, and plainAt when what was just settled is to
+	// look as the rest again.
+	news    news
+	plainAt time.Time
 }
 
 func newSessionPage(app *app) *sessionPage {
@@ -122,6 +127,7 @@ func (page *sessionPage) poll() {
 		page.released()
 	}
 	page.pollMark()
+	page.pollSettled()
 	if page.spec {
 		if app.asking != nil && page.progress != nil {
 			if app.asking.runs != page.told {
@@ -218,6 +224,7 @@ func (page *sessionPage) write(about string, hint string, buttons ...widget.Pref
 func (page *sessionPage) rebuild() {
 	app, theme := page.app, page.app.palette
 	if app.page != onSession {
+		page.news.forget()
 		return
 	}
 	offset, reading := page.scroll.Offset(), page.waited && !page.atEnd()
@@ -239,7 +246,12 @@ func (page *sessionPage) rebuild() {
 	}
 	back := app.kit.FlatButton(label, "Escape. Everything here is kept, and what is under way goes on", func() { app.show(onHome) })
 	if page.spec {
-		about := page.makeSpec(back)
+		page.news.begin("spec/" + page.scope)
+		about := ""
+		page.newScreen(func() string {
+			about = page.makeSpec(back)
+			return fmt.Sprintf("%d/%s", app.specStage(page.scope), about)
+		})
 		page.settleScroll(fmt.Sprintf("spec/%s/%d/%s", page.scope, app.specStage(page.scope), about), offset)
 		return
 	}
@@ -251,6 +263,7 @@ func (page *sessionPage) rebuild() {
 	page.head.AddChild(app.ends(back, app.wrapped(app.kit, brief(answer.Title, 80), theme.Dim, &slot{}),
 		app.menuButton("More ▼", "Everything else that can be done here", func() []menu.Item { return page.items(answer) })))
 
+	page.news.begin(answer.ID)
 	stands, about := app.stage(answer), ""
 	page.addHistory(answer, stands)
 	switch stands {
@@ -258,10 +271,40 @@ func (page *sessionPage) rebuild() {
 		page.makeWaiting(answer, stands)
 	case noReply:
 		page.makeFailed(answer)
-	case dividing:
-		page.makeDividing(answer)
 	case answeredIt:
-		page.makeAnswer(answer)
+		index := answeredTurn(answer)
+		page.addYou(answer.Turns[index].Asked, answer.Turns[index].When)
+		page.news.saw(said{turn: index}.name())
+		page.newScreen(func() string { page.makeAnswer(answer); return fmt.Sprintf("answer/%d", index) })
+	case dividing:
+		page.addYou(answer.Last().Asked, answer.Last().When)
+		page.newScreen(func() string { page.makeDividing(answer); return fmt.Sprintf("dividing/%d", len(answer.Turns)) })
+	default:
+		if stands == deciding {
+			page.addSoFar(answer)
+		}
+		if turn := answer.Last(); turn.Work {
+			page.news.saw(said{turn: -1, text: turn.Plan, cards: turn.Cards}.name())
+		}
+		page.newScreen(func() string {
+			about = page.makeStage(answer, stands)
+			return fmt.Sprintf("%d/%d/%s", len(answer.Turns), stands, about)
+		})
+	}
+	shown := fmt.Sprintf("%s/%d/%d/%s", answer.ID, len(answer.Turns), stands, about)
+	if stands.waits() {
+		page.waited = true
+		page.follow(shown, offset, reading && strings.HasPrefix(page.shown, answer.ID+"/"))
+		return
+	}
+	page.settleScroll(shown, offset)
+}
+
+// makeStage is what a session's work has come to. It gives what it is about,
+// where that is one of several.
+func (page *sessionPage) makeStage(answer *question.Answer, stands stage) string {
+	app := page.app
+	switch stands {
 	case agreeing:
 		job := app.board.Find(answer.Job())
 		page.makeMeaning(job.Meaning, func() {
@@ -272,26 +315,17 @@ func (page *sessionPage) rebuild() {
 		})
 		page.write(answer.ID, "Or say what is wrong or missing")
 	case deciding, reviewing:
-		if stands == deciding {
-			page.addSoFar(answer)
-		}
-		about = page.makeDecision(answer, stands)
+		return page.makeDecision(answer, stands)
 	case telling, changing:
 		page.makeDecided(answer, stands)
 	case planned:
 		page.makePlan(answer)
 	case needsYou:
-		about = page.makeAsked(app.at(answer.Job()).waiting[0])
+		return page.makeAsked(app.at(answer.Job()).waiting[0])
 	case stopped, finished, keptIt:
 		page.makeResult(answer, stands)
 	}
-	shown := fmt.Sprintf("%s/%d/%d/%s", answer.ID, len(answer.Turns), stands, about)
-	if stands.waits() {
-		page.waited = true
-		page.follow(shown, offset, reading && strings.HasPrefix(page.shown, answer.ID+"/"))
-		return
-	}
-	page.settleScroll(shown, offset)
+	return ""
 }
 
 // settleScroll begins a new screen from its top, and keeps the place on one
@@ -348,7 +382,7 @@ func (page *sessionPage) makeWaiting(answer *question.Answer, stands stage) {
 		page.addYou(answer.Last().Asked, answer.Last().When)
 	}
 	page.progress = widget.NewText(widget.TextOpts.Text(page.inALine(app.sessionProgress(answer)), app.kit.TextFace(), theme.Agent))
-	page.foot.AddChild(app.ends(app.icon(markWorking, theme.Agent), page.progress, app.column(0, app.kit.InsetsSimple(0))))
+	page.foot.AddChild(app.ends(app.dots(theme.Agent), page.progress, app.column(0, app.kit.InsetsSimple(0))))
 	label, tip := "Stop", "What is done stays"
 	if stands == checking {
 		label, tip = "Skip the check", "It compares the work with what you decided. You can check it later"
@@ -500,7 +534,6 @@ func (page *sessionPage) makeFailed(answer *question.Answer) {
 func (page *sessionPage) makeAnswer(answer *question.Answer) {
 	app := page.app
 	index := answeredTurn(answer)
-	page.addYou(answer.Turns[index].Asked, answer.Turns[index].When)
 	made := 0
 	for place := range answer.Turns[index].Sections {
 		path := []int{index, place}

@@ -15,10 +15,10 @@ func TestSizes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Sizes{Pages: 1, Dialogs: 1}, usual)
 
-	require.NoError(t, Sizes{Pages: 1.2, Dialogs: 0.8}.Save(path))
+	require.NoError(t, Sizes{Pages: 1.2, Dialogs: 0.8, Still: true}.Save(path))
 	kept, err := LoadSizes(path)
 	require.NoError(t, err)
-	assert.Equal(t, Sizes{Pages: 1.2, Dialogs: 0.8}, kept)
+	assert.Equal(t, Sizes{Pages: 1.2, Dialogs: 0.8, Still: true}, kept)
 
 	require.NoError(t, os.WriteFile(path, []byte(`{"pages":-1}`), 0o600))
 	kept, err = LoadSizes(path)

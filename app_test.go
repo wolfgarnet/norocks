@@ -53,6 +53,7 @@ func started(t *testing.T, given options) *app {
 	}
 	made, err := newApp(given)
 	require.NoError(t, err)
+	made.still = true // the tests of movement turn it on
 	return made
 }
 

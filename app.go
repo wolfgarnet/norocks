@@ -187,6 +187,8 @@ type app struct {
 	hidden int
 	wait   int
 	now    func() time.Time
+	// still says the user wants nothing to move.
+	still bool
 
 	// focusing gets the keys once focusWait ticks have gone.
 	focusing  *editor.Editor

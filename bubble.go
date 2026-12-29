@@ -24,9 +24,9 @@ func (app *app) yours(value string) (color.Color, color.Color) {
 	return theme.Accent, theme.OnKind
 }
 
-// bubble adds a message, only as wide as it needs: the user's at the right,
+// bubble is a message, only as wide as it needs: the user's at the right,
 // the agent's at the left.
-func (app *app) bubble(onto *widget.Container, room float64, value string, fill color.Color, ink color.Color, mine bool) {
+func (app *app) bubble(room float64, value string, fill color.Color, ink color.Color, mine bool) *widget.Container {
 	factor := app.kit.Factor()
 	widest := 0.0
 	for line := range strings.SplitSeq(value, "\n") {
@@ -53,5 +53,5 @@ func (app *app) bubble(onto *widget.Container, room float64, value string, fill 
 	}
 	holder := app.column(0, sides)
 	holder.AddChild(box)
-	onto.AddChild(holder)
+	return holder
 }

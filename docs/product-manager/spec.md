@@ -297,7 +297,8 @@ can work on.
   pages and dialogs that zoom.
 - [x] **Phase 19: The cards in the conversation.** Where they came up, as they
   stand now, and listed at the right.
-- [ ] **Phase 20: Small movements.** Proposed below.
+- [x] **Phase 20: Small movements.** What is new comes in, dots beat, and what was settled
+  lights up.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -867,30 +868,24 @@ already accepted.
 - **An ID is given once,** also after the app was closed: the conversation points to
   cards by them.
 
-### Phase 20, proposed: small movements
-Each under a fifth of a second, none to wait for:
-- A message slides up a little and fades in as it arrives.
-- Three dots beat while the agent thinks, beside what it is doing.
-- What was just settled turns green for a moment before the next question comes:
-  what happens so fast can then be followed. With phase 19 it is the card that does.
-- A setting turns all of it off.
+### Phase 20, as built: small movements
+None of it is waited for (`motion.go`):
+- **What is new comes in:** it slides up a little and fades in, in under a fifth of a
+  second. That is a message, a card or what is asked next, in a session and in a
+  conversation. It has its room from the start, so nothing around it moves, and it
+  can be pressed at once.
+- **New is what wasn't there** when the screen was last made (`news`). What was there
+  when a session is opened, or older messages shown, is just there.
+- **Three dots beat** while the agent is at it, beside what it is doing.
+- **What was just settled is green** for a moment, on its card and in the list of what
+  was decided, while the next question is there already.
+- **Settings turns all of it off,** for every project. It is kept with the sizes.
+- **From pixframe:** `widgets.Entering`, which draws one widget on its way in. It goes
+  by the time it began rather than by ticks, as the app makes its widgets again
+  meanwhile.
 
 Left out: buttons that ease between their colours. Every button would have to be drawn
 in another way, for little.
-
-**Asked of pixframe:** a part that comes in.
-- **What:** `widgets.Entering` holds one widget and draws it faded and a little lower
-  than its place, less so each tick, until it is there. Its place is its own from the
-  start, so nothing around it moves, and it can be pressed at once. A length of 0
-  draws it as it is.
-- **Why:** the framework draws a widget where it is and as it is; an app can't fade
-  one without drawing it itself.
-- **How:** while it comes in, the widget is drawn to an image of its own, and that
-  onto the window. After that it costs nothing.
-- **Size:** one file with tests, and the example uses it. No change to what is there,
-  so no app on pixframe is touched before it uses it.
-- **Meanwhile:** messages come at once, as now. The dots and the green need nothing
-  from pixframe.
 
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
@@ -965,3 +960,4 @@ rounds and explanations at once; Claude only to begin with.
   and how it goes is one line at the foot, so nothing jumps.
 - 2026-12-29: a session opens at its work when that is what came last, also after
   the app was closed.
+- 2026-12-29: phase 20 built.

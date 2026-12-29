@@ -10,11 +10,12 @@ import (
 	"github.com/wolfgarnet/pixframe/atomicfile"
 )
 
-// Sizes are how large the user has the pages and the dialogs, 1 being as they
-// come. The app writes them; the settings are the user's to write.
+// Sizes are how the user has the window: how large the pages and the dialogs
+// are, 1 being as they come, and whether it keeps still. The app writes them; the settings are the user's to write.
 type Sizes struct {
 	Pages   float64 `json:"pages"`
 	Dialogs float64 `json:"dialogs"`
+	Still   bool    `json:"still,omitempty"`
 }
 
 // LoadSizes reads them; 1 for each when there are none, or none that can be

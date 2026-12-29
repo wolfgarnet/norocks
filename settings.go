@@ -187,6 +187,11 @@ func (page *settingsPage) rebuild() {
 		app.wrapped(app.kit, app.readsText(), theme.Text, &page.inside),
 		app.flow(&page.inside, append([]widget.PreferredSizeLocateableWidget{app.button("Rename…", "", theme.Button, theme.Text, app.rename)}, app.folderButtons()...)...),
 	)
+	moves := page.box(theme.Decision, "Small movements, in every project: what is new slides in, and what you just settled lights up")
+	moves.AddChild(app.flow(&page.inside,
+		page.choice("On", "", !app.still, func() { app.setStill(false) }),
+		page.choice("Off", "Nothing moves by itself", app.still, func() { app.setStill(true) }),
+	))
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 }
 

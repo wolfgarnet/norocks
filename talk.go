@@ -117,8 +117,10 @@ type talkFailed struct {
 
 // talkWindow is a conversation about one thing, over the window.
 type talkWindow struct {
-	app *app
-	ui  *ebitenui.UI
+	// news is what is new in the conversation.
+	news news
+	app  *app
+	ui   *ebitenui.UI
 	// key names what it is about; "" while it is closed.
 	key     string
 	header  *widget.Container
@@ -316,7 +318,7 @@ func (app *app) talksOnDouble(target *widget.Container, key string, below func()
 
 // takesPress says something in a container that is pressed or written in is at
 // a point.
-func takesPress(within *widget.Container, point stdimage.Point) bool {
+func takesPress(within holder, point stdimage.Point) bool {
 	for _, each := range within.Children() {
 		if !point.In(each.GetWidget().Rect) {
 			continue
@@ -324,13 +326,18 @@ func takesPress(within *widget.Container, point stdimage.Point) bool {
 		switch each := each.(type) {
 		case *widget.Button, *editor.Editor:
 			return true
-		case *widget.Container:
+		case holder:
 			if takesPress(each, point) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// holder is anything with widgets in it.
+type holder interface {
+	Children() []widget.PreferredSizeLocateableWidget
 }
 
 // close keeps the conversation as it is; nothing comes of it.
@@ -420,8 +427,10 @@ func (talk *talkWindow) rebuild() { talk.app.inDialog(talk.renew) }
 
 func (talk *talkWindow) renew() {
 	if !talk.isOpen() {
+		talk.news.forget()
 		return
 	}
+	talk.news.begin(talk.key)
 	app, theme := talk.app, talk.app.palette
 	about, ok := app.topic(talk.key)
 	if !ok {
@@ -462,7 +471,7 @@ func (talk *talkWindow) renew() {
 		}
 		holder := app.wrapped(app.kit, talk.thinking(run), theme.Dim, &talk.width)
 		talk.progress, _ = holder.Children()[0].(*widget.Text)
-		talk.bubbles.AddChild(holder)
+		talk.bubbles.AddChild(app.ends(app.dots(theme.Agent), holder, app.column(0, app.kit.InsetsSimple(0))))
 	case failed:
 		if failure.said != "" {
 			talk.said(failure.said)
@@ -494,7 +503,10 @@ func (talk *talkWindow) said(value string) {
 
 // bubble adds a message to the conversation.
 func (talk *talkWindow) bubble(value string, fill color.Color, ink color.Color, mine bool) {
-	talk.app.bubble(talk.bubbles, float64(talk.width.width)-12*talk.app.kit.Factor(), value, fill, ink, mine)
+	app := talk.app
+	app.comesIn(talk.bubbles, 12, talk.news.came(fmt.Sprint(mine, value)), func(onto *widget.Container) {
+		onto.AddChild(app.bubble(float64(talk.width.width)-12*app.kit.Factor(), value, fill, ink, mine))
+	})
 }
 
 // makeFooter is what can be said, and how it can end.

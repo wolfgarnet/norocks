@@ -15,7 +15,6 @@ import (
 func (page *sessionPage) makeDividing(answer *question.Answer) {
 	app, theme := page.app, page.app.palette
 	held, last := answer.Held, answer.Last()
-	page.addYou(last.Asked, last.When)
 	page.large("Is this part of the same work?")
 	page.say("Claude takes it to be something else than "+app.board.Find(answer.Job()).Title+":", theme.Text)
 	page.say(held.Title, theme.Strong)

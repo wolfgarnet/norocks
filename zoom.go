@@ -105,10 +105,15 @@ func (app *app) zoomTo(dialogs bool, factor float64) {
 		target.resize(factor)
 		app.afterZoom(dialogs)
 	}
+	app.saveSizes()
+}
+
+// saveSizes remembers how the user has the window.
+func (app *app) saveSizes() {
 	if app.sizesPath == "" {
 		return
 	}
-	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor}).Save(app.sizesPath); err != nil {
+	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor, Still: app.still}).Save(app.sizesPath); err != nil {
 		app.window.Notices.SetProblem(sentence(err.Error()))
 	}
 }
@@ -147,6 +152,7 @@ func (app *app) loadSizes(path string) {
 	fit := func(factor float64) float64 { return max(leastZoom, min(mostZoom, factor)) }
 	app.pages.resize(fit(sizes.Pages))
 	app.dialogs.resize(fit(sizes.Dialogs))
+	app.still = sizes.Still
 }
 
 // sizeItems are the ways to resize from a menu.
