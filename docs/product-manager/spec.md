@@ -295,7 +295,8 @@ can work on.
   screens: what it is given, and what it looked at by itself.
 - [x] **Phase 18: The look.** Colour, type, spacing and icons, everywhere, and
   pages and dialogs that zoom.
-- [ ] **Phase 19: Small movements.** Proposed below.
+- [ ] **Phase 19: The cards in the conversation.** Proposed below.
+- [ ] **Phase 20: Small movements.** Proposed below.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -826,17 +827,63 @@ the agent's and what waits.
   by Ctrl and the wheel, Ctrl++ and Ctrl+-, Ctrl+0, or More, Size. What is on top is
   what is resized. Kept in `sizes.json` beside the settings. Home moved to Ctrl+H.
 
-### Phase 19, proposed: small movements
+### Phase 19, proposed: the cards in the conversation
+**Where it falls short today:** a session asks about one card at a time, and once it
+is settled the card is out of sight. The conversation keeps a plan as plain text, as
+it was said then: it doesn't say what the user decided. The cards themselves are
+behind More, on a page of their own.
+
+**The cards are where they came up**
+- In what the agent said, each question, choice, risk and step is a small card: an
+  icon, its title, and how it stands: "Which colour? → Orange", or "waits for you".
+- It is the card itself, not a copy: changed later, it says so there too.
+- Pressed, it opens in place: why, the choices, Change and Discuss. Pressed twice, its
+  conversation opens, as everywhere.
+- The one asked about now is still the only one large, at the end. Settled, it
+  becomes small and stays.
+- Steps are gathered on one card, "4 steps", so a long plan stays short.
+
+**What stands, at the right**
+- Over "Claude goes by" is "Decided here": the session's questions and choices, those
+  that wait first. Pressing one goes to it in the conversation.
+- At its end is "All cards", which now is under More as "Its cards".
+- Where the list has no room, More has the same.
+
+**From an answer to a card**
+- A part of an answer has "Keep as a card" when the mouse is over it, which now takes
+  a right click ("To the spec"). It then shows as a card there.
+
+**The page with every card** stays, for the whole spec at once and how cards relate.
+
+**Open questions**
+1. Do cards kept from an answer go to the spec, or to the session? *Proposed: the
+   spec, as now, but the card says so: "In the spec".*
+2. Are the agent's notes cards too? *Proposed: no, they are read as text.*
+
+### Phase 20, proposed: small movements
 Each under a fifth of a second, none to wait for:
 - A message slides up a little and fades in as it arrives.
 - Three dots beat while the agent thinks, beside what it is doing.
 - What was just settled turns green for a moment before the next question comes:
-  what happens so fast can then be followed.
-- Buttons and rows ease between their colours.
+  what happens so fast can then be followed. With phase 19 it is the card that does.
 - A setting turns all of it off.
 
-Drawing faded and moved needs a small addition to pixframe, asked for as its guide
-says.
+Left out: buttons that ease between their colours. Every button would have to be drawn
+in another way, for little.
+
+**Asked of pixframe:** a part that comes in.
+- **What:** `widgets.Entering` holds one widget and draws it faded and a little lower
+  than its place, less so each tick, until it is there. Its place is its own from the
+  start, so nothing around it moves, and it can be pressed at once. A length of 0
+  draws it as it is.
+- **Why:** the framework draws a widget where it is and as it is; an app can't fade
+  one without drawing it itself.
+- **How:** while it comes in, the widget is drawn to an image of its own, and that
+  onto the window. After that it costs nothing.
+- **Size:** one file with tests, and the example uses it. No change to what is there,
+  so no app on pixframe is touched before it uses it.
+- **Meanwhile:** messages come at once, as now. The dots and the green need nothing
+  from pixframe.
 
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
@@ -902,3 +949,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: a double click on a card, or a part of an answer, opens its
   conversation.
 - 2026-12-29: phase 18 built, with zooming, which was asked for with it.
+- 2026-12-29: the cards in the conversation proposed, before the movements, which
+  will move them.
