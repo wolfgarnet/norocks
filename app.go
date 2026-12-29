@@ -103,6 +103,9 @@ type app struct {
 	home     *homePage
 	session  *sessionPage
 	page     page
+	// returning says the page on show was opened from a session, to go back
+	// to.
+	returning bool
 
 	forms  *form.Modal
 	picker *files.Dialog
@@ -323,7 +326,7 @@ func (app *app) show(page page) {
 	if app.page == onCode && page != onCode {
 		app.browser.leave()
 	}
-	app.page = page
+	app.page, app.returning = page, false
 	app.root.RemoveChildren()
 	if app.calm() {
 		// Nothing in place of the menus and the strip: the third row is the
@@ -373,6 +376,11 @@ func (app *app) calm() bool { return app.page == onHome || app.page == onSession
 
 // back leaves a page for the session it belongs to, or for the beginning.
 func (app *app) back() {
+	if app.returning {
+		app.show(onSession)
+		app.refresh()
+		return
+	}
 	if app.session.spec && (app.page == onSpecify && app.specify.scope == app.session.scope || app.page == onReady || app.page == onDescribe) {
 		app.openSpec(app.session.scope)
 		return
@@ -389,6 +397,9 @@ func (app *app) inSession() bool {
 	answer := app.answer(app.session.current)
 	if answer == nil {
 		return false
+	}
+	if app.returning {
+		return true
 	}
 	job := answer.Job()
 	switch app.page {
@@ -621,6 +632,9 @@ func (app *app) poll() {
 		}
 		if app.page == onHome {
 			app.home.goes.poll()
+			if app.home.beside.poll(app.home.container.GetWidget().Rect) {
+				app.refresh()
+			}
 		}
 	}
 	app.session.poll()

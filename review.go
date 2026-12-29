@@ -170,12 +170,13 @@ func (app *app) startCheck(made *build.Build) {
 		given.parts = append(given.parts, part.Part{Kind: part.Decision, Title: "The app uses the library " + name, Body: "The files name it now, and didn't before.", Source: foundByApp})
 	}
 	request := prompt.Check(app.toldIn(scope), made.Iteration, prompt.Work{Changes: shown, Unseen: unseen, Libraries: fresh})
-	started, err := app.start(request, app.project.Materials)
+	started, err := app.start(request, app.goesFor(made.Iteration).Materials)
 	if err != nil {
 		fail(sentence(err.Error()))
 		return
 	}
 	started.scope, started.check = scope, given
+	app.keepsFor(started, scope, request.Folder)
 	app.asking = started
 	show()
 }

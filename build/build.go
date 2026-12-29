@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/wolfgarnet/productmanager/material"
 )
 
 // Kind is what an entry in a build's log is.
@@ -44,6 +46,10 @@ type Build struct {
 	// the same, or a copy with a branch of its own.
 	Source string `json:"source"`
 	Folder string `json:"folder"`
+	// Given are the documents the agent was given with the work, and Looked
+	// what it looked at by itself.
+	Given  []material.Material `json:"given,omitempty"`
+	Looked material.Looks      `json:"looked,omitempty"`
 	// Tree is the copy's top folder and Branch its branch; "" for none.
 	Tree   string `json:"tree,omitempty"`
 	Branch string `json:"branch,omitempty"`

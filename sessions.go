@@ -316,13 +316,7 @@ func (app *app) openJob(answer *question.Answer) string {
 // responseRequest is the request for what was written last.
 func (app *app) responseRequest(answer *question.Answer) agent.Request {
 	job := app.openJob(answer)
-	told := app.toldIn(job)
-	if answer.Goes.NoDescription {
-		told.Description, told.Before = "", ""
-	}
-	if answer.Goes.NoSpec {
-		told.Parts = slices.DeleteFunc(told.Parts, func(each *part.Part) bool { return each.Scope == "" })
-	}
+	told := leaveOut(app.toldIn(job), answer.Goes)
 	if answer.Goes.NoFolder {
 		told.Folder = ""
 	}

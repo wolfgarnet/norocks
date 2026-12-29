@@ -96,17 +96,23 @@ func TestReadingIsKeptToAFolder(t *testing.T) {
 	settings, folder := agenttest.Script(t, `pwd > "$folder/where"`+"\n"+agenttest.Lines(t,
 		map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_start", "content_block": map[string]any{"type": "tool_use", "name": "Read"}}},
 		agenttest.Partial(`{"file_path":"/x/main.go"}`),
-		map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "name": "Read", "input": map[string]any{"file_path": "/x/main.go"}}}}},
+		map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "name": "Read", "id": "t1", "input": map[string]any{"file_path": "/x/main.go"}}, map[string]any{"type": "tool_use", "name": "Read", "id": "t2", "input": map[string]any{"file_path": "/x/gone.go"}}}}},
+		map[string]any{"type": "user", "message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "t1"}, map[string]any{"type": "tool_result", "tool_use_id": "t2", "is_error": true}}}},
 		map[string]any{"type": "stream_event", "event": map[string]any{"type": "content_block_start", "content_block": map[string]any{"type": "tool_use", "name": "StructuredOutput"}}},
 		agenttest.Partial(`{}`), agenttest.Result(`{}`)))
 	code := t.TempDir()
 	partial, activity := "", ""
+	var looked []agent.Look
 	for event := range agent.Run(t.Context(), settings, t.TempDir(), agent.Request{Folder: code, Schema: "{}"}) {
 		partial += event.Partial
 		activity += event.Activity
+		if event.Looked != nil {
+			looked = append(looked, *event.Looked)
+		}
 	}
 	assert.Equal(t, "{}", partial, "what a tool is given is no part of the reply")
-	assert.Equal(t, "Reading main.go", activity)
+	assert.Equal(t, "Reading gone.go", activity)
+	assert.Equal(t, []agent.Look{{Path: "/x/main.go"}}, looked, "what it didn't get to see isn't told")
 	where, err := os.ReadFile(filepath.Join(folder, "where"))
 	require.NoError(t, err)
 	assert.Equal(t, code+"\n", string(where))

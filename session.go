@@ -17,6 +17,7 @@ import (
 
 	"github.com/wolfgarnet/productmanager/agent"
 	"github.com/wolfgarnet/productmanager/build"
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/question"
 )
@@ -37,6 +38,9 @@ type sessionPage struct {
 	spec  bool
 	scope string
 	later map[string]bool
+	// leftOut are documents of a session's own the user left out, to take
+	// along again.
+	leftOut map[string][]material.Material
 	// inFolder has the work done in the application's own folder.
 	inFolder bool
 
@@ -54,7 +58,9 @@ type sessionPage struct {
 }
 
 func newSessionPage(app *app) *sessionPage {
-	page := &sessionPage{calm: newCalm(app), drafts: map[string]string{}}
+	page := &sessionPage{drafts: map[string]string{}}
+	page.calm = newCalm(app, page.goesBy)
+	page.beside.looked = page.looked
 	page.editor = app.editor(app.editorOptions(""))
 	return page
 }
@@ -62,12 +68,17 @@ func newSessionPage(app *app) *sessionPage {
 func (page *sessionPage) reset() {
 	page.current, page.onWork, page.inFolder, page.writing, page.shown = "", false, false, "", ""
 	page.spec, page.scope, page.later = false, "", nil
+	page.leftOut = nil
 	clear(page.drafts)
 }
 
 func (page *sessionPage) poll() {
 	app := page.app
 	if app.page != onSession {
+		return
+	}
+	if page.beside.poll(page.container.GetWidget().Rect) {
+		app.refresh()
 		return
 	}
 	if page.top > 0 {
@@ -159,6 +170,7 @@ func (page *sessionPage) rebuild() {
 	}
 	offset := page.scroll.Offset()
 	page.clear()
+	page.beside.rebuild()
 	page.progress = nil
 	answer := app.answer(page.current)
 	label := "‹ Back"
@@ -1036,6 +1048,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 		app.asked.pick(answer.ID)
 		app.show(onQuestions)
 	})
+	if !page.beside.shows() && !app.demo {
+		items = append(items, menu.Item{Name: "What Claude goes by", Items: app.besideItems(page.beside)})
+	}
 	add("Rename…", func() { app.renameSession(answer) })
 	if made != nil && !made.Removed && !app.building(job) {
 		if made.Settling() {

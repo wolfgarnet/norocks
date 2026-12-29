@@ -291,7 +291,9 @@ can work on.
 - [x] **Phase 16: The spec in the same way.** Its cards one at a time as the
   other questions are; the page with all of them for those who want it. What is
   asked for, and the app itself, is agreed on in a few words first.
-- [ ] **Phase 17: The look.** Colour, type, spacing, icons and small movements,
+- [x] **Phase 17: What Claude goes by.** A quiet list at the right of the calm
+  screens: what it is given, and what it looked at by itself.
+- [ ] **Phase 18: The look.** Colour, type, spacing, icons and small movements,
   everywhere.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
@@ -775,6 +777,20 @@ Asked for before phase 12.
   and steps. They are copied, settled as they were (`part.Board.TakeIn`), and go to
   the agent in the next round, which can say what they contradict.
 
+### Phase 17, as built
+- **At the right only,** and only where there is room for it beside the middle
+  (`beside.go`). Elsewhere, or when hidden, Start has its "With: …" button and a
+  session has the same under More.
+- **"Claude goes by"** are the description, the spec, the code and the documents. A
+  mark leaves one out or takes it along, from the next thing sent; the name shows
+  what it says. On the spec's screens a document is one of the project's.
+- **"It has looked at"** are the files it opened and what it searched for, once it
+  got to see them (`agent.Look`), the latest first, kept with the session, the work
+  or the spec. What it changed is marked. What a command reads isn't known.
+- **Work is given the documents too,** which it wasn't before, and keeps to what was
+  left out where it was asked for. An agent at work can't be made to forget one;
+  a new one goes with the next thing said to it (`build.Build.Given`).
+
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
 folder. Of two projects on one folder, the list tells the specs' titles too.
@@ -830,3 +846,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: a project named by its folder; the agent settles merges that conflict.
 - 2026-12-29: phase 16 built, with three things asked for: agreeing on what is meant,
   an answer going on to work or the spec, and decided work taken into the spec.
+- 2026-12-29: phase 17 built, asked for before the look, which is phase 18 now.

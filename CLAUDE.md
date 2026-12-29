@@ -33,6 +33,7 @@ questions.go questions: asking, follow-ups, the page with every answer
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
 with.go      what goes along with what is written on Start, on its button
+beside.go    the list at the right: what the agent goes by, and looked at
 along.go     what goes along with a question, and the prompt to read
 picking.go   the documents picked for a question by the app
 ready.go     the Ready page: the check, the spec in the repository, the log

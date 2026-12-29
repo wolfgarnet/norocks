@@ -74,6 +74,7 @@ func (goes *goesAlong) poll() {
 // show tells it on the button. The page isn't made again for it, as the
 // user may be writing.
 func (goes *goesAlong) show() {
+	goes.page.beside.rebuild()
 	if goes.button == nil || goes.button.Text() == nil {
 		return
 	}
@@ -108,15 +109,16 @@ func (goes *goesAlong) label() string {
 	return "With: " + strings.Join(names, ", ") + " ▼"
 }
 
+func mark(name string, on bool) string {
+	if on {
+		return "√ " + name
+	}
+	return name
+}
+
 // items turn each thing on or off, and add to them.
 func (goes *goesAlong) items() []menu.Item {
 	app := goes.page.app
-	mark := func(name string, on bool) string {
-		if on {
-			return "√ " + name
-		}
-		return name
-	}
 	var items []menu.Item
 	for _, each := range goes.offers {
 		name := cut(each.label, 60)
@@ -131,6 +133,16 @@ func (goes *goesAlong) items() []menu.Item {
 	if len(items) > 0 {
 		items = append(items, menu.Separator)
 	}
+	items = append(items, goes.moreItems()...)
+	if goes.page.beside.wide {
+		items = append(items, menu.Item{Name: "Show it at the right", Run: func() { app.hideBeside(false) }})
+	}
+	return items
+}
+
+// moreItems add to what goes along, and read it as a whole.
+func (goes *goesAlong) moreItems() []menu.Item {
+	app := goes.page.app
 	add := func(added material.Material) {
 		if err := goes.take(added); err != nil {
 			app.window.Notices.Notify(sentence(err.Error()))
@@ -138,14 +150,13 @@ func (goes *goesAlong) items() []menu.Item {
 		}
 		goes.show()
 	}
-	return append(items,
-		menu.Item{Name: "Add", Items: app.addItems(add, func(problem string) { app.window.Notices.Notify(problem) })},
-		menu.Item{Name: mark("Pick documents for me", !app.project.NoPicking), Run: func() {
+	return append(app.addItems(add, func(problem string) { app.window.Notices.Notify(problem) }),
+		menu.Separator, menu.Item{Name: mark("Pick documents for me", !app.project.NoPicking), Run: func() {
 			app.project.NoPicking = !app.project.NoPicking
 			goes.pickFor(app, goes.page.editor.GetText(), nil)
 			goes.show()
 		}},
-		menu.Separator, menu.Item{Name: "Read the whole prompt…", Run: goes.preview})
+		menu.Item{Name: "Read the whole prompt…", Run: goes.preview})
 }
 
 // preview shows what would be sent as it stands.

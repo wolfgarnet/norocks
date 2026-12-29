@@ -27,10 +27,18 @@ const (
 	quickShown = 4
 )
 
-// centred gives its only child the middle of the room, no wider than reads
-// well.
+// centred gives its first child the middle of the room, no wider than reads
+// well, and one more what is right of it.
 type centred struct {
 	factor func() float64
+}
+
+// middleOf is the room a calm screen takes of what there is.
+func middleOf(rect stdimage.Rectangle, factor float64) stdimage.Rectangle {
+	width := min(rect.Dx(), int(readingWidth*factor))
+	rect.Min.X += (rect.Dx() - width) / 2
+	rect.Max.X = rect.Min.X + width
+	return rect
 }
 
 func (layout centred) PreferredSize(children []widget.PreferredSizeLocateableWidget) (int, int) {
@@ -42,11 +50,12 @@ func (layout centred) PreferredSize(children []widget.PreferredSizeLocateableWid
 }
 
 func (layout centred) Layout(children []widget.PreferredSizeLocateableWidget, rect stdimage.Rectangle) {
-	width := min(rect.Dx(), int(readingWidth*layout.factor()))
-	rect.Min.X += (rect.Dx() - width) / 2
-	rect.Max.X = rect.Min.X + width
-	for _, child := range children {
-		child.SetLocation(rect)
+	middle := middleOf(rect, layout.factor())
+	children[0].SetLocation(middle)
+	if len(children) > 1 {
+		// Empty when there is no room, and then nothing is in it.
+		beside, _ := besideRoom(rect, middle, layout.factor())
+		children[1].SetLocation(beside)
 	}
 }
 
@@ -59,13 +68,15 @@ type calm struct {
 	content   *widget.Container
 	scroll    *widgets.Scroll
 	foot      *widget.Container
+	// beside is what the agent goes by, right of it all.
+	beside *besideList
 	// bar is the width of the head and the foot, and inside of the content.
 	bar    slot
 	inside slot
 }
 
-func newCalm(app *app) calm {
-	made := calm{app: app}
+func newCalm(app *app, by func() goesBy) calm {
+	made := calm{app: app, beside: newBesideList(app, by)}
 	made.head = app.column(12, app.kit.Insets(20, 20, 18, 10))
 	made.content = app.column(12, app.kit.Insets(20, 20, 6, 12))
 	made.scroll = app.kit.Scroll(made.content)
@@ -75,7 +86,7 @@ func newCalm(app *app) calm {
 	)))
 	rows.AddChild(made.head, made.scroll, made.foot)
 	made.container = widget.NewContainer(widget.ContainerOpts.Layout(centred{factor: app.kit.Factor}))
-	made.container.AddChild(rows)
+	made.container.AddChild(rows, made.beside.container)
 	return made
 }
 
@@ -126,7 +137,8 @@ type homePage struct {
 }
 
 func newHomePage(app *app) *homePage {
-	page := &homePage{calm: newCalm(app)}
+	page := &homePage{}
+	page.calm = newCalm(app, page.goesBy)
 	page.goes.page = page
 	page.goes.reset()
 	page.makeEditor("")
@@ -211,14 +223,18 @@ func (page *homePage) rebuild() {
 
 	actions := []widget.PreferredSizeLocateableWidget{app.button("Send", "Enter. Shift+Enter adds a line", theme.Accent, theme.OnKind, page.submit)}
 	if !app.demo {
-		page.goes.button = app.menuButton(page.goes.label(), "What Claude gets to go by besides your words", page.goes.items)
-		actions = append(actions, page.goes.button)
+		page.goes.button = nil
+		if !page.beside.shows() {
+			page.goes.button = app.menuButton(page.goes.label(), "What Claude gets to go by besides your words", page.goes.items)
+			actions = append(actions, page.goes.button)
+		}
 		actions = append(actions, app.willRunWith()...)
 	}
 	if app.project.Folder == "" && !app.demo {
 		actions = append(actions, app.menuButton("Connect your app's code ▼", "Claude goes only by what you write until then", app.connectItems))
 	}
 	page.head.AddChild(app.flow(&page.bar, actions...))
+	page.beside.rebuild()
 
 	page.listed = app.entries()
 	total := len(page.listed)

@@ -79,6 +79,8 @@ type Action struct {
 	Detail string
 	// Ran is the command, for one that runs one.
 	Ran string
+	// Look is the file or the search it is about; nil for none.
+	Look *Look
 }
 
 // Outcome is how an action went.
@@ -441,7 +443,7 @@ func blocks(content json.RawMessage, own bool) []Step {
 			steps = append(steps, Step{Says: strings.TrimSpace(block.Text)})
 		case block.Type == "tool_use" && block.Name != questionTool:
 			made := describe(block.Name, block.Input)
-			made.ID = block.ID
+			made.ID, made.Look = block.ID, lookOf(block.Name, block.Input)
 			steps = append(steps, Step{Did: &made})
 		case block.Type == "tool_result":
 			steps = append(steps, Step{Ended: &Outcome{ID: block.UseID, Failed: block.IsError, Text: plain(block.Content)}})

@@ -527,6 +527,7 @@ func TestWhatGoesAlongIsBesideSend(t *testing.T) {
 	app, folder := browsing(t, explained)
 	weather := filepath.Join(app.project.Folder, "weather.md")
 	require.NoError(t, os.WriteFile(weather, []byte("# Weather\n\nRain and frost stop the tractor."), 0o600))
+	app.project.HideBeside = true // it tells the same
 	app.show(onHome)
 	tick(t, app, 1280, 820)
 	require.NotNil(t, buttons(app.home.head)["With: your code ▼"])

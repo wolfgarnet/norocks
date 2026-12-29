@@ -365,6 +365,9 @@ func (page *sessionPage) specItems() []menu.Item {
 		add("Read the spec", page.readSpec)
 		add("Check it, and write it to your app's folder…", func() { app.show(onReady) })
 	}
+	if !page.beside.shows() && !app.demo {
+		items = append(items, menu.Item{Name: "What Claude goes by", Items: app.besideItems(page.beside)})
+	}
 	add("The description", func() { app.show(onDescribe) })
 	if page.scope != "" {
 		add("The spec", func() { app.openSpec("") })
@@ -390,6 +393,7 @@ func (app *app) gather(answer *question.Answer, index int) {
 		return
 	}
 	started.gathers = true
+	app.keepsFor(started, "", app.project.Folder)
 	app.asking = started
 	app.openSpec("")
 }

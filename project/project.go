@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 15
+const version = 16
 
 const fileName = "project.json"
 
@@ -72,6 +72,10 @@ type Project struct {
 	Agent Agent `json:"agent,omitzero"`
 	// Answers are what was asked outside the spec, the oldest first.
 	Answers []*question.Answer `json:"answers,omitempty"`
+	// Looked is what the agent looked at for the spec, by its part.
+	Looked map[string]material.Looks `json:"looked,omitempty"`
+	// HideBeside keeps the list of what the agent goes by out of sight.
+	HideBeside bool `json:"hide_beside,omitempty"`
 	// Conclusions are those of conversations not used or dropped yet, by
 	// what they are about.
 	Conclusions map[string]string `json:"conclusions,omitempty"`

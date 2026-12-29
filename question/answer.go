@@ -91,6 +91,8 @@ type Answer struct {
 	// one under way, and Large says that one is too much for one go.
 	Jobs  []string `json:"jobs,omitempty"`
 	Large bool     `json:"large,omitempty"`
+	// Looked is what the agent looked at by itself for it.
+	Looked material.Looks `json:"looked,omitempty"`
 	// Changed is when something last came of it.
 	Changed time.Time `json:"changed,omitzero"`
 }

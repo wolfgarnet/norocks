@@ -316,24 +316,31 @@ func (app *app) documentButtons() []widget.PreferredSizeLocateableWidget {
 	var buttons []widget.PreferredSizeLocateableWidget
 	for _, each := range app.project.Materials {
 		buttons = append(buttons, app.button("√ "+cut(each.Name, 50), each.Path+"\nClick to take it away", theme.Button, theme.Text, func() {
-			app.project.Materials = slices.DeleteFunc(slices.Clone(app.project.Materials), each.Same)
-			app.describe.rebuild()
-			app.refresh()
+			app.dropDocument(each)
 		}))
 	}
 	return append(buttons, app.kit.FlatButton("Add a document…", "Goes with everything you ask in this project", func() {
-		app.pickDocument(func(added material.Material) {
-			if _, err := added.Read(); err != nil {
-				app.window.Notices.Notify(sentence(err.Error()))
-				return
-			}
-			if !slices.ContainsFunc(app.project.Materials, added.Same) {
-				app.project.Materials = append(slices.Clone(app.project.Materials), added)
-			}
-			app.describe.rebuild()
-			app.refresh()
-		})
+		app.pickDocument(app.addDocument)
 	}))
+}
+
+// addDocument has a document go with everything asked in the project.
+func (app *app) addDocument(added material.Material) {
+	if _, err := added.Read(); err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+		return
+	}
+	if !slices.ContainsFunc(app.project.Materials, added.Same) {
+		app.project.Materials = append(slices.Clone(app.project.Materials), added)
+	}
+	app.describe.rebuild()
+	app.refresh()
+}
+
+func (app *app) dropDocument(dropped material.Material) {
+	app.project.Materials = slices.DeleteFunc(slices.Clone(app.project.Materials), dropped.Same)
+	app.describe.rebuild()
+	app.refresh()
 }
 
 // connected takes up code the project was connected to from the box, the

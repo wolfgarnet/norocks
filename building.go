@@ -10,6 +10,7 @@ import (
 
 	"github.com/wolfgarnet/productmanager/agent"
 	"github.com/wolfgarnet/productmanager/build"
+	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/prompt"
 )
@@ -55,6 +56,9 @@ type working struct {
 	started time.Time
 	// doing is the last thing the agent set out to do.
 	doing string
+	// looks are the files and searches it has yet to see the result of, by
+	// what it does.
+	looks map[string]*agent.Look
 	// runs is the model and the effort it runs with, as far as is known.
 	runs agent.Running
 	// waiting is what the agent has asked and waits for, the first first.
@@ -169,6 +173,11 @@ func (app *app) startBuild(id string, copied bool) {
 		app.refresh()
 		return
 	}
+	documents, err := app.withDocuments("", app.goesFor(id).Materials)
+	if err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+		return
+	}
 	made := &build.Build{
 		Iteration: id, Source: app.project.Folder, Folder: app.project.Folder, Base: state.Head,
 		Mode: app.mode(), Session: sessionID(), Started: app.now(), Account: app.agent().Folder(), Into: state.Branch,
@@ -191,7 +200,7 @@ func (app *app) startBuild(id string, copied bool) {
 		}
 	}
 	app.project.Builds = append(app.project.Builds, made)
-	app.work(made, prompt.Build(app.toldToBuild(id), id))
+	app.work(made, prompt.Build(app.toldToBuild(id), id)+documents, app.goesFor(id).Materials)
 }
 
 // cutName keeps a name of a folder short.
@@ -212,7 +221,9 @@ func sessionID() string {
 
 // toldToBuild is the project as the builder is told of it: with what was
 // said of the work before.
-func (app *app) toldToBuild(id string) prompt.Project { return app.toldIn(part.Review(id)) }
+func (app *app) toldToBuild(id string) prompt.Project {
+	return leaveOut(app.toldIn(part.Review(id)), app.goesFor(id))
+}
 
 // goOn goes on with a build, with something said or from where it stopped.
 // False says it wasn't taken.
@@ -235,6 +246,15 @@ func (app *app) tell(made *build.Build, said string, shown string) bool {
 	}
 	account := app.agent().Folder()
 	moved := made.Begun && made.Account != "" && made.Account != account
+	due := app.due(made.Iteration, made.Given)
+	if moved || !made.Begun {
+		due = app.goesFor(made.Iteration).Materials // it begins anew
+	}
+	documents, err := app.withDocuments("", due)
+	if err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+		return false
+	}
 	if moved {
 		// The conversation is kept in the other account, where this one
 		// can't reach it.
@@ -252,10 +272,10 @@ func (app *app) tell(made *build.Build, said string, shown string) bool {
 		shown += "\n(With the account in " + shortPath(account) + ": it begins a new conversation, told the plan and shown the files.)"
 	}
 	made.Add(build.Entry{Kind: build.You, Text: shown, When: app.now()})
-	return app.work(made, text)
+	return app.work(made, text+documents, due)
 }
 
-func (app *app) work(made *build.Build, said string) bool {
+func (app *app) work(made *build.Build, said string, documents []material.Material) bool {
 	made.Ended = false
 	// They were for the work as it was.
 	made.Approved, made.Kept, made.Committed, made.Merged = time.Time{}, "", time.Time{}, time.Time{}
@@ -271,7 +291,12 @@ func (app *app) work(made *build.Build, said string) bool {
 		app.refresh()
 		return false
 	}
-	app.working = append(app.working, &working{build: made, session: session, started: app.now(), runs: agent.Running{Model: settings.Model, Effort: settings.Effort}})
+	for _, each := range documents {
+		if !slices.ContainsFunc(made.Given, each.Same) {
+			made.Given = append(made.Given, each)
+		}
+	}
+	app.working = append(app.working, &working{looks: map[string]*agent.Look{}, build: made, session: session, started: app.now(), runs: agent.Running{Model: settings.Model, Effort: settings.Effort}})
 	app.works.toEnd()
 	app.refresh()
 	return true
@@ -337,10 +362,17 @@ func (app *app) takeStep(working *working, step agent.Step) {
 		toEnd()
 	case step.Did != nil:
 		working.doing = step.Did.Short
+		if step.Did.Look != nil {
+			working.looks[step.Did.ID] = step.Did.Look
+		}
 		made.Add(build.Entry{Kind: build.Did, ID: step.Did.ID, Ran: step.Did.Ran, Text: step.Did.Short, Detail: step.Did.Detail, When: now})
 		toEnd()
 	case step.Ended != nil:
 		made.End(step.Ended.ID, step.Ended.Failed, step.Ended.Text)
+		if look := working.looks[step.Ended.ID]; look != nil && !step.Ended.Failed {
+			made.Looked = made.Looked.Add(lookIn(made.Folder, *look))
+		}
+		delete(working.looks, step.Ended.ID)
 		working.doing = ""
 	case step.Asks != nil:
 		working.waiting = append(working.waiting, &waiting{permission: step.Asks})

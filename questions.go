@@ -374,11 +374,13 @@ func (app *app) runQuestion(answer *question.Answer) {
 		app.refresh()
 		return
 	}
-	started, err := app.start(app.questionRequest(answer), answer.Goes.Materials)
+	request := app.questionRequest(answer)
+	started, err := app.start(request, answer.Goes.Materials)
 	if err != nil {
 		app.unanswered[answer.ID] = sentence(err.Error())
 	} else {
 		started.id = answer.ID
+		started.keep = func(look agent.Look) { answer.Looked = answer.Looked.Add(lookIn(request.Folder, look)) }
 		app.answering[answer.ID] = started
 	}
 	app.refresh()

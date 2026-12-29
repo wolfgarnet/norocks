@@ -57,6 +57,8 @@ type Event struct {
 	Partial string
 	// Activity says what the agent is doing, as reading a file.
 	Activity string
+	// Looked is what it has looked at, once it got to see it.
+	Looked *Look
 	// Model is the model it runs with, told once as it begins.
 	Model string
 	// Done says the reply is whole: Reply is its JSON, or Text what came
@@ -65,6 +67,44 @@ type Event struct {
 	Reply json.RawMessage
 	Text  string
 	Err   error
+}
+
+// Look is a file the agent opened or changed, as it names it, or what it
+// searched for.
+type Look struct {
+	Path    string
+	Search  string
+	Changed bool
+}
+
+// lookOf is what a tool looks at; nil for one that looks at nothing named.
+func lookOf(tool string, input json.RawMessage) *Look {
+	var read struct {
+		File     string `json:"file_path"`
+		Notebook string `json:"notebook_path"`
+		Pattern  string `json:"pattern"`
+	}
+	if json.Unmarshal(input, &read) != nil {
+		return nil
+	}
+	if read.File == "" {
+		read.File = read.Notebook
+	}
+	switch tool {
+	case "Read":
+		if read.File != "" {
+			return &Look{Path: read.File}
+		}
+	case "Write", "Edit", "MultiEdit", "NotebookEdit":
+		if read.File != "" {
+			return &Look{Path: read.File, Changed: true}
+		}
+	case "Grep", "Glob":
+		if read.Pattern != "" {
+			return &Look{Search: read.Pattern}
+		}
+	}
+	return nil
 }
 
 // ErrNotFound is an agent whose program isn't there.
@@ -188,6 +228,10 @@ func run(ctx context.Context, settings Settings, directory string, request Reque
 	scanner.Buffer(make([]byte, 64<<10), maxLine)
 	for scanner.Scan() {
 		event, ends := lines.read(scanner.Bytes())
+		for _, each := range lines.looked {
+			send(Event{Looked: each})
+		}
+		lines.looked = nil
 		switch {
 		case ends:
 			last = &event
@@ -223,6 +267,41 @@ type reader struct {
 	// other says a tool other than the reply's is being written, whose
 	// input is no part of the reply.
 	other bool
+	// looks are those whose result hasn't come, by the tool's use, and looked
+	// those that went well since they were last taken.
+	looks  map[string]*Look
+	looked []*Look
+}
+
+// follow notes what is looked at in a message, and how it went.
+func (reader *reader) follow(content json.RawMessage) {
+	var blocks []struct {
+		Type   string          `json:"type"`
+		ID     string          `json:"id"`
+		Name   string          `json:"name"`
+		Input  json.RawMessage `json:"input"`
+		UseID  string          `json:"tool_use_id"`
+		Failed bool            `json:"is_error"`
+	}
+	if json.Unmarshal(content, &blocks) != nil {
+		return
+	}
+	for _, block := range blocks {
+		switch block.Type {
+		case "tool_use":
+			if look := lookOf(block.Name, block.Input); look != nil {
+				if reader.looks == nil {
+					reader.looks = map[string]*Look{}
+				}
+				reader.looks[block.ID] = look
+			}
+		case "tool_result":
+			if look := reader.looks[block.UseID]; look != nil && !block.Failed {
+				reader.looked = append(reader.looked, look)
+			}
+			delete(reader.looks, block.UseID)
+		}
+	}
 }
 
 // read is what a line says: more of the reply, what the agent does, or the
@@ -264,7 +343,10 @@ func (reader *reader) read(line []byte) (event Event, ends bool) {
 		if message.Event.Delta.Type == "input_json_delta" && !reader.other {
 			return Event{Partial: message.Event.Delta.Partial}, false
 		}
+	case "user":
+		reader.follow(message.Message.Content)
 	case "assistant":
+		reader.follow(message.Message.Content)
 		return Event{Activity: activity(message.Message.Content)}, false
 	case "result":
 		if message.IsError || message.Subtype != "success" {

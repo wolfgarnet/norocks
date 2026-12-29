@@ -44,6 +44,8 @@ type asking struct {
 	activity string
 	// runs is the model and the effort it runs with, as far as is known.
 	runs agent.Running
+	// keep is given what the agent looks at; nil keeps none of it.
+	keep func(look agent.Look)
 	// tellModel is told of the model once the agent says it.
 	tellModel func(model string)
 	// id is the part, or the answer, asked about.
@@ -176,6 +178,7 @@ func (app *app) startRound(scope string) {
 		return
 	}
 	started.sent, started.scope = app.describe.editor.GetText(), scope
+	app.keepsFor(started, scope, request.Folder)
 	app.asking = started
 	app.board.Send(scope)
 }
@@ -207,12 +210,14 @@ func (app *app) askAbout(id string, asked about) bool {
 	if asked.choice != nil {
 		materials = asked.choice.Materials
 	}
-	started, err := app.start(app.aboutPart(found, asked), materials)
+	request := app.aboutPart(found, asked)
+	started, err := app.start(request, materials)
 	if err != nil {
 		app.failures[id] = failed{about: asked, reason: sentence(err.Error())}
 		return true
 	}
 	started.id, started.about = id, asked
+	app.keepsFor(started, found.Scope, request.Folder)
 	app.asides[id] = started
 	return true
 }
@@ -310,6 +315,12 @@ func (asking *asking) poll() (agent.Event, bool) {
 			if event.Model != "" {
 				asking.runs.Model = event.Model
 				asking.tellModel(event.Model)
+				continue
+			}
+			if event.Looked != nil {
+				if asking.keep != nil {
+					asking.keep(*event.Looked)
+				}
 				continue
 			}
 			if event.Activity != "" {
