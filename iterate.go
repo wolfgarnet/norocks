@@ -17,6 +17,9 @@ func (app *app) scope() string {
 	if app.page == onSpecify {
 		return app.specify.scope
 	}
+	if app.showsSpec() {
+		return app.session.scope
+	}
 	return ""
 }
 

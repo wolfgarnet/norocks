@@ -118,13 +118,13 @@ func TestDocumentsOfTheProjectGoWithARound(t *testing.T) {
 	app.project.Materials = []material.Material{rules}
 	folder := next(t, app, `{"title":"Clocks","parts":[]}`)
 	click(t, app, "part-2", "Accept")
-	app.send()
+	sends(app)
 	until(t, app, "the round", app.settling)
 	assert.Contains(t, sentPrompt(t, folder), "Kilos only")
 
 	require.NoError(t, os.Remove(rules.Path))
 	click(t, app, "part-3", "Accept")
-	app.send()
+	sends(app)
 	tick(t, app, 1280, 820)
 	assert.Nil(t, app.asking)
 	assert.Contains(t, strings.ToLower(app.failure), "rules.md", "not sent without it unsaid")

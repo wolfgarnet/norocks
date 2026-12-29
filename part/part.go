@@ -145,6 +145,13 @@ type Part struct {
 	// Refused those the product manager turned down.
 	Earlier []Version `json:"earlier,omitempty"`
 	Refused []Version `json:"refused,omitempty"`
+	// Meaning is what the agent takes something asked for to mean, in a few
+	// words, and Agreed says the product manager agrees that it does.
+	Meaning string `json:"meaning,omitempty"`
+	Agreed  bool   `json:"agreed,omitempty"`
+	// From is the part of work outside the spec that this one was taken
+	// into the spec from.
+	From string `json:"from,omitempty"`
 	// Concluded is what the product manager took back from talking about
 	// it, in their words, beside what the part says.
 	Concluded []string `json:"concluded,omitempty"`

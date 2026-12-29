@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 14
+const version = 15
 
 const fileName = "project.json"
 
@@ -44,7 +44,11 @@ type Project struct {
 	Sent string `json:"sent,omitempty"`
 	// Begun says a first reply has come. Before it there can be parts too,
 	// sent over from answers to questions.
-	Begun   bool         `json:"begun,omitempty"`
+	Begun bool `json:"begun,omitempty"`
+	// Meaning is what the agent takes the application to be, in a few words,
+	// and Agreed says the user agrees that it is.
+	Meaning string       `json:"meaning,omitempty"`
+	Agreed  bool         `json:"agreed,omitempty"`
 	Created time.Time    `json:"created"`
 	Changed time.Time    `json:"changed"`
 	Parts   []*part.Part `json:"parts"`

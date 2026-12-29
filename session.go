@@ -22,7 +22,7 @@ import (
 )
 
 // followUpsShown is how many things to say next are offered.
-const followUpsShown = 3
+const followUpsShown = 2
 
 // sessionPage is something asked, and the one thing it has come to: an
 // answer, a question for the user, what will be done, or what was.
@@ -32,6 +32,11 @@ type sessionPage struct {
 	// though the last thing said was answered in words.
 	current string
 	onWork  bool
+	// spec says it shows the spec instead, and scope which part of it. later
+	// are the cards the user put off.
+	spec  bool
+	scope string
+	later map[string]bool
 	// inFolder has the work done in the application's own folder.
 	inFolder bool
 
@@ -56,6 +61,7 @@ func newSessionPage(app *app) *sessionPage {
 
 func (page *sessionPage) reset() {
 	page.current, page.onWork, page.inFolder, page.writing, page.shown = "", false, false, "", ""
+	page.spec, page.scope, page.later = false, "", nil
 	clear(page.drafts)
 }
 
@@ -68,6 +74,20 @@ func (page *sessionPage) poll() {
 		if page.top--; page.top == 0 {
 			page.scroll.ScrollBy(-toTheEnd)
 		}
+	}
+	if page.spec {
+		if app.asking != nil && page.progress != nil {
+			if app.asking.runs != page.told {
+				page.told = app.asking.runs
+				app.refresh()
+				return
+			}
+			if now := app.progress(); page.progress.Label != now {
+				page.progress.Label = now
+				app.relayout()
+			}
+		}
+		return
 	}
 	if answer := app.answer(page.current); answer != nil && page.progress != nil {
 		if asking := app.askingOf(answer, app.stage(answer)); asking != nil && asking.runs != page.told {
@@ -151,6 +171,11 @@ func (page *sessionPage) rebuild() {
 		}
 	}
 	back := app.kit.FlatButton(label, "Escape. Everything here is kept, and what is under way goes on", func() { app.show(onHome) })
+	if page.spec {
+		about := page.makeSpec(back)
+		page.settleScroll(fmt.Sprintf("spec/%s/%d/%s", page.scope, app.specStage(page.scope), about), offset)
+		return
+	}
 	if answer == nil {
 		page.head.AddChild(app.flow(&page.bar, back))
 		page.say("This is gone.", theme.Dim)
@@ -167,6 +192,15 @@ func (page *sessionPage) rebuild() {
 		page.makeFailed(answer)
 	case answeredIt:
 		page.makeAnswer(answer)
+	case agreeing:
+		job := app.board.Find(answer.Job())
+		page.makeMeaning(job.Meaning, func() {
+			page.settle("Agree", func() error {
+				job.Agreed = true
+				return nil
+			})
+		})
+		page.write(answer.ID, "Or say what is wrong or missing")
 	case deciding, reviewing:
 		about = page.makeDecision(answer, stands)
 	case telling, changing:
@@ -178,7 +212,13 @@ func (page *sessionPage) rebuild() {
 	case stopped, finished, keptIt:
 		page.makeResult(answer, stands)
 	}
-	if shown := fmt.Sprintf("%s/%d/%d/%s", answer.ID, len(answer.Turns), stands, about); page.shown != shown {
+	page.settleScroll(fmt.Sprintf("%s/%d/%d/%s", answer.ID, len(answer.Turns), stands, about), offset)
+}
+
+// settleScroll begins a new screen from its top, and keeps the place on one
+// that was there.
+func (page *sessionPage) settleScroll(shown string, offset int) {
+	if page.shown != shown {
 		page.shown, page.top = shown, scrollTicks
 		return
 	}
@@ -229,23 +269,35 @@ func (page *sessionPage) runsWith(answer *question.Answer, stands stage) []widge
 		runs = working.runs
 		made = append(made, app.menuButton("Mode: "+modeName(under.Mode)+" ▼", "How much Claude does without asking. Changes at once", func() []menu.Item { return app.modeItems(under) }))
 	} else {
-		made = append(made, app.kit.FlatButton("Mode: only reads", "It can't change anything while it does this", nil))
 		if asking := app.askingOf(answer, stands); asking != nil {
 			runs = asking.runs
 		}
+		return page.readsWith(runs)
 	}
 	if runs.Model != "" {
 		made = append(made, app.modelButton(agent.ModelName(runs.Model)))
 	}
-	effort := runs.Effort
-	switch {
-	case effort != "":
-	case runs.Model == "" || stands == atWork:
+	if runs.Effort != "" {
+		made = append(made, app.effortButton(runs.Effort))
+	}
+	return made
+}
+
+// readsWith is the same for what only reads.
+func (page *sessionPage) readsWith(runs agent.Running) []widget.PreferredSizeLocateableWidget {
+	app := page.app
+	if app.demo {
+		return nil
+	}
+	made := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton("Mode: only reads", "It can't change anything while it does this", nil)}
+	if runs.Model == "" {
 		return made
-	default:
+	}
+	effort := runs.Effort
+	if effort == "" {
 		effort = "its default" // it doesn't say which while it only reads
 	}
-	return append(made, app.effortButton(effort))
+	return append(made, app.modelButton(agent.ModelName(runs.Model)), app.effortButton(effort))
 }
 
 func (app *app) modelButton(model string) *widget.Button {
@@ -365,9 +417,14 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 			app.lookAt(job.ID)
 			app.refresh()
 		}))
+	} else {
+		next = append(next, page.other("Have it done", "Claude says what it would do. Nothing is changed before you say so", func() { app.followUp(answer, "Have this done.") }))
+	}
+	if made == 0 && !app.demo {
+		next = append(next, page.other("Add to the spec", "What matters in it becomes cards, for you to settle", func() { app.gather(answer, index) }))
 	}
 	if made > 0 {
-		next = append(next, page.main("Settle "+counted(made, "card"), "They are in the spec now, open", func() { app.goToPart(answer.Turns[index].Sections[0].Part) }))
+		next = append(next, page.main("Settle "+counted(made, "card"), "They are in the spec now, open", func() { app.openSpec("") }))
 	}
 	for _, each := range answer.Next()[:min(len(answer.Next()), followUpsShown)] {
 		next = append(next, page.other(each, "", func() { app.followUp(answer, each) }))
@@ -413,7 +470,7 @@ func (page *sessionPage) deciding(answer *question.Answer) *part.Part {
 // makeDecision asks the user one thing: a question, a choice the agent
 // wants to make, or something it did without asking.
 func (page *sessionPage) makeDecision(answer *question.Answer, stands stage) string {
-	app, theme := page.app, page.app.palette
+	app := page.app
 	shown := page.deciding(answer)
 	if shown.Proposal != nil {
 		page.makeProposal(shown, stands)
@@ -439,7 +496,25 @@ func (page *sessionPage) makeDecision(answer *question.Answer, stands stage) str
 	if stands == deciding && before == 0 {
 		page.addNotes(answer.Job())
 	}
-	page.say(lead, theme.kind(shown.Kind))
+	page.makeAsking(posed{shown: shown, lead: lead, hint: hint, yes: yes, review: stands == reviewing})
+	return shown.ID
+}
+
+// posed is one thing the user is asked: how it is put, and what saying yes
+// is called, "" when there is nothing to say yes to.
+type posed struct {
+	shown  *part.Part
+	lead   string
+	hint   string
+	yes    string
+	review bool
+	// beside is one more thing to press; nil for none.
+	beside widget.PreferredSizeLocateableWidget
+}
+
+func (page *sessionPage) makeAsking(asks posed) {
+	app, theme, shown := page.app, page.app.palette, asks.shown
+	page.say(asks.lead, theme.kind(shown.Kind))
 	page.large(shown.Title)
 	if shown.Body != "" {
 		page.say(shown.Body, theme.Text)
@@ -447,7 +522,7 @@ func (page *sessionPage) makeDecision(answer *question.Answer, stands stage) str
 	if shown.Why != "" {
 		page.say(shown.Why, theme.Text)
 	}
-	if shown.Affects != "" && stands == reviewing {
+	if shown.Affects != "" && asks.review {
 		page.say(shown.Affects, theme.Dim)
 	}
 	for _, each := range shown.Concluded {
@@ -457,25 +532,27 @@ func (page *sessionPage) makeDecision(answer *question.Answer, stands stage) str
 	if aside := app.asides[shown.ID]; aside != nil {
 		page.say(app.asideProgress(aside), theme.Accent)
 		page.offers(page.content, page.other("Stop", "Nothing is changed", func() { app.cancelAside(shown.ID) }))
-		return shown.ID
+		return
 	}
 	if failure, ok := app.failures[shown.ID]; ok {
 		page.say("No reply: "+failure.reason, theme.Risk)
 	}
 	var choices []widget.PreferredSizeLocateableWidget
-	if yes != "" {
-		choices = append(choices, page.main(yes, "", func() { page.settle("Accept", func() error { return app.board.Accept(shown.ID) }) }))
+	if asks.yes != "" {
+		choices = append(choices, page.main(asks.yes, "", func() { page.settle("Accept", func() error { return app.board.Accept(shown.ID) }) }))
 	}
 	if shown.Allows(part.Choose) {
 		for _, choice := range shown.Choices {
 			choices = append(choices, page.other(choice, "", func() { page.settle("Choose", func() error { return app.board.Choose(shown.ID, choice) }) }))
 		}
 	}
+	if asks.beside != nil {
+		choices = append(choices, asks.beside)
+	}
 	if len(choices) > 0 {
 		page.offers(page.content, choices...)
 	}
-	page.write(shown.ID, hint)
-	return shown.ID
+	page.write(shown.ID, asks.hint)
 }
 
 // addNotes is what the agent wants known along with a plan.
@@ -511,7 +588,7 @@ func (page *sessionPage) makeProposal(shown *part.Part, stands stage) {
 	}
 	page.offers(page.foot, page.main(yes, "", func() {
 		page.settle("Use the change", func() error {
-			if err := app.board.Use(shown.ID); err != nil || stands != reviewing || shown.Replaced() {
+			if err := app.board.Use(shown.ID); err != nil || shown.Replaced() || !shown.Acceptable() {
 				return err
 			}
 			return app.board.Accept(shown.ID)
@@ -533,7 +610,7 @@ func (page *sessionPage) settle(name string, make func() error) {
 // makeDecided shows what the user decided before it goes to the agent, to
 // change or to send.
 func (page *sessionPage) makeDecided(answer *question.Answer, stands stage) {
-	app, theme := page.app, page.app.palette
+	app := page.app
 	job := answer.Job()
 	parts, title := app.board.JustDecided(job), "This is what you decided"
 	if stands == changing {
@@ -544,12 +621,7 @@ func (page *sessionPage) makeDecided(answer *question.Answer, stands stage) {
 	}
 	page.large(title)
 	for _, each := range parts {
-		again := app.kit.FlatButton("Change", "Asks you again", func() { page.settle("Reopen", func() error { return app.board.Reopen(each.ID) }) })
-		text := decided(each)
-		if each.State == part.Objected {
-			text = strings.TrimRight(each.Title, ".") + " → " + each.Outcome
-		}
-		page.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, text, theme.Text, &slot{}), again))
+		page.addSettled(each)
 	}
 	if stands == changing {
 		page.offers(page.foot, page.main("Have it changed", "The agent goes on, with this", func() { app.sendBack(app.build(job)) }))
@@ -581,6 +653,9 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 	app, theme := page.app, page.app.palette
 	job := answer.Job()
 	page.large(app.board.Find(job).Title)
+	if found := app.board.Find(job); found.Meaning != "" {
+		page.say(found.Meaning, theme.Text)
+	}
 	page.addNotes(job)
 	page.say("This is what Claude will do", theme.Dim)
 	for index, each := range app.board.Steps(job) {
@@ -777,6 +852,10 @@ func (page *sessionPage) makeResult(answer *question.Answer, stands stage) {
 	case keptIt:
 		page.say(app.keptText(made), theme.Requirement)
 		hint = "Ask about it, or say what you want done next"
+		if count := len(app.board.ForSpec(job)); count > 0 && len(app.board.In("").Parts) > 0 {
+			page.say("Your spec doesn't have what you decided here.", theme.Dim)
+			buttons = append(buttons, page.main("Add it to the spec…", "You pick what", func() { app.takeInto(job) }))
+		}
 	default:
 		page.sayChecked(made, changes)
 		if changes > 0 || app.approved(made) {
@@ -823,6 +902,12 @@ func (app *app) keptText(made *build.Build) string {
 // submit takes what was written, for whatever is on show.
 func (page *sessionPage) submit() {
 	app, text := page.app, strings.TrimSpace(page.editor.GetText())
+	if page.spec {
+		if text != "" {
+			page.submitSpec(text)
+		}
+		return
+	}
 	answer := app.answer(page.current)
 	if answer == nil || text == "" {
 		return
@@ -830,7 +915,7 @@ func (page *sessionPage) submit() {
 	made := app.build(answer.Job())
 	taken := true
 	switch app.stage(answer) {
-	case answeredIt, planned, keptIt:
+	case answeredIt, agreeing, planned, keptIt:
 		page.onWork = false
 		app.followUp(answer, text)
 	case deciding, reviewing:
@@ -839,16 +924,7 @@ func (page *sessionPage) submit() {
 			return
 		}
 		page.editor.SetText("")
-		page.settle("Answer", func() error {
-			switch {
-			case shown.Kind == part.Question:
-				return app.board.Answer(shown.ID, text)
-			case shown.Kind == part.Decision:
-				// Said once is enough: it isn't an objection to be met first.
-				return app.board.Instead(shown.ID, text)
-			}
-			return app.board.Object(shown.ID, text)
-		})
+		page.settle("Answer", func() error { return app.inWords(shown, text) })
 		return
 	case needsYou:
 		first := app.at(answer.Job()).waiting[0]
@@ -869,6 +945,35 @@ func (page *sessionPage) submit() {
 	}
 }
 
+// inWords settles a card with what the user wrote.
+func (app *app) inWords(shown *part.Part, text string) error {
+	switch shown.Kind {
+	case part.Question:
+		return app.board.Answer(shown.ID, text)
+	case part.Decision:
+		// Said once is enough: it isn't an objection to be met first.
+		return app.board.Instead(shown.ID, text)
+	}
+	return app.board.Object(shown.ID, text)
+}
+
+// cardItems are what else can be done with what is asked about.
+func (page *sessionPage) cardItems(shown *part.Part) []menu.Item {
+	app := page.app
+	items := app.starters(partTopic(shown.ID), shown.Kind)
+	add := func(name string, run func()) { items = append(items, menu.Item{Name: name, Run: run}) }
+	if shown.Allows(part.Delegate) {
+		add("What would you do?", func() {
+			app.askAbout(shown.ID, about{action: part.Delegate})
+			app.refresh()
+		})
+	}
+	if shown.Allows(part.Drop) {
+		add("Leave it out", func() { page.settle("Drop", func() error { return app.board.Drop(shown.ID) }) })
+	}
+	return items
+}
+
 // items are what else can be done with a session, out of the way.
 func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	app := page.app
@@ -877,15 +982,7 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	var items []menu.Item
 	add := func(name string, run func()) { items = append(items, menu.Item{Name: name, Run: run}) }
 	if shown := page.deciding(answer); shown != nil {
-		items = append(items, app.starters(partTopic(shown.ID), shown.Kind)...)
-		if shown.Allows(part.Delegate) {
-			add("What would you do?", func() {
-				app.askAbout(shown.ID, about{action: part.Delegate})
-				app.refresh()
-			})
-		}
-		add("Leave it out", func() { page.settle("Drop", func() error { return app.board.Drop(shown.ID) }) })
-		items = append(items, menu.Separator)
+		items = append(page.cardItems(shown), menu.Separator)
 	}
 	if stands == answeredIt {
 		// The same as a right click on a section gives.

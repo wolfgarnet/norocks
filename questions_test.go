@@ -115,7 +115,7 @@ func TestASectionSentToTheSpecBeforeTheFirstRound(t *testing.T) {
 
 	folder := next(t, app, clocks)
 	app.show(onSpecify)
-	app.send()
+	sends(app)
 	until(t, app, "the first round", app.settling)
 	sent, err := os.ReadFile(filepath.Join(folder, "prompt"))
 	require.NoError(t, err)

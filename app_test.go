@@ -71,7 +71,7 @@ func specified(t *testing.T) *app {
 	t.Helper()
 	app := newTestApp(t)
 	app.describe.editor.SetText(sample.Description)
-	app.send()
+	sends(app)
 	arrive(t, app)
 	return app
 }
@@ -124,10 +124,10 @@ func click(t *testing.T, app *app, id string, label string) {
 
 func TestTheReplyArrivesInParts(t *testing.T) {
 	app := newTestApp(t)
-	app.send()
+	sends(app)
 	assert.False(t, app.page == onSpecify, "nothing written, nothing sent")
 	app.describe.editor.SetText("An app")
-	app.send()
+	sends(app)
 	assert.True(t, app.page == onSpecify)
 	assert.Empty(t, app.specify.shown, "one by one")
 	arrive(t, app)
@@ -196,10 +196,10 @@ func TestExplainingChangesNothing(t *testing.T) {
 func TestTheNextRoundFollowsASend(t *testing.T) {
 	app := specified(t)
 	first := len(app.board.Parts)
-	app.send()
+	sends(app)
 	assert.Len(t, app.board.Parts, first, "nothing changed, nothing sent")
 	click(t, app, "decision-offline", "Accept")
-	app.send()
+	sends(app)
 	arrive(t, app)
 	assert.Greater(t, len(app.board.Parts), first)
 	assert.Zero(t, app.board.Unsent())
@@ -293,4 +293,12 @@ func TestTheFontHasEveryCharacter(t *testing.T) {
 // explain is a question about a part, as the app comes with them.
 func explain(app *app, place int) *question.Template {
 	return app.questions.For(part.Decision)[place]
+}
+
+// sends sends what there is, with every card on show.
+func sends(app *app) {
+	if app.page == onDescribe && app.describe.editor.GetText() != "" {
+		app.showScope("")
+	}
+	app.send()
 }

@@ -291,11 +291,11 @@ func (app *app) moreItems() []menu.Item {
 	spec := "Write a spec…"
 	run := func() { app.show(onDescribe) }
 	if len(app.board.In("").Parts) > 0 {
-		spec, run = "The spec", func() { app.showScope("") }
+		spec, run = "The spec", func() { app.openSpec("") }
 	}
 	items := []menu.Item{{Name: spec, Run: run}}
 	if len(app.board.In("").Parts) > 0 {
-		items = append(items, menu.Item{Name: "The iterations", Run: func() { app.showScope(part.Listed) }})
+		items = append(items, menu.Item{Name: "What to build", Run: func() { app.openSpec(part.Listed) }})
 	}
 	if app.project.Folder != "" {
 		items = append(items, menu.Item{Name: "The code", Run: func() { app.show(onCode) }})

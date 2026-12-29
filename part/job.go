@@ -1,6 +1,9 @@
 package part
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Jobs is the scope of what the user asked to have done outside the spec.
 // Each is planned in a scope of its own, as an iteration is.
@@ -78,4 +81,54 @@ func (board *Board) Told(scope string) {
 // Steps are those of a scope that stand, in order.
 func (board *Board) Steps(scope string) []*Part {
 	return slices.DeleteFunc(slices.Clone(board.In(scope).Parts), func(each *Part) bool { return each.Kind != Step || !each.Stands() })
+}
+
+// Understood takes what the agent says a job means. It is to be agreed to
+// again when it isn't what was agreed.
+func (board *Board) Understood(id string, meaning string) {
+	found := board.Find(id)
+	if found == nil || meaning == "" || SameWords(found.Meaning, meaning) {
+		return
+	}
+	found.Meaning, found.Agreed = meaning, false
+}
+
+// SameWords says two texts differ in spacing at most.
+func SameWords(first string, second string) bool {
+	return slices.Equal(strings.Fields(first), strings.Fields(second))
+}
+
+// ForSpec are what the user settled about a job that the spec hasn't got: in
+// its plan, and in the review of the work.
+func (board *Board) ForSpec(id string) []*Part {
+	taken := map[string]bool{}
+	for _, each := range board.Parts {
+		taken[each.From] = true
+	}
+	var found []*Part
+	for _, each := range board.Parts {
+		if each.Scope != id && each.Scope != Review(id) || taken[each.ID] || each.Proposal != nil {
+			continue
+		}
+		if each.State == Answered || each.State == Accepted && (each.Kind == Decision || each.Kind == Step) {
+			found = append(found, each)
+		}
+	}
+	return found
+}
+
+// TakeIn puts parts of a job in the spec, settled as they are there.
+func (board *Board) TakeIn(ids []string, source string) {
+	for _, id := range ids {
+		found := board.Find(id)
+		if found == nil {
+			continue
+		}
+		taken := Part{
+			Kind: found.Kind, Topic: found.Topic, Title: found.Title, Body: found.Body, Why: found.Why, Affects: found.Affects, Choices: slices.Clone(found.Choices),
+			State: found.State, Outcome: found.Outcome, When: found.When, Concluded: slices.Clone(found.Concluded), Source: source, From: id,
+		}
+		taken.fit("")
+		board.mark(board.insert(len(board.Parts), taken).ID)
+	}
 }

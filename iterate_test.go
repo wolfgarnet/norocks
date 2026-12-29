@@ -41,7 +41,7 @@ func TestIterationsAreProposedAndPlanned(t *testing.T) {
 	first, second := iterations[0].ID, iterations[1].ID
 
 	app.showScope(first)
-	app.send()
+	sends(app)
 	assert.Nil(t, app.asking, "not accepted, so not planned")
 	app.showScope(part.Listed)
 	click(t, app, second, "▲ Earlier")
@@ -85,7 +85,7 @@ func TestAnIterationsRoundFailsInItsPlace(t *testing.T) {
 	app := begun(t)
 	next(t, app, `{"title":"x","parts":[]}`)
 	app.showScope(part.Listed)
-	app.send()
+	sends(app)
 	until(t, app, "the reply", app.settling)
 	tick(t, app, 1280, 820)
 	assert.NotEmpty(t, app.failure)
@@ -187,13 +187,13 @@ func TestIterationsFitTheirPage(t *testing.T) {
 func TestTheDemoHasIterations(t *testing.T) {
 	app := specified(t)
 	app.showScope(part.Listed)
-	app.send()
+	sends(app)
 	arrive(t, app)
 	require.Len(t, app.board.Iterations(), 3)
 	first := app.board.Iterations()[0].ID
 	click(t, app, first, "Accept")
 	app.showScope(first)
-	app.send()
+	sends(app)
 	arrive(t, app)
 	assert.Len(t, app.board.In(first).Parts, 3)
 }

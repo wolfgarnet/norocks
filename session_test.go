@@ -351,13 +351,16 @@ func TestTheSpecIsOneToGoOnWith(t *testing.T) {
 	assert.Equal(t, "The spec: Two clocks", app.home.listed[0].title)
 	assert.Equal(t, "3 cards open", app.home.listed[0].state)
 	app.home.listed[0].open()
-	assert.Equal(t, onSpecify, app.page)
+	assert.Equal(t, onSession, app.page)
+	assert.True(t, app.showsSpec())
 }
 
 func TestTheDemoGoesThroughTheScreens(t *testing.T) {
 	app := started(t, options{demo: true})
 	tick(t, app, 1280, 820)
 	writes(t, app, "Save invoices as PDF")
+	require.Equal(t, agreeing, current(app))
+	press(t, app, app.session.foot, "Yes, that's it")
 	require.Equal(t, deciding, current(app))
 	press(t, app, app.session.content, "A4")
 	press(t, app, app.session.content, "Yes, do that")

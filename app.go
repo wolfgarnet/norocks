@@ -373,6 +373,10 @@ func (app *app) calm() bool { return app.page == onHome || app.page == onSession
 
 // back leaves a page for the session it belongs to, or for the beginning.
 func (app *app) back() {
+	if app.session.spec && (app.page == onSpecify && app.specify.scope == app.session.scope || app.page == onReady || app.page == onDescribe) {
+		app.openSpec(app.session.scope)
+		return
+	}
 	if app.inSession() {
 		app.openSession(app.session.current)
 		return
@@ -495,7 +499,7 @@ func (app *app) send() {
 	case strings.TrimSpace(app.describe.editor.GetText()) == "":
 		app.window.Notices.Notify("Write a few words first, or fill in the example")
 	case begun && app.page != onSpecify && !app.redescribed():
-		app.showScope("")
+		app.openSpec("")
 	case scope != "" && len(app.board.In("").Parts) == 0:
 		app.window.Notices.Notify("There is no spec to build from yet")
 	case scope != "" && scope != part.Listed && !isReview && !app.accepted(scope):
@@ -512,8 +516,18 @@ func (app *app) send() {
 		app.sendDemo(scope)
 	default:
 		app.startRound(scope)
-		app.showScope(scope)
+		app.showRound(scope)
 	}
+}
+
+// showRound shows how a round goes and what comes of it: on the page with
+// every card when it was sent from there.
+func (app *app) showRound(scope string) {
+	if app.page == onSpecify {
+		app.showScope(scope)
+		return
+	}
+	app.openSpec(scope)
 }
 
 // addWorkSteps are the steps of the iteration on show: its plan, build,
@@ -561,8 +575,8 @@ func (app *app) sendDemo(scope string) {
 		return
 	}
 	app.project.Sent, app.project.Begun = app.describe.editor.GetText(), true
-	app.showScope("")
-	reply := prompt.Reply{Title: sample.Title}
+	app.showRound("")
+	reply := prompt.Reply{Title: sample.Title, Meaning: sample.Meaning}
 	if len(app.rounds) > 0 {
 		reply.Parts = app.rounds[0]
 		app.rounds = app.rounds[1:]

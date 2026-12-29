@@ -211,13 +211,13 @@ func TestEverythingAskedCanReadTheCode(t *testing.T) {
 	app.talk.close()
 	click(t, app, "part-2", "Accept")
 	folder = next(t, app, `{"title":"Clocks","parts":[]}`)
-	app.send()
+	sends(app)
 	until(t, app, "the round", idle(app))
 	reads(folder)
 
 	require.NoError(t, os.Remove(code))
 	click(t, app, "part-3", "Accept")
-	app.send()
+	sends(app)
 	assert.Contains(t, app.failure, "can't be read")
 	assert.Equal(t, 1, app.changes(""))
 }

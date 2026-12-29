@@ -26,6 +26,11 @@ What it must never do
 - Lose an invoice because the phone had no signal.
 `
 
+// Meaning is how the made-up agent understands it.
+const Meaning = "An app on the phone for small workshops. The owner or an employee writes an invoice on the spot, in under a minute, and sends it by email, also when there was no signal. It shows which invoices are paid; it isn't bookkeeping."
+
+const workMeaning = "Whoever wrote an invoice can save it as a PDF on the phone, to print or pass on. Sending it stays as it is."
+
 // Iterations are the made-up list of what to build, in order.
 func Iterations() []part.Part {
 	return []part.Part{
@@ -192,15 +197,15 @@ func Proposal(id string) (part.Part, bool) {
 
 // Work is the made-up reply to something wanted done: what to decide first,
 // and then what will be done.
-func Work(again bool) (string, []part.Part) {
+func Work(again bool) (string, string, []part.Part) {
 	steps := []part.Part{
 		{Kind: part.Step, Title: "A button under the invoice saves it as a PDF", Body: "The file is named after the customer and the number."},
 		{Kind: part.Step, Title: "A PDF saved without signal is there when the phone is opened again"},
 	}
 	if again {
-		return "Save as PDF", steps
+		return "Save as PDF", workMeaning, steps
 	}
-	return "Save as PDF", append([]part.Part{
+	return "Save as PDF", workMeaning, append([]part.Part{
 		{Kind: part.Question, Title: "Which paper size should it have?", Choices: []string{"A4", "Letter", "The user chooses"}},
 		{Kind: part.Decision, Title: "Leave the workshop's logo out for now", Why: "There is nowhere to upload one yet.", Choices: []string{"Add a place to upload it"}},
 	}, steps...)

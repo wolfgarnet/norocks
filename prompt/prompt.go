@@ -23,6 +23,8 @@ Your reply is cut into parts, and the product manager settles each on its own. T
 - risk: something that may go wrong, or that contradicts something else they said.
 - note: context that needs nothing from them. Use at most one or two.
 
+"meaning" is what you take the application to be, in 2 to 4 short plain sentences: what it does and for whom, and what you take not to be part of it when that could be misunderstood. The product manager agrees to it before the parts, or says where you are wrong. Settle nothing in it: what you are unsure of is a question. Give it when the application is described or described anew, and leave it out otherwise.
+
 Rules:
 - One matter per part. If a part has an "and" that could be answered differently on each side, make two parts.
 - Never hide an assumption in a requirement or a note. If they did not say it, it is a question or a decision.
@@ -58,6 +60,7 @@ const partSchema = `{
 const (
 	roundSchema = `{"type": "object", "additionalProperties": false, "required": ["title", "parts"], "properties": {
   "title": {"type": "string", "description": "A short name for the application, 2 to 6 words"},
+  "meaning": {"type": "string", "description": "What you take the application to be"},
   "parts": {"type": "array", "items": ` + partSchema + `}}}`
 	answerSchema = `{"type": "object", "additionalProperties": false, "required": ["answer"], "properties": {
   "answer": {"type": "string"}}}`
@@ -91,6 +94,10 @@ type Project struct {
 	Folder string
 	// Built are the iterations whose work is in the application.
 	Built []string
+	// Meaning is what the agent said it takes the application to be, and
+	// Agreed that the user agrees.
+	Meaning string
+	Agreed  bool
 }
 
 // reading lets the agent read the application's code for a request, and
@@ -122,6 +129,8 @@ type told struct {
 	Changed bool            `json:"changed_since_last_round,omitempty"`
 	Refused []part.Version  `json:"refused_versions,omitempty"`
 	Asked   []part.Exchange `json:"asked,omitempty"`
+	Meaning string          `json:"what_you_take_it_to_mean,omitempty"`
+	Agreed  bool            `json:"the_product_manager_agrees_with_that,omitempty"`
 	// Concluded is what the product manager took back from talking.
 	Concluded []string `json:"concluded_by_the_product_manager,omitempty"`
 	// Unlinked are the parts they said it doesn't relate to.
@@ -147,14 +156,17 @@ func (project Project) write() string {
 		parts = append(parts, told{
 			ID: each.ID, Version: each.Version(), Kind: each.Kind, State: states[each.State], Outcome: each.Outcome,
 			Built:   slices.Contains(project.Built, each.ID),
+			Meaning: each.Meaning, Agreed: each.Agreed,
 			Belongs: belongs(each.Scope), Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded, Unlinked: each.Unlinked,
 		})
 	}
 	data, err := json.MarshalIndent(struct {
 		Description string `json:"description"`
 		Before      string `json:"description_before,omitempty"`
+		Meaning     string `json:"what_you_take_it_to_be,omitempty"`
+		Agreed      bool   `json:"the_product_manager_agrees_with_that,omitempty"`
 		Parts       []told `json:"parts"`
-	}{strings.TrimSpace(project.Description), strings.TrimSpace(project.Before), parts}, "", " ")
+	}{strings.TrimSpace(project.Description), strings.TrimSpace(project.Before), project.Meaning, project.Agreed, parts}, "", " ")
 	if err != nil {
 		// Strings and words of our own: it can't fail.
 		panic(fmt.Errorf("writing the project for the agent: %w", err))
@@ -176,6 +188,19 @@ Rules for this round:
 - Say nothing for the sake of it. When nothing follows, reply with no parts.
 - Keep the title unless the application has become something else.
 `}, project.Folder)
+}
+
+// Gather asks for the parts of the spec that follow from an answer the
+// product manager got to a question.
+func Gather(project Project, asked string, answer string) agent.Request {
+	return reading(agent.Request{System: system, Schema: roundSchema, Prompt: project.write() + `
+The product manager asked the question below and got the answer under it. They want what matters in it in the spec. Reply with the parts that takes, and no others:
+- What the application should do because of it is a requirement, what was left open a question, and what the answer suggests a decision.
+- As few as it takes, often one to four. Don't repeat what the spec has.
+- When something in the spec should change because of it, a new version of that part, with "replaces" set to its id.
+- When nothing in it belongs in a spec, reply with no parts.
+
+` + quoted(asked) + "\n<answer>\n" + strings.ReplaceAll(strings.TrimSpace(answer), "</answer>", "") + "\n</answer>\n"}, project.Folder)
 }
 
 // belongs says where a part belongs, to the agent: nothing for the spec.
@@ -244,6 +269,8 @@ func quoted(asked string) string {
 // Reply is an agent's reply, read.
 type Reply struct {
 	Title string
+	// Meaning is what it takes the application to be, "" for as before.
+	Meaning string
 	// Answer is what it says in words, about one part.
 	Answer string
 	Parts  []part.Part
@@ -294,10 +321,11 @@ func (given given) read() (part.Part, bool) {
 
 // body is every reply's shape together.
 type body struct {
-	Title  string  `json:"title"`
-	Answer string  `json:"answer"`
-	Parts  []given `json:"parts"`
-	Change *given  `json:"change"`
+	Title   string  `json:"title"`
+	Meaning string  `json:"meaning"`
+	Answer  string  `json:"answer"`
+	Parts   []given `json:"parts"`
+	Change  *given  `json:"change"`
 
 	Links []givenLink `json:"links"`
 }
@@ -330,7 +358,7 @@ func ReadRound(done agent.Event, parts []*part.Part) (Reply, error) {
 	if err != nil {
 		return Reply{}, err
 	}
-	reply := Reply{Title: strings.TrimSpace(read.Title), Changes: map[string]part.Proposal{}}
+	reply := Reply{Title: strings.TrimSpace(read.Title), Meaning: strings.TrimSpace(read.Meaning), Changes: map[string]part.Proposal{}}
 	known := map[string]*part.Part{}
 	for _, each := range parts {
 		// What is ruled out or replaced has nothing to be a new version of:

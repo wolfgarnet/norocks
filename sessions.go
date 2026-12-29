@@ -24,6 +24,10 @@ const (
 	noReply
 	// answeredIt shows an answer.
 	answeredIt
+	// agreeing shows what the agent takes the work to mean, before anything
+	// rests on it, and unbegun is a spec or a plan with nothing in it yet.
+	agreeing
+	unbegun
 	// deciding asks the user something the work needs to know, telling shows
 	// what they decided before it goes back, and planned what will be done.
 	deciding
@@ -83,11 +87,15 @@ func (app *app) stage(answer *question.Answer) stage {
 
 // planStage is where work stands before it is begun.
 func (app *app) planStage(job string) stage {
+	found, steps := app.board.Find(job), len(app.board.Steps(job))
+	if found.Meaning != "" && !found.Agreed && (steps == 0 || len(app.board.Undecided(job)) > 0) {
+		return agreeing // a plan with nothing to ask says it itself
+	}
 	if len(app.board.Undecided(job)) > 0 {
 		return deciding
 	}
 	news := slices.ContainsFunc(app.board.JustDecided(job), func(each *part.Part) bool { return !each.AsProposed() })
-	if news || len(app.board.Steps(job)) == 0 {
+	if news || steps == 0 {
 		return telling
 	}
 	return planned
@@ -117,6 +125,8 @@ func (app *app) standing(answer *question.Answer) (string, standing) {
 		return "working", isWorking
 	case noReply:
 		return "got no reply", wantsYou
+	case agreeing:
+		return "asks if it understood you", wantsYou
 	case deciding, needsYou, reviewing:
 		return "has a question for you", wantsYou
 	case telling, planned, changing:
@@ -179,7 +189,7 @@ func (app *app) specEntry() (entry, bool) {
 		return entry{}, false
 	}
 	made := entry{title: "The spec: " + app.project.SpecTitle(), state: "settled", standing: isDone, when: app.project.Changed}
-	made.open = func() { app.showScope("") }
+	made.open = func() { app.openSpec("") }
 	open := len(spec.LeftOpen()) + len(iterations.LeftOpen())
 	built := slices.IndexFunc(app.working, func(each *working) bool { return !app.isJob(each.build.Iteration) })
 	switch {
@@ -191,11 +201,14 @@ func (app *app) specEntry() (entry, bool) {
 		}
 	case app.asking != nil && !app.isJob(strings.TrimPrefix(app.asking.scope, part.Review(""))):
 		scope := app.asking.scope
-		made.state, made.standing, made.open = "working", isWorking, func() { app.showScope(scope) }
+		made.state, made.standing, made.open = "working", isWorking, func() { app.openSpec(scope) }
 	case len(spec.Parts) == 0:
 		made.state, made.standing, made.open = "described, not sent", isDone, func() { app.show(onDescribe) }
 	case open > 0:
 		made.state = counted(open, "card") + " open"
+		if len(app.waitingIn("")) == 0 && len(app.waitingIn(part.Listed)) > 0 {
+			made.open = func() { app.openSpec(part.Listed) }
+		}
 	}
 	return made, true
 }
@@ -212,6 +225,7 @@ func (app *app) openSession(id string) {
 	if answer == nil {
 		return
 	}
+	app.session.spec = false
 	if app.session.current != id {
 		app.session.current, app.session.onWork, app.session.inFolder = id, false, false
 	}
@@ -279,6 +293,7 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 		found.Body += "\n\n" + turn.Asked
 	}
 	app.board.Replan(job, made.Work)
+	app.board.Understood(job, made.Meaning)
 	turn.Work, answer.Large = true, made.Large
 	// The plan rests on what came before, so there is no going back past it.
 	app.steps.Clear()
@@ -332,7 +347,7 @@ func decided(shown *part.Part) string {
 	switch {
 	case shown.State == part.Dropped:
 		return "Left out: " + shown.Title
-	case shown.AsProposed():
+	case shown.AsProposed() || shown.Outcome == "":
 		return shown.Title
 	}
 	return strings.TrimRight(shown.Title, ".") + " → " + shown.Outcome
@@ -353,6 +368,7 @@ func (app *app) doJob(answer *question.Answer) {
 			}
 		}
 	}
+	app.board.Find(job).Agreed = true // the plan said how it is understood
 	app.board.Told(job)
 	app.steps.Clear()
 	answer.Changed = app.now()
@@ -433,8 +449,8 @@ func (app *app) notKept(but string) []string {
 
 // demoResponse is the made-up reply to something written freely.
 func (app *app) demoResponse(answer *question.Answer) {
-	title, work := sample.Work(len(answer.Jobs) > 0)
-	app.takeResponse(answer, prompt.Response{Title: title, Work: work})
+	title, meaning, work := sample.Work(len(answer.Jobs) > 0)
+	app.takeResponse(answer, prompt.Response{Title: title, Meaning: meaning, Work: work})
 }
 
 // stopSession stops whatever the agent is at for an answer.

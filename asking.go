@@ -51,6 +51,9 @@ type asking struct {
 	about
 	// check is what a check of the work was given; nil for anything else.
 	check *check
+	// gathers says a round takes an answer into the spec, and nothing of the
+	// spec was sent for its own sake.
+	gathers bool
 	// concludes says a conversation's conclusion is asked for.
 	concludes bool
 }
@@ -104,7 +107,7 @@ func (app *app) told() prompt.Project { return app.toldIn("") }
 // toldIn is the project as the agent is told of it for a scope's sake: the
 // spec, and for an iteration the others too, but not how they are planned.
 func (app *app) toldIn(scope string) prompt.Project {
-	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.In("").Parts, Changed: app.board.In(scope).Changed(), Folder: app.project.Folder}
+	made := prompt.Project{Meaning: app.project.Meaning, Agreed: app.project.Agreed, Description: app.describe.editor.GetText(), Parts: app.board.In("").Parts, Changed: app.board.In(scope).Changed(), Folder: app.project.Folder}
 	id, reviewed := part.Reviewed(scope)
 	if !reviewed {
 		id = scope
@@ -328,13 +331,16 @@ func (app *app) seconds(asking *asking) int { return int(app.now().Sub(asking.st
 func (app *app) progress() string {
 	seconds, titles := app.seconds(app.asking), app.asking.titles
 	scope := app.asking.scope
-	first := scope == "" && !app.project.Begun
+	first := scope == "" && !app.project.Begun && !app.asking.gathers
 	if len(titles) == 0 {
 		if app.asking.activity != "" {
 			return fmt.Sprintf("%s… %d s", app.asking.activity, seconds)
 		}
 		if app.asking.check != nil {
 			return fmt.Sprintf("Comparing the work with what you approved… %d s", seconds)
+		}
+		if app.asking.gathers {
+			return fmt.Sprintf("Reading the answer and the spec… %d s", seconds)
 		}
 		if first {
 			return fmt.Sprintf("Reading your description… %d s", seconds)
@@ -371,8 +377,8 @@ func (app *app) asideProgress(aside *asking) string {
 // finishRound takes the end of a round: the parts, or what went wrong. A
 // failure leaves the project as it was, all of it still to send.
 func (app *app) finishRound(last agent.Event) {
-	sent, scope := app.asking.sent, app.asking.scope
-	first, given := scope == "" && !app.project.Begun, app.asking.check
+	sent, scope, gathers := app.asking.sent, app.asking.scope, app.asking.gathers
+	first, given := scope == "" && !app.project.Begun && !gathers, app.asking.check
 	app.asking = nil
 	reply, err := prompt.Reply{}, last.Err
 	switch {
@@ -381,14 +387,29 @@ func (app *app) finishRound(last agent.Event) {
 		reply, err = prompt.Read(last)
 	default:
 		reply, err = prompt.ReadRound(last, app.toldIn(scope).Parts)
-		if err == nil && given == nil && len(app.board.In(scope).Parts) == 0 && len(reply.Parts) == 0 {
+		if err == nil && given == nil && !gathers && len(app.board.In(scope).Parts) == 0 && len(reply.Parts) == 0 {
 			err = prompt.ErrNoParts
 		}
 	}
-	app.board.Sent(err == nil)
+	if !gathers {
+		app.board.Sent(err == nil)
+	}
+	if err != nil && gathers {
+		app.window.Notices.Notify("Nothing was added to the spec: " + app.explain(err))
+		app.refresh()
+		return
+	}
 	if err != nil {
 		app.failure = app.explain(err)
 		app.refresh()
+		return
+	}
+	if gathers {
+		reply.Meaning = "" // it is no new description
+		if app.project.Title != "" {
+			reply.Title = ""
+		}
+		app.receive(reply, scope)
 		return
 	}
 	if scope == "" {
@@ -418,6 +439,9 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 	if scope == "" && reply.Title != "" && !app.project.Named {
 		app.project.Title = reply.Title
 	}
+	if scope == "" && reply.Meaning != "" && !part.SameWords(reply.Meaning, app.project.Meaning) {
+		app.project.Meaning, app.project.Agreed = reply.Meaning, false
+	}
 	named := app.board.AddTo(scope, reply.Parts...)
 	elsewhere := ""
 	for changed, change := range reply.Changes {
@@ -439,7 +463,7 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 		if _, reviewed := part.Reviewed(scope); reviewed {
 			nothing = "The check found nothing beyond what you approved"
 		}
-		if app.page != onSession && !app.isJob(id) {
+		if (app.page != onSession || app.showsSpec()) && !app.isJob(id) {
 			app.window.Notices.Notify(nothing)
 		}
 	}
@@ -569,9 +593,19 @@ func (app *app) cancelAsking() {
 	}
 	scope := app.asking.scope
 	app.asking.cancel()
+	if !app.asking.gathers {
+		app.board.Sent(false)
+	}
 	app.asking = nil
-	app.board.Sent(false)
 	app.window.Notices.Notify("Cancelled: nothing was changed")
+	if app.showsSpec() {
+		if len(app.board.In("").Parts) > 0 {
+			app.refresh()
+			return
+		}
+		app.back()
+		return
+	}
 	if len(app.board.Parts) > 0 {
 		app.showScope(scope)
 	} else {

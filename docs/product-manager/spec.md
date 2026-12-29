@@ -288,8 +288,9 @@ can work on.
   without a spec.
 - [x] **Phase 15: Several at once.** More than one piece of work under way in a
   project, each in its copy.
-- [ ] **Phase 16: The spec in the same way.** Its cards one at a time as the
-  other questions are; the page with all of them for those who want it.
+- [x] **Phase 16: The spec in the same way.** Its cards one at a time as the
+  other questions are; the page with all of them for those who want it. What is
+  asked for, and the app itself, is agreed on in a few words first.
 - [ ] **Phase 17: The look.** Colour, type, spacing, icons and small movements,
   everywhere.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -758,6 +759,22 @@ Asked for before phase 12.
   takes over, and what it needs of the rest it sees in the files.
 - The project's file is version 11.
 
+### Phase 16, as built
+- **What is meant comes first.** With work, the agent says in 2 to 4 sentences what
+  it takes it to mean (`part.Part.Meaning`). The user agrees, or writes what is
+  wrong and gets it anew, before any question. A plan with nothing to ask shows it
+  above its steps, and "Do it" agrees to both. The same words later need no new yes.
+- **So for the app:** the first reply says what it takes the app to be
+  (`project.Project.Meaning`). What the user puts right is added to the description.
+- **The spec's screen** (`specscreen.go`) is the session's, for the spec, the
+  iterations and a plan: a card at a time, "Later" to put one off, what was settled
+  before it is sent, and what comes next. "All the cards" is under More.
+- **An answer goes on:** "Have it done" asks for a plan, "Add to the spec" has the
+  agent make cards of what matters in it, open.
+- **Work that is kept goes into the spec:** the user picks which decisions, answers
+  and steps. They are copied, settled as they were (`part.Board.TakeIn`), and go to
+  the agent in the next round, which can say what they contradict.
+
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
 folder. Of two projects on one folder, the list tells the specs' titles too.
@@ -811,3 +828,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: phase 14 built.
 - 2026-12-29: phase 15 built, within one project; several projects left for later.
 - 2026-12-29: a project named by its folder; the agent settles merges that conflict.
+- 2026-12-29: phase 16 built, with three things asked for: agreeing on what is meant,
+  an answer going on to work or the spec, and decided work taken into the spec.

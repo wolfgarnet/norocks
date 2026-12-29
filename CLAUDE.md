@@ -24,6 +24,7 @@ main.go      starts the window
 app.go       the window: steps, pages, sending, the reply arriving
 home.go      the Start screen, and the frame of the calm screens
 session.go   the screen of something asked: the one thing it has come to
+specscreen.go the spec, the iterations and a plan on that screen, a card at a time
 sessions.go  where a session stands, the list of them, its work and check
 asking.go    the agent in the window: rounds, what is asked about a part,
              progress, cancel, failure; undo
@@ -131,7 +132,10 @@ docs/        living specs
   can be done goes under More, not on the screen.
 - Several pieces of work go on at once (`app.working`): find one with `app.at(id)`,
   or by what it asked with `app.askedBy`. Only one may be in the app's own folder.
-- What a session shows follows from `app.stage`; keep no other state of it.
+- What a session shows follows from `app.stage`, and the spec there from
+  `app.specStage`; keep no other state of them.
+- Tests of the window keep all they draw in memory: run the whole suite in small
+  groups, a few at a time.
 - Theme colours in rounded images are read when made: a theme switch makes
   the cards, strip and buttons again.
 
