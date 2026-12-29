@@ -106,7 +106,7 @@ echo '{"type":"result","subtype":"success"}'
 `)
 	answer := app.answer(app.session.current)
 	answer.Goes.Materials = []material.Material{written(t, "rules.md", "Orange only")}
-	does(t, app, "Do it", fine)
+	does(t, app, "Agree and start", fine)
 	until(t, app, "the check", rested(app))
 	wide(t, app)
 	assert.Contains(t, contents(t, folder, "said"), "Orange only")
@@ -125,7 +125,7 @@ func TestWorkWithADocumentGoneIsNotBegun(t *testing.T) {
 	app, _, _ := toPlan(t, works)
 	answer := app.answer(app.session.current)
 	answer.Goes.Materials = []material.Material{material.OfFile(filepath.Join(t.TempDir(), "gone.md"))}
-	press(t, app, app.session.foot, "Do it")
+	press(t, app, app.session.foot, "Agree and start")
 	assert.Nil(t, app.build(answer.Job()), "no copy is made for it")
 	assert.Contains(t, app.window.Notices.Notice(), "gone.md")
 }

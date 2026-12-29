@@ -233,7 +233,7 @@ func TestDecidingOneThingAtATime(t *testing.T) {
 func TestWorkFromAskingToKeeping(t *testing.T) {
 	app, source, folder := toPlan(t, works)
 	builder := app.settings
-	does(t, app, "Do it", surprise)
+	does(t, app, "Agree and start", surprise)
 	job := app.answer(app.session.current).Job()
 	made := app.build(job)
 	require.NotNil(t, made)
@@ -309,7 +309,7 @@ func TestWhatIsKeptIsOnlyAmongAll(t *testing.T) {
 
 func TestTheAgentAsksInTheMiddleOfTheWork(t *testing.T) {
 	app, _, folder := toPlan(t, asksAll)
-	does(t, app, "Do it", fine)
+	does(t, app, "Agree and start", fine)
 	until(t, app, "the first question", asked(app))
 	tick(t, app, 1280, 820)
 	require.Equal(t, needsYou, current(app))
@@ -334,7 +334,7 @@ func TestTheAgentAsksInTheMiddleOfTheWork(t *testing.T) {
 
 func TestStoppingTheWork(t *testing.T) {
 	app, _, _ := toPlan(t, starts+"sleep 30")
-	press(t, app, app.session.foot, "Do it")
+	press(t, app, app.session.foot, "Agree and start")
 	assert.Equal(t, atWork, current(app))
 	press(t, app, app.session.foot, "Stop")
 	assert.Equal(t, stopped, current(app))
@@ -366,7 +366,7 @@ func TestTheDemoGoesThroughTheScreens(t *testing.T) {
 	press(t, app, app.session.content, "Yes, do that")
 	press(t, app, app.session.foot, "Go on")
 	require.Equal(t, planned, current(app))
-	press(t, app, app.session.foot, "Do it")
+	press(t, app, app.session.foot, "Agree and start")
 	assert.Equal(t, planned, current(app), "it builds nothing")
 }
 
@@ -422,7 +422,7 @@ func TestAnotherProjectBeginsAtHome(t *testing.T) {
 
 func TestTheReviewIsAPartOfTheSession(t *testing.T) {
 	app, _, _ := toPlan(t, works)
-	does(t, app, "Do it", surprise)
+	does(t, app, "Agree and start", surprise)
 	until(t, app, "the check", func() bool { return len(app.working) == 0 && len(app.checkDue) == 0 && app.settling() })
 	job := app.answer(app.session.current).Job()
 	app.showReview(job)
@@ -468,7 +468,7 @@ read begin; read settings; read said
 echo '{"type":"control_response","response":{"subtype":"success","request_id":"settings","response":{"applied":{"model":"claude-opus-5-6","effort":"medium"}}}}'
 echo '{"type":"system","subtype":"init","model":"claude-opus-5-6","permissionMode":"default"}'
 sleep 30`)
-	press(t, app, app.session.foot, "Do it")
+	press(t, app, app.session.foot, "Agree and start")
 	until(t, app, "the model", func() bool { return app.build(app.answer(app.session.current).Job()).Begun })
 	tick(t, app, 1280, 820)
 	shown := buttons(app.session.foot)
@@ -597,4 +597,32 @@ func TestAnyQuickQuestionUsesTheBoxOnStart(t *testing.T) {
 	app.askQuestion(app.questions.Find("explain-error"))
 	assert.False(t, app.box.isOpen(), "there is a box already")
 	assert.Equal(t, "explain-error", app.home.picked.ID)
+}
+
+func TestAPlanIsTheWholeAgreement(t *testing.T) {
+	app, _ := atHome(t, unclear)
+	writes(t, app, "Make it digital")
+	writes(t, app, "Orange")
+	press(t, app, app.session.content, "Yes, do that")
+	next(t, app, settled)
+	press(t, app, app.session.foot, "Go on")
+	until(t, app, "the plan", answered(app))
+	tick(t, app, 1280, 820)
+	require.Equal(t, planned, current(app))
+	job := app.answer(app.session.current).Job()
+	for _, each := range []string{"You decided", "Which colour? → Orange", "It shows 24 hours", "Claude will", "orange digits"} {
+		assert.True(t, shows(app.session.content, each), each)
+	}
+
+	press(t, app, app.session.content, "Change")
+	require.Equal(t, deciding, current(app))
+	assert.Empty(t, app.board.Steps(job), "they followed from the answer")
+	app.steps.Undo()
+	app.refresh()
+	assert.Equal(t, planned, current(app), "and it can be taken back")
+	require.NoError(t, app.board.Rethink(app.board.DecidedIn(job)[1].ID))
+	app.refresh()
+	tick(t, app, 1280, 820)
+	press(t, app, app.session.content, "Yes, do that")
+	assert.Equal(t, telling, current(app), "it is planned again before anything starts")
 }

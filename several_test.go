@@ -46,11 +46,11 @@ func two(t *testing.T) (*app, *question.Answer, *question.Answer, string, string
 	first := plans(t, app, "Red")
 	second := plans(t, app, "Blue")
 	builder := app.settings
-	does(t, app, "Do it", fine)
+	does(t, app, "Agree and start", fine)
 	app.openSession(first.ID)
 	app.settings = builder
 	tick(t, app, 1280, 820)
-	does(t, app, "Do it", fine)
+	does(t, app, "Agree and start", fine)
 	require.Len(t, app.working, 2)
 	until(t, app, "both to ask", func() bool { return app.needYou("") == 2 })
 	tick(t, app, 1280, 820)
@@ -128,7 +128,7 @@ func TestOneAtATimeInTheAppsOwnFolder(t *testing.T) {
 	app.session.inFolder = true
 	app.refresh()
 	tick(t, app, 1280, 820)
-	press(t, app, app.session.foot, "Do it")
+	press(t, app, app.session.foot, "Agree and start")
 	require.Len(t, app.working, 1)
 	require.Empty(t, app.working[0].build.Tree)
 
@@ -136,14 +136,14 @@ func TestOneAtATimeInTheAppsOwnFolder(t *testing.T) {
 	app.session.inFolder = true
 	app.refresh()
 	tick(t, app, 1280, 820)
-	assert.Nil(t, buttons(app.session.foot)["Do it"])
+	assert.Nil(t, buttons(app.session.foot)["Agree and start"])
 	assert.True(t, shows(app.session.content, "own folder"))
 	app.startBuild(second.Job(), false)
 	assert.Len(t, app.working, 1)
 	app.session.inFolder = false
 	app.refresh()
 	tick(t, app, 1280, 820)
-	press(t, app, app.session.foot, "Do it")
+	press(t, app, app.session.foot, "Agree and start")
 	assert.Len(t, app.working, 2, "a copy is in no one's way")
 }
 
@@ -151,15 +151,15 @@ func TestNoMoreThanCanBeFollowed(t *testing.T) {
 	app, _, _ := buildable(t, starts+"sleep 30")
 	for _, name := range []string{"Red", "Blue", "Green", "Black"} {
 		plans(t, app, name)
-		press(t, app, app.session.foot, "Do it")
+		press(t, app, app.session.foot, "Agree and start")
 	}
 	require.Len(t, app.working, workLimit)
 	plans(t, app, "White")
-	assert.Nil(t, buttons(app.session.foot)["Do it"])
+	assert.Nil(t, buttons(app.session.foot)["Agree and start"])
 	assert.True(t, shows(app.session.content, "wait for one, or stop one"))
 	app.stopSession(app.project.Answers[0])
 	tick(t, app, 1280, 820)
-	assert.NotNil(t, buttons(app.session.foot)["Do it"])
+	assert.NotNil(t, buttons(app.session.foot)["Agree and start"])
 }
 
 func TestChecksWaitForEachOther(t *testing.T) {

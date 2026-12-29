@@ -172,7 +172,7 @@ func TestWhatWasDecidedGoesIntoTheSpec(t *testing.T) {
 	app.board.AddTo(job, part.Part{ID: "colour", Kind: part.Question, Title: "Which colour?"})
 	require.NoError(t, app.board.Answer("colour", "Red"))
 	app.board.Told(job)
-	does(t, app, "Do it", fine)
+	does(t, app, "Agree and start", fine)
 	until(t, app, "the check", rested(app))
 	made := app.build(job)
 	made.Merged = app.now()

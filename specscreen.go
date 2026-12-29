@@ -210,23 +210,23 @@ func (page *sessionPage) makeSettled() {
 		page.say("You changed the description of the app.", app.palette.Text)
 	}
 	for _, id := range app.board.In(page.scope).Changed() {
-		page.addSettled(app.board.Find(id))
+		page.addSettled(app.board.Find(id), app.board.Reopen)
 	}
 	page.offers(page.foot, page.main("Go on", "Claude says what follows from it", page.sendRound))
 }
 
-// addSettled is a line on how something was settled, with a way back.
-func (page *sessionPage) addSettled(shown *part.Part) {
+// addSettled is a line on how something was settled. again opens it anew.
+func (page *sessionPage) addSettled(shown *part.Part, again func(id string) error) {
 	app := page.app
 	text := decided(shown)
 	if shown.State == part.Objected {
 		text = strings.TrimRight(shown.Title, ".") + " → " + shown.Outcome
 	}
-	var again widget.PreferredSizeLocateableWidget = app.column(0, app.kit.InsetsSimple(0))
+	var change widget.PreferredSizeLocateableWidget = app.column(0, app.kit.InsetsSimple(0))
 	if shown.Allows(part.Reopen) {
-		again = app.kit.FlatButton("Change", "Asks you again", func() { page.settle("Reopen", func() error { return app.board.Reopen(shown.ID) }) })
+		change = app.kit.FlatButton("Change", "Asks you again", func() { page.settle("Reopen", func() error { return again(shown.ID) }) })
 	}
-	page.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, text, app.palette.Text, &slot{}), again))
+	page.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, text, app.palette.Text, &slot{}), change))
 }
 
 func (page *sessionPage) makeSpecDone() {
@@ -267,7 +267,8 @@ func (page *sessionPage) makeSpecDone() {
 		}
 	default:
 		page.large(app.board.Find(page.scope).Title)
-		page.say("This is what Claude will do", theme.Dim)
+		page.addDecided(page.scope, app.board.Reopen)
+		page.say("Claude will", theme.Dim)
 		for index, each := range app.board.Steps(page.scope) {
 			page.say(fmt.Sprintf("%d.  %s", index+1, each.Title), theme.Strong)
 			if each.Body != "" {

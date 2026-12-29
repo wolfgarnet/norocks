@@ -693,7 +693,7 @@ a script in the app's place:
 - **Each reply gives the plan anew:** the steps and what was open are replaced, what
   the user settled stays. What they decided is shown before it is sent, unless
   they only said yes to what was proposed.
-- **"Do it"** accepts the steps and begins, in a copy unless chosen otherwise under
+- **"Agree and start"** accepts the steps and begins, in a copy unless chosen otherwise under
   More. The mode is beside it. Work too large for one go offers a spec first.
 - **Beside Stop** are the mode, the model and the effort of what is under way, each
   a menu to change it: the mode at once, the others from the next thing asked.
@@ -765,7 +765,7 @@ Asked for before phase 12.
 - **What is meant comes first.** With work, the agent says in 2 to 4 sentences what
   it takes it to mean (`part.Part.Meaning`). The user agrees, or writes what is
   wrong and gets it anew, before any question. A plan with nothing to ask shows it
-  above its steps, and "Do it" agrees to both. The same words later need no new yes.
+  above its steps, and "Agree and start" agrees to both. The same words later need no new yes.
 - **So for the app:** the first reply says what it takes the app to be
   (`project.Project.Meaning`). What the user puts right is added to the description.
 - **The spec's screen** (`specscreen.go`) is the session's, for the spec, the
@@ -797,6 +797,11 @@ the work. The screen opens on the latest, with a little of the rest over it, and
 keeps its place for one who has scrolled up. The last 40 show at first. What the
 user said is a filled bubble at the right with its time; what the agent said is on
 a light card at the left, under its name in another colour.
+
+**A plan is the whole agreement:** how the work is understood, what the user
+decided, what the agent will do, and what to mind. "Agree and start" begins the
+work at once. "Change" on a decision asks it again; the steps go with it, so
+nothing starts before the agent has planned anew (`part.Board.Rethink`).
 
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
@@ -855,3 +860,4 @@ rounds and explanations at once; Claude only to begin with.
   an answer going on to work or the spec, and decided work taken into the spec.
 - 2026-12-29: phase 17 built, asked for before the look, which is phase 18 now.
 - 2026-12-29: a session shows all that was said in it.
+- 2026-12-29: a plan lists what was decided, and "Do it" became "Agree and start".

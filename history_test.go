@@ -38,7 +38,7 @@ func TestTheWorkIsPartOfTheConversation(t *testing.T) {
 	app, _, _ := toPlan(t, works)
 	answer := app.answer(app.session.current)
 	assert.True(t, shows(app.session.content, "Make it digital"))
-	does(t, app, "Do it", fine)
+	does(t, app, "Agree and start", fine)
 	until(t, app, "the check", rested(app))
 	app.refresh()
 	texts := app.history(answer, app.stage(answer))

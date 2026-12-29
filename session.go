@@ -639,7 +639,7 @@ func (page *sessionPage) makeDecided(answer *question.Answer, stands stage) {
 	}
 	page.large(title)
 	for _, each := range parts {
-		page.addSettled(each)
+		page.addSettled(each, app.board.Reopen)
 	}
 	if stands == changing {
 		page.offers(page.foot, page.main("Have it changed", "The agent goes on, with this", func() { app.sendBack(app.build(job)) }))
@@ -666,7 +666,24 @@ func (app *app) modeItems(made *build.Build) []menu.Item {
 	return items
 }
 
-// makePlan is what will be done, for the user to say yes to.
+// startTip says what agreeing to a plan sets off.
+const startTip = "Claude begins at once. Nothing is committed or merged before you say so"
+
+// addDecided lists what the user decided for a plan, each to be asked about
+// again.
+func (page *sessionPage) addDecided(scope string, again func(id string) error) {
+	parts := page.app.board.DecidedIn(scope)
+	if len(parts) == 0 {
+		return
+	}
+	page.say("You decided", page.app.palette.Dim)
+	for _, each := range parts {
+		page.addSettled(each, again)
+	}
+}
+
+// makePlan is all that is agreed on: how it is understood, what the user
+// decided and what will be done, for them to say yes to.
 func (page *sessionPage) makePlan(answer *question.Answer) {
 	app, theme := page.app, page.app.palette
 	job := answer.Job()
@@ -675,7 +692,8 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 		page.say(found.Meaning, theme.Text)
 	}
 	page.addNotes(job)
-	page.say("This is what Claude will do", theme.Dim)
+	page.addDecided(job, app.board.Rethink)
+	page.say("Claude will", theme.Dim)
 	for index, each := range app.board.Steps(job) {
 		page.say(fmt.Sprintf("%d.  %s", index+1, each.Title), theme.Strong)
 		if each.Body != "" {
@@ -708,9 +726,9 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 	default:
 		if answer.Large {
 			page.say("This is a lot for one go. With a spec, you settle it piece by piece and have it built in parts you can try.", theme.Note)
-			buttons = append(buttons, page.main("Write a spec first", "What you wrote here begins it", func() { app.specFrom(answer) }), page.other("Do it all now", "", do))
+			buttons = append(buttons, page.main("Write a spec first", "What you wrote here begins it", func() { app.specFrom(answer) }), page.other("Agree and do it all now", startTip, do))
 		} else {
-			buttons = append(buttons, page.main("Do it", "Nothing is committed", do))
+			buttons = append(buttons, page.main("Agree and start", startTip, do))
 		}
 		if count := state.Uncommitted; count > 0 {
 			text := sentence(counted(count, "file")) + " in your app's folder not committed. The work is done in a copy, without them."

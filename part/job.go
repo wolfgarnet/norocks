@@ -132,3 +132,26 @@ func (board *Board) TakeIn(ids []string, source string) {
 		board.mark(board.insert(len(board.Parts), taken).ID)
 	}
 }
+
+// DecidedIn are the questions and choices of a scope that the user settled, as
+// far as they aren't replaced.
+func (board *Board) DecidedIn(scope string) []*Part {
+	return slices.DeleteFunc(slices.Clone(board.In(scope).Parts), func(each *Part) bool {
+		return each.Kind != Question && each.Kind != Decision || !each.Settled() || each.Replaced()
+	})
+}
+
+// Rethink opens something a job's plan rests on again. The steps go: they
+// followed from how it was settled.
+func (board *Board) Rethink(id string) error {
+	found := board.Find(id)
+	if found == nil {
+		return ErrNotAllowed
+	}
+	scope := found.Scope
+	if err := board.Reopen(id); err != nil {
+		return err
+	}
+	board.Remove(func(each *Part) bool { return each.Scope == scope && each.Kind == Step })
+	return nil
+}

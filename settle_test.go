@@ -47,7 +47,7 @@ func clashing(t *testing.T) (*app, *question.Answer, string, string) {
 		app.openSession(each.ID)
 		app.settings = builder
 		tick(t, app, 1280, 820)
-		does(t, app, "Do it", fine)
+		does(t, app, "Agree and start", fine)
 	}
 	until(t, app, "both", rested(app))
 	keeps(t, app, first)
