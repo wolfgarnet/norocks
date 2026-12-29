@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"slices"
 
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
@@ -216,13 +217,25 @@ func (app *app) openItems() []menu.Item {
 		if each.ID == app.project.ID || len(items) == openLimit {
 			continue
 		}
-		name := fmt.Sprintf("%s  ·  %s", each.Name(), each.Changed.Local().Format("2 Jan 15:04"))
+		name := each.Name()
+		if title := each.SpecTitle(); title != name && app.sharesName(each) {
+			name += "  ·  " + brief(title, 40)
+		}
+		name = fmt.Sprintf("%s  ·  %s", name, each.Changed.Local().Format("2 Jan 15:04"))
 		items = append(items, menu.Item{Name: name, Run: func() { app.open(each.ID) }})
 	}
 	if len(items) == 0 {
 		return []menu.Item{{Name: "No other projects", Off: true}}
 	}
 	return items
+}
+
+// sharesName says another project is called the same, as two on one folder
+// are.
+func (app *app) sharesName(asked *project.Project) bool {
+	return app.project.Name() == asked.Name() || slices.ContainsFunc(app.projects, func(each *project.Project) bool {
+		return each.ID != asked.ID && each.Name() == asked.Name()
+	})
 }
 
 // projectItems are what can be done with projects, for the button that names
@@ -240,9 +253,13 @@ func (app *app) projectItems() []menu.Item {
 
 // rename asks for the project's title.
 func (app *app) rename() {
+	name := app.project.Name()
+	if name == project.Untitled {
+		name = ""
+	}
 	app.forms.Open(form.Form{
 		Title: "Name the project", Submit: "Rename",
-		Fields: []form.Field{{Name: "title", Label: "Name", Value: app.project.Title, Required: true}},
+		Fields: []form.Field{{Name: "title", Label: "Name", Value: name, Required: true}},
 	}, func(values form.Values) {
 		app.project.Title, app.project.Named = values["title"], true
 		app.refresh()

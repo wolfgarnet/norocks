@@ -178,7 +178,7 @@ func (app *app) specEntry() (entry, bool) {
 	if len(spec.Parts) == 0 && strings.TrimSpace(app.describe.editor.GetText()) == "" {
 		return entry{}, false
 	}
-	made := entry{title: "The spec: " + app.project.Name(), state: "settled", standing: isDone, when: app.project.Changed}
+	made := entry{title: "The spec: " + app.project.SpecTitle(), state: "settled", standing: isDone, when: app.project.Changed}
 	made.open = func() { app.showScope("") }
 	open := len(spec.LeftOpen()) + len(iterations.LeftOpen())
 	built := slices.IndexFunc(app.working, func(each *working) bool { return !app.isJob(each.build.Iteration) })

@@ -97,8 +97,19 @@ type Written struct {
 // Untitled is a project with no title yet.
 const Untitled = "Untitled project"
 
-// Name is the project's title, or what there is of a description.
+// Name is what the user calls the project: the name they gave it, or else
+// its folder's. A spec's title says what was asked for once, so it names the
+// project only while there is no folder.
 func (project *Project) Name() string {
+	if project.Folder == "" || project.Named && project.Title != "" {
+		return project.SpecTitle()
+	}
+	return filepath.Base(project.Folder)
+}
+
+// SpecTitle is what the spec is called: its title, or what there is of a
+// description.
+func (project *Project) SpecTitle() string {
 	if project.Title != "" {
 		return project.Title
 	}

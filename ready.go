@@ -40,7 +40,7 @@ func newReadyPage(app *app) *readyPage {
 }
 
 // specText is the spec as it would be written now.
-func (app *app) specText() string { return app.board.Document(app.project.Name()) }
+func (app *app) specText() string { return app.board.Document(app.project.SpecTitle()) }
 
 // specWritten says the spec was written as it is now.
 func (app *app) specWritten() bool {
@@ -53,7 +53,7 @@ func (app *app) specPath() string {
 	if app.project.Written.Path != "" {
 		return app.project.Written.Path
 	}
-	return "docs/" + folderName(app.project.Name()) + "/spec.md"
+	return "docs/" + folderName(app.project.SpecTitle()) + "/spec.md"
 }
 
 // folderName is a title as a folder is named: small letters, digits and

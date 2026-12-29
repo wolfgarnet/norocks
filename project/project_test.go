@@ -68,6 +68,11 @@ func TestNames(t *testing.T) {
 	assert.Equal(t, Untitled, (&Project{}).Name())
 	assert.Equal(t, "An app", (&Project{Description: "\n An app\nthat…"}).Name())
 	assert.Equal(t, "Clocks", (&Project{Title: "Clocks", Description: "An app"}).Name())
+	connected := &Project{Title: "Livelier hands", Folder: "/code/clocks"}
+	assert.Equal(t, "clocks", connected.Name(), "a request doesn't name what has a name")
+	assert.Equal(t, "Livelier hands", connected.SpecTitle())
+	connected.Named = true
+	assert.Equal(t, "Livelier hands", connected.Name(), "the user's own word")
 	assert.LessOrEqual(t, len([]rune((&Project{Description: "An application for people who write very long first lines"}).Name())), 48)
 }
 

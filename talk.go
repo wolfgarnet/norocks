@@ -649,7 +649,7 @@ func (talk *talkWindow) start(said string) bool {
 	if about.part != nil {
 		subject = prompt.OfPart(app.toldIn(about.part.Scope), about.part.ID)
 	} else {
-		subject = prompt.OfSection(about.answer, about.section, app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder)
+		subject = prompt.OfSection(about.answer, about.section, app.describe.editor.GetText(), app.board.Spec(app.project.SpecTitle()), app.project.Folder)
 	}
 	request := prompt.Conclude(subject)
 	if said != "" {

@@ -46,7 +46,7 @@ func (page *specifyPage) parts() []*part.Part { return page.app.board.In(page.sc
 
 // text is what grows from the parts, as Markdown.
 func (page *specifyPage) text() string {
-	board, name := page.app.board, page.app.project.Name()
+	board, name := page.app.board, page.app.project.SpecTitle()
 	spec := board.In("").Spec(name)
 	switch page.scope {
 	case "":

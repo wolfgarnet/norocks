@@ -311,7 +311,7 @@ func (app *app) questionRequest(answer *question.Answer) agent.Request {
 	if answer.Responds() {
 		return app.responseRequest(answer)
 	}
-	description, spec, folder := app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder
+	description, spec, folder := app.describe.editor.GetText(), app.board.Spec(app.project.SpecTitle()), app.project.Folder
 	if goes.NoDescription {
 		description = ""
 	}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	stdimage "image"
@@ -75,4 +77,18 @@ func TestTheTopFitsANarrowWindow(t *testing.T) {
 		rect := child.GetWidget().Rect
 		assert.True(t, rect.In(within), "%T at %v is outside %v", child, rect, within)
 	})
+}
+
+func TestTwoProjectsOnOneFolderAreToldApart(t *testing.T) {
+	app := begun(t)
+	folder := filepath.Join(t.TempDir(), "pixels")
+	require.NoError(t, os.MkdirAll(folder, 0o700))
+	app.project.Folder = folder
+	assert.Equal(t, "pixels", app.project.Name())
+	assert.Contains(t, app.specText(), "# Two clocks", "the spec keeps its title")
+	require.True(t, app.newProject())
+	app.project.Folder = folder
+	assert.Contains(t, app.openItems()[0].Name, "pixels  ·  Two clocks")
+	app.project.Folder = ""
+	assert.NotContains(t, app.openItems()[0].Name, "Two clocks", "one name says it")
 }

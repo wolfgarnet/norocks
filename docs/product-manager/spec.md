@@ -753,6 +753,10 @@ Asked for before phase 12.
   takes over, and what it needs of the rest it sees in the files.
 - The project's file is version 11.
 
+**A project's name** is the one the user gave it, or else its folder's. The title
+the agent gives a spec names the spec, and the project only while it has no
+folder. Of two projects on one folder, the list tells the specs' titles too.
+
 **Changing project,** asked for after trying it: the project on show is named
 at the top, on a button that lists the others and begins a new one. When a
 project with something in it is given another folder, the user says whether it is
