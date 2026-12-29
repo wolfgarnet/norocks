@@ -5,10 +5,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
+	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/prompt"
@@ -226,7 +228,22 @@ func (page *sessionPage) addSettled(shown *part.Part, again func(id string) erro
 	if shown.Allows(part.Reopen) {
 		change = app.kit.FlatButton("Change", "Asks you again", func() { page.settle("Reopen", func() error { return again(shown.ID) }) })
 	}
-	page.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, text, app.palette.Text, &slot{}), change))
+	padding := app.kit.InsetsSimple(0)
+	if page.sought == shown.ID {
+		padding = app.kit.Insets(8, 8, 4, 4)
+	}
+	row := app.column(0, padding)
+	row.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, text, app.palette.Text, &slot{}), change))
+	if page.sought == shown.ID {
+		fill, edge := app.lineColours(true)
+		app.kit.Background(row, func(scale float64) *image.NineSlice {
+			return widgets.RoundedImage(fill, edge, int(pieceRadius*scale), max(1, int(scale)))
+		})
+	}
+	if page.cards[shown.ID] == nil {
+		page.cards[shown.ID] = row
+	}
+	page.content.AddChild(row)
 }
 
 func (page *sessionPage) makeSpecDone() {

@@ -9,6 +9,8 @@ import (
 
 	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
@@ -51,6 +53,20 @@ type sessionPage struct {
 	// drawnFor is the room it was last made for: a bubble is as wide as it
 	// needs, so it is made again for another.
 	drawnFor float64
+	// cards are those in the conversation, by ID, and opened those pressed
+	// open. sought is the one gone to
+	// from the list: marked, and scrolled to soon.
+	cards      map[string]*widget.Container
+	opened     map[string]bool
+	sought     string
+	soughtSoon int
+	unmarkSoon int
+	// asksFirst is a card to ask about before the others that wait.
+	asksFirst string
+	// within is the width inside a card, and lines that of its line.
+	within slot
+	lines  slot
+	titles slot
 	// inFolder has the work done in the application's own folder.
 	inFolder bool
 
@@ -68,7 +84,7 @@ type sessionPage struct {
 }
 
 func newSessionPage(app *app) *sessionPage {
-	page := &sessionPage{drafts: map[string]string{}}
+	page := &sessionPage{drafts: map[string]string{}, opened: map[string]bool{}, cards: map[string]*widget.Container{}}
 	page.calm = newCalm(app, page.goesBy)
 	page.beside.looked = page.looked
 	page.editor = app.editor(app.editorOptions(""))
@@ -79,6 +95,8 @@ func (page *sessionPage) reset() {
 	page.current, page.onWork, page.inFolder, page.writing, page.shown = "", false, false, "", ""
 	page.spec, page.scope, page.later = false, "", nil
 	page.leftOut = nil
+	page.sought, page.asksFirst, page.soughtSoon, page.unmarkSoon = "", "", 0, 0
+	clear(page.opened)
 	page.historyOf, page.begins = "", nil
 	clear(page.drafts)
 }
@@ -97,6 +115,11 @@ func (page *sessionPage) poll() {
 			page.toNow()
 		}
 	}
+	page.pollSeek()
+	if inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft) {
+		page.released()
+	}
+	page.pollMark()
 	if page.spec {
 		if app.asking != nil && page.progress != nil {
 			if app.asking.runs != page.told {
@@ -198,6 +221,7 @@ func (page *sessionPage) rebuild() {
 	offset := page.scroll.Offset()
 	page.clear()
 	page.begins, page.drawnFor = nil, page.room()
+	clear(page.cards)
 	page.beside.rebuild()
 	page.progress = nil
 	answer := app.answer(page.current)
@@ -243,6 +267,9 @@ func (page *sessionPage) rebuild() {
 		})
 		page.write(answer.ID, "Or say what is wrong or missing")
 	case deciding, reviewing:
+		if stands == deciding {
+			page.addSoFar(answer)
+		}
 		about = page.makeDecision(answer, stands)
 	case telling, changing:
 		page.makeDecided(answer, stands)
@@ -474,14 +501,29 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer *question.Answer, section *question.Section, path []int) {
 	app, theme := page.app, page.app.palette
 	box := app.column(8, app.kit.Insets(0, 0, 4, 8))
-	if section.Title != "" {
+	kept := app.board.Find(section.Part)
+	nothing := app.column(0, app.kit.InsetsSimple(0))
+	switch {
+	case kept != nil && section.Title != "":
 		box.AddChild(app.wrapped(app.strong, section.Title, theme.Strong, inside))
+	case kept == nil && section.Title != "":
+		box.AddChild(app.ends(nothing, app.wrapped(app.strong, section.Title, theme.Strong, &page.titles), page.keepButton(box, section)))
+	case kept == nil:
+		box.AddChild(app.ends(nothing, app.column(0, app.kit.InsetsSimple(0)), page.keepButton(box, section)))
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
 	key := sectionTopic(answer.ID, path)
 	app.addWaiting(box, key, inside)
-	app.talksOnDouble(box, key, nil)
+	var below []*widget.Container
+	if kept != nil {
+		page.addCard(box, inside, kept)
+		below = append(below, page.cards[kept.ID])
+	}
+	app.talksOnDouble(box, key, func() []*widget.Container { return below })
 	onRightPress(box, func(point stdimage.Point) {
+		if len(below) > 0 && point.In(below[0].GetWidget().Rect) {
+			return // the press is for the card
+		}
 		app.popup.Open(app.asked.sectionItems(section, key), point, app.root.GetWidget().Rect, false)
 	})
 	onto.AddChild(box)
@@ -495,11 +537,22 @@ func (page *sessionPage) deciding(answer *question.Answer) *part.Part {
 	app := page.app
 	switch app.stage(answer) {
 	case deciding:
-		return app.board.Undecided(answer.Job())[0]
+		return page.first(app.board.Undecided(answer.Job()))
 	case reviewing:
-		return app.toSettle(part.Review(answer.Job()))[0]
+		return page.first(app.toSettle(part.Review(answer.Job())))
 	}
 	return nil
+}
+
+// first is what is asked about first of what waits: what the user went to, or
+// else the first.
+func (page *sessionPage) first(waits []*part.Part) *part.Part {
+	for _, each := range waits {
+		if each.ID == page.asksFirst {
+			return each
+		}
+	}
+	return waits[0]
 }
 
 // makeDecision asks the user one thing: a question, a choice the agent
@@ -1082,8 +1135,8 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 			add("Write a spec first", func() { app.specFrom(answer) })
 		}
 	}
-	if app.board.Find(job) != nil {
-		add("Its cards", func() { app.showScope(job) })
+	if app.board.Find(job) != nil && !page.beside.shows() {
+		items = append(items, menu.Item{Name: "Decided here", Items: page.cardItemsHere(answer)})
 	}
 	if made != nil {
 		add("Everything Claude did", func() { app.showBuild(job) })

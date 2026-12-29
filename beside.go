@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
@@ -46,6 +47,10 @@ type goesLine struct {
 
 // goesBy is all the agent goes by for what is on show.
 type goesBy struct {
+	// cards are what was decided in the session, above it all; all shows every
+	// card, nil for a screen that has none.
+	cards []*part.Part
+	all   func()
 	lines []goesLine
 	// add is what the menu to add more has; nil for none.
 	add func() []menu.Item
@@ -113,7 +118,16 @@ func (list *besideList) rebuild() {
 	app, by := list.app, list.by()
 	list.known = by.looked
 	hide := app.kit.FlatButton("×", "Hide this. More ▼ brings it back", func() { app.hideBeside(true) })
-	list.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, "Claude goes by", app.palette.Dim, &slot{}), hide))
+	head := func(name string, last widget.PreferredSizeLocateableWidget) {
+		list.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, name, app.palette.Dim, &slot{}), last))
+	}
+	if by.all != nil {
+		head("Decided here", hide)
+		list.addCards(by)
+		head("\nClaude goes by", app.column(0, app.kit.InsetsSimple(0)))
+	} else {
+		head("Claude goes by", hide)
+	}
 	for _, each := range by.lines {
 		mark, tip := "✓", "Always goes along"
 		if each.toggle != nil {
@@ -135,17 +149,43 @@ func (list *besideList) rebuild() {
 	app.relayout()
 }
 
+// addCards are the cards of the session, each to go to.
+func (list *besideList) addCards(by goesBy) {
+	app := list.app
+	for _, each := range by.cards[:min(len(by.cards), decidedShown)] {
+		mark, ink, state := app.cardLook(each)
+		tip := strings.TrimSpace("Shows it in the conversation\n" + state)
+		row := list.addMarked(nil, app.icon(mark, ink), cardLine(each), tip, func() { app.session.seek(each.ID) })
+		if app.session.sought == each.ID {
+			fill, edge := app.lineColours(true)
+			app.kit.Background(row, func(scale float64) *image.NineSlice {
+				return widgets.RoundedImage(fill, edge, int(pieceRadius*scale), max(1, int(scale)))
+			})
+		}
+	}
+	all := "All cards"
+	if more := len(by.cards) - decidedShown; more > 0 {
+		all = fmt.Sprintf("All cards, %d more", more)
+	}
+	list.content.AddChild(app.flow(&list.inside, app.kit.FlatButton(all, "Every card of this, and how they relate", by.all)))
+}
+
 // addLine is a line: a mark to press, and a name to read what it stands
 // for.
 func (list *besideList) addLine(pressed *widget.Button, mark glyph, name string, tip string, open func()) {
+	ink := list.app.palette.Dim
+	if mark == markChanged {
+		ink = list.app.palette.Agent
+	}
+	list.addMarked(pressed, list.app.icon(mark, ink), name, tip, open)
+}
+
+// addMarked is the same with an icon as it is.
+func (list *besideList) addMarked(pressed *widget.Button, icon *widget.Graphic, name string, tip string, open func()) *widget.Container {
 	app := list.app
 	size := int(24 * app.kit.Factor())
 	room := cmp.Or(list.inside.width, int(besideWidth*app.kit.Factor())) - 2*size - int(24*app.kit.Factor())
-	ink := app.palette.Dim
-	if mark == markChanged {
-		ink = app.palette.Agent
-	}
-	line := []widget.PreferredSizeLocateableWidget{app.icon(mark, ink)}
+	line := []widget.PreferredSizeLocateableWidget{icon}
 	if pressed != nil {
 		pressed.GetWidget().MinWidth = size
 		line = append([]widget.PreferredSizeLocateableWidget{pressed}, line...)
@@ -159,6 +199,7 @@ func (list *besideList) addLine(pressed *widget.Button, mark glyph, name string,
 	)))
 	row.AddChild(append(line, app.kit.FlatButton(shown, tip, open))...)
 	list.content.AddChild(row)
+	return row
 }
 
 // cutTo cuts a text to a width.
@@ -316,6 +357,9 @@ func (page *sessionPage) goesBy() goesBy {
 	}
 	made := app.build(answer.Job())
 	by := goesBy{looked: page.looked(), made: made}
+	if job := answer.Job(); app.board.Find(job) != nil {
+		by.cards, by.all = app.decidedHere(answer), func() { app.showScope(job) }
+	}
 	offers := app.offers(along{tells: true, before: &answer.Goes})
 	for _, each := range page.leftOut[answer.ID] {
 		if !slices.ContainsFunc(offers, func(made *offer) bool { return made.material != nil && made.material.Same(each) }) {

@@ -65,9 +65,11 @@ type Turn struct {
 	// Work says that what came back is something to do, in the plan of the
 	// answer's job.
 	Work bool `json:"work,omitempty"`
-	// Plan is that as it was said, and When it was asked.
-	Plan string    `json:"plan,omitempty"`
-	When time.Time `json:"when,omitzero"`
+	// Cards are the parts that came of it, Plan what was said beside them, and
+	// When it was asked.
+	Cards []string  `json:"cards,omitempty"`
+	Plan  string    `json:"plan,omitempty"`
+	When  time.Time `json:"when,omitzero"`
 }
 
 // Answer is a question asked from a template, and all that followed. It

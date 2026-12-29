@@ -295,7 +295,8 @@ can work on.
   screens: what it is given, and what it looked at by itself.
 - [x] **Phase 18: The look.** Colour, type, spacing and icons, everywhere, and
   pages and dialogs that zoom.
-- [ ] **Phase 19: The cards in the conversation.** Proposed below.
+- [x] **Phase 19: The cards in the conversation.** Where they came up, as they
+  stand now, and listed at the right.
 - [ ] **Phase 20: Small movements.** Proposed below.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
@@ -827,38 +828,26 @@ the agent's and what waits.
   by Ctrl and the wheel, Ctrl++ and Ctrl+-, Ctrl+0, or More, Size. What is on top is
   what is resized. Kept in `sizes.json` beside the settings. Home moved to Ctrl+H.
 
-### Phase 19, proposed: the cards in the conversation
-**Where it falls short today:** a session asks about one card at a time, and once it
-is settled the card is out of sight. The conversation keeps a plan as plain text, as
-it was said then: it doesn't say what the user decided. The cards themselves are
-behind More, on a page of their own.
-
-**The cards are where they came up**
-- In what the agent said, each question, choice, risk and step is a small card: an
-  icon, its title, and how it stands: "Which colour? → Orange", or "waits for you".
-- It is the card itself, not a copy: changed later, it says so there too.
-- Pressed, it opens in place: why, the choices, Change and Discuss. Pressed twice, its
-  conversation opens, as everywhere.
-- The one asked about now is still the only one large, at the end. Settled, it
-  becomes small and stays.
-- Steps are gathered on one card, "4 steps", so a long plan stays short.
-
-**What stands, at the right**
-- Over "Claude goes by" is "Decided here": the session's questions and choices, those
-  that wait first. Pressing one goes to it in the conversation.
-- At its end is "All cards", which now is under More as "Its cards".
-- Where the list has no room, More has the same.
-
-**From an answer to a card**
-- A part of an answer has "Keep as a card" when the mouse is over it, which now takes
-  a right click ("To the spec"). It then shows as a card there.
-
-**The page with every card** stays, for the whole spec at once and how cards relate.
-
-**Open questions**
-1. Do cards kept from an answer go to the spec, or to the session? *Proposed: the
-   spec, as now, but the card says so: "In the spec".*
-2. Are the agent's notes cards too? *Proposed: no, they are read as text.*
+### Phase 19, as built: the cards in the conversation
+- **A card is where it came up** (`incards.go`): in what the agent said, small, with
+  how it stands. It is the card itself (`question.Turn.Cards` has their IDs), so what
+  is changed later shows there too. What the agent planned before this was kept as
+  text: its cards are under the latest plan.
+- **Pressed, it opens in place:** why, the choices, Change and Discuss. Pressed twice,
+  its conversation opens. Change is there only while it changes something: work that
+  has begun is told in words instead.
+- **The one asked about** is the only one large. Settled, it is small right over the
+  next question. What was found in the work becomes a card when it is settled.
+- **The steps are one card,** "4 steps". What was planned again since is told in a line.
+- **"Decided here"** at the right has the session's questions and choices, those that
+  wait first, and goes to them in the conversation: the card opens, and is marked in
+  both places until something else is clicked. One that waits is asked about now.
+  Clicked again, it closes. "All cards" is at its end. Without
+  room for the list, both are under More.
+- **"Keep as a card"** shows on a part of an answer under the mouse. It goes to the
+  spec, and is then a card there and in the answer, "in the spec".
+- **The agent's notes** are read as text.
+- The page with every card stays, for the whole spec at once and how cards relate.
 
 ### Phase 20, proposed: small movements
 Each under a fifth of a second, none to wait for:
@@ -951,3 +940,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: phase 18 built, with zooming, which was asked for with it.
 - 2026-12-29: the cards in the conversation proposed, before the movements, which
   will move them.
+- 2026-12-29: phase 19 built.

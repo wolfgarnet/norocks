@@ -33,6 +33,8 @@ type said struct {
 	text string
 	// turn is the answer's turn whose sections are shown, -1 for none.
 	turn int
+	// cards are the parts it brought.
+	cards []string
 	// when is when the user said it; zero for not known.
 	when time.Time
 }
@@ -47,18 +49,15 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 	case answeredIt:
 		turns = answeredTurn(answer)
 	}
-	log := app.logOf(answer, stands)
+	log := app.happenings(answer, stands)
 	var made []said
 	logUntil := func(when time.Time) {
-		for len(log) > 0 && (when.IsZero() || log[0].When.Before(when)) {
-			if log[0].Kind == build.You {
-				made = append(made, said{you: log[0].Text, turn: -1, when: log[0].When})
-			} else {
-				made = append(made, said{text: log[0].Text, turn: -1})
-			}
+		for len(log) > 0 && (when.IsZero() || log[0].when.Before(when)) {
+			made = append(made, log[0].said)
 			log = log[1:]
 		}
 	}
+	adrift, last := app.adrift(answer), -1
 	for index := range turns {
 		turn := &answer.Turns[index]
 		if !turn.When.IsZero() {
@@ -71,11 +70,15 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 			made = append(made, said{turn: index})
 		case turn.Work && !planning:
 			plan := turn.Plan
-			if plan == "" {
+			if plan == "" && len(turn.Cards) == 0 {
 				plan = "*Said what it would do, for you to settle.*"
 			}
-			made = append(made, said{text: plan, turn: -1})
+			last = len(made)
+			made = append(made, said{text: plan, turn: -1, cards: turn.Cards})
 		}
+	}
+	if last >= 0 {
+		made[last].cards = slices.Concat(made[last].cards, adrift)
 	}
 	if stands == thinking || stands == noReply || stands == answeredIt {
 		if len(answer.Turns) > turns && !answer.Turns[turns].When.IsZero() {
@@ -87,6 +90,19 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 	return made
 }
 
+// adrift are a session's questions and choices that no turn is known to have
+// brought, as from before that was kept. They go with its latest plan.
+func (app *app) adrift(answer *question.Answer) []string {
+	var made []string
+	for _, each := range app.decidedHere(answer) {
+		known := slices.ContainsFunc(answer.Turns, func(turn question.Turn) bool { return slices.Contains(turn.Cards, each.ID) })
+		if !known && !isReview(each) && !each.Asks() {
+			made = append(made, each.ID)
+		}
+	}
+	return made
+}
+
 // answeredTurn is the last turn answered in words, when the work a later one
 // led to is gone.
 func answeredTurn(answer *question.Answer) int {
@@ -95,6 +111,27 @@ func answeredTurn(answer *question.Answer) int {
 		index--
 	}
 	return index
+}
+
+// happenings are what came up during a session's work, in order: what was said,
+// and what was found in it and settled.
+func (app *app) happenings(answer *question.Answer, stands stage) []happened {
+	var made []happened
+	for _, each := range app.logOf(answer, stands) {
+		entry := said{text: each.Text, turn: -1}
+		if each.Kind == build.You {
+			entry = said{you: each.Text, turn: -1, when: each.When}
+		}
+		made = append(made, happened{when: each.When, said: entry})
+	}
+	for _, each := range app.reviewed(answer, stands) {
+		at := slices.IndexFunc(made, func(before happened) bool { return before.when.After(each.When) })
+		if at < 0 {
+			at = len(made)
+		}
+		made = slices.Insert(made, at, happened{when: each.When, said: said{turn: -1, cards: []string{each.ID}}})
+	}
+	return made
 }
 
 // logOf is what was said in the work of a session, but for the last where
@@ -169,7 +206,12 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 			theirs = page.addTheirs()
 		}
 		if each.turn < 0 {
-			theirs.AddChild(app.markdown(each.text, &page.theirs)...)
+			if each.text != "" {
+				theirs.AddChild(app.markdown(each.text, &page.theirs)...)
+			}
+			if len(each.cards) > 0 {
+				page.addCards(theirs, &page.theirs, each.cards)
+			}
 			continue
 		}
 		for place := range answer.Turns[each.turn].Sections {
@@ -235,31 +277,20 @@ func (page *sessionPage) room() float64 {
 // said before over it.
 func (page *sessionPage) toNow() {
 	page.scroll.ScrollBy(-toTheEnd)
-	if page.begins == nil {
-		return
+	if page.begins != nil {
+		page.scrollTo(page.begins)
 	}
-	at := page.begins.GetWidget().Rect.Min.Y - page.content.GetWidget().Rect.Min.Y
-	page.scroll.ScrollBy(max(0, at-int(historyPeek*page.app.kit.Factor())))
 }
 
-// planText is what the agent would do and asks, as it is kept in what was
-// said.
+// planText is what the agent said beside its cards: how it understands it, and
+// its notes.
 func planText(meaning string, work []part.Part) string {
 	var out strings.Builder
-	if meaning != "" {
-		out.WriteString(meaning + "\n\n")
-	}
+	out.WriteString(meaning)
 	for _, each := range work {
-		lead := ""
-		switch each.Kind {
-		case part.Question:
-			lead = "**Asks:** "
-		case part.Decision:
-			lead = "**Suggests:** "
-		case part.Risk:
-			lead = "**Mind this:** "
+		if each.Kind == part.Note {
+			out.WriteString("\n\n**" + each.Title + "**\n\n" + each.Body)
 		}
-		out.WriteString("- " + lead + each.Title + "\n")
 	}
 	return strings.TrimSpace(out.String())
 }

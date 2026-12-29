@@ -292,10 +292,11 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 	} else if found := app.board.Find(job); !strings.Contains(found.Body, turn.Asked) {
 		found.Body += "\n\n" + turn.Asked
 	}
+	before := app.idsIn(job)
 	app.board.Replan(job, made.Work)
 	app.board.Understood(job, made.Meaning)
 	turn.Work, answer.Large = true, made.Large
-	turn.Plan = planText(made.Meaning, made.Work)
+	turn.Plan, turn.Cards = planText(made.Meaning, made.Work), app.cameNew(job, before)
 	// The plan rests on what came before, so there is no going back past it.
 	app.steps.Clear()
 	if app.session.current == answer.ID {

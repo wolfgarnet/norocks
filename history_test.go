@@ -44,7 +44,8 @@ func TestTheWorkIsPartOfTheConversation(t *testing.T) {
 	texts := app.history(answer, app.stage(answer))
 	require.GreaterOrEqual(t, len(texts), 2)
 	assert.Equal(t, "Make it digital", texts[0].you)
-	assert.Contains(t, texts[1].text, "A window with orange digits", "what it said it would do")
+	require.Len(t, texts[1].cards, 2, "what it said it would do")
+	assert.Equal(t, "A window with orange digits", app.board.Find(texts[1].cards[0]).Title)
 }
 
 func TestALongConversationOpensOnTheLast(t *testing.T) {

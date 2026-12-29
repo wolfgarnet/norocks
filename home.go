@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/ebitenui/ebitenui/image"
-	"github.com/ebitenui/ebitenui/input"
 	"github.com/ebitenui/ebitenui/widget"
 
 	"github.com/wolfgarnet/pixframe/menu"
@@ -354,18 +353,8 @@ func (page *homePage) makeEntry(shown entry) *widget.Container {
 	state := widget.NewText(widget.TextOpts.Text(shown.state, app.small.TextFace(), ink))
 	row := app.ends(app.icon(markOf(shown.standing), app.colourOf(shown.standing)), app.wrapped(app.strong, brief(shown.title, 70), theme.Strong, &page.names), state)
 	line := app.column(0, app.kit.Insets(12, 12, 8, 8))
-	line.GetWidget().CursorHovered = input.CURSOR_POINTER
 	line.AddChild(row)
-	background := func(over bool) func(scale float64) *image.NineSlice {
-		return func(scale float64) *image.NineSlice {
-			fill, edge := app.lineColours(over)
-			return widgets.RoundedImage(fill, edge, int(pieceRadius*scale), max(1, int(scale)))
-		}
-	}
-	app.kit.Background(line, background(false))
-	factor := app.kit.Factor()
-	line.GetWidget().CursorEnterEvent.AddHandler(func(any) { line.SetBackgroundImage(background(true)(factor)) })
-	line.GetWidget().CursorExitEvent.AddHandler(func(any) { line.SetBackgroundImage(background(false)(factor)) })
+	app.lightsUp(line, app.lineColours)
 	line.GetWidget().MouseButtonClickedEvent.AddHandler(func(any) { shown.open() })
 	return line
 }
