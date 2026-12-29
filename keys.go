@@ -21,6 +21,7 @@ var keySections = []help.Section{
 		{Key: "Enter", Does: "accept it, or write an answer"},
 		{Key: "x", Does: "explain it: a list of what to ask"},
 		{Key: "Right click", Does: "begin talking about it with a message, or act on it"},
+		{Key: "l", Does: "its links to other parts: follow, remove or add one"},
 		{Key: "t", Does: "talk about it, in a window of its own"},
 		{Key: "p", Does: "write a prompt about this part only"},
 		{Key: "o", Does: "object, with a reason"},
@@ -111,7 +112,7 @@ func (app *app) keys(typing bool) {
 
 // partKeys are the keys that act on the picked part.
 func partKeys() []ebiten.Key {
-	used := []ebiten.Key{ebiten.KeyArrowUp, ebiten.KeyArrowDown, ebiten.KeyX, ebiten.KeyT, ebiten.KeyEnter}
+	used := []ebiten.Key{ebiten.KeyArrowUp, ebiten.KeyArrowDown, ebiten.KeyX, ebiten.KeyL, ebiten.KeyT, ebiten.KeyEnter}
 	for _, each := range otherCommands {
 		used = append(used, each.key)
 	}
@@ -138,6 +139,11 @@ func (app *app) partKey(key ebiten.Key) {
 		page.openPrompts(picked.ID, stdimage.Pt(rect.Min.X+rect.Dx()/3, max(rect.Min.Y, 0)), true)
 		return
 	}
+	if key == ebiten.KeyL {
+		rect := shown.container.GetWidget().Rect
+		page.openLinks(picked.ID, stdimage.Pt(rect.Min.X+rect.Dx()/3, max(rect.Min.Y, 0)), true)
+		return
+	}
 	if key == ebiten.KeyT {
 		if picked.Allows(part.Ask) {
 			app.talk.open(partTopic(picked.ID))
@@ -161,6 +167,7 @@ func (app *app) menuList() []menu.Menu {
 		{Name: "&Project", Items: []menu.Item{
 			action("Send", "Ctrl+Enter", app.send),
 			action("Recap", "Ctrl+R", app.recap),
+			action("Find the links", "", app.findLinks),
 			menu.Separator,
 			action("New project", "Ctrl+N", func() { app.newProject() }),
 			{Name: "Open", Items: app.openItems()},
@@ -210,5 +217,6 @@ func (app *app) partItems() []menu.Item {
 		items = append(items, app.specify.iterationItems(picked.ID)...)
 	}
 	items = append(items, menu.Separator, menu.Action(pixframe.Action{Name: "Discuss…", Key: "t", Run: func() { app.talk.open(partTopic(picked.ID)) }}))
+	items = append(items, menu.Item{Name: "Links", Items: app.specify.linkItems(picked.ID)})
 	return append(items, menu.Item{Name: "Explain", Items: app.specify.promptItems(picked.ID)})
 }

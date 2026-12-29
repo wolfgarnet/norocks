@@ -218,9 +218,18 @@ func (app *app) aboutPart(found *part.Part, asked about) agent.Request {
 	return prompt.Prompt(told, found.ID, asked.asked)
 }
 
+// running is how many things the agent works on beside a round.
+func (app *app) running() int {
+	count := len(app.asides) + len(app.answering) + len(app.talks)
+	if app.linking != nil {
+		count++
+	}
+	return count
+}
+
 // busy says, to the user too, that no more can be asked at once.
 func (app *app) busy() bool {
-	if len(app.asides)+len(app.answering)+len(app.talks) < asideLimit {
+	if app.running() < asideLimit {
 		return false
 	}
 	app.window.Notices.Notify(fmt.Sprintf("The agent is working on %d things: wait for one", asideLimit))
@@ -246,6 +255,13 @@ func (app *app) pollAgent() {
 	for key, run := range app.talks {
 		if last, ended := run.poll(); ended {
 			app.finishTalk(key, run, last)
+		}
+	}
+	if app.linking != nil {
+		if last, ended := app.linking.poll(); ended {
+			app.finishLinks(last)
+		} else {
+			app.specify.showProgress(linksProgress, app.linkProgress())
 		}
 	}
 	for id, run := range app.answering {
@@ -383,9 +399,10 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 	if scope == "" && reply.Title != "" && !app.project.Named {
 		app.project.Title = reply.Title
 	}
-	app.board.AddTo(scope, reply.Parts...)
+	named := app.board.AddTo(scope, reply.Parts...)
 	elsewhere := ""
 	for id, change := range reply.Changes {
+		change.Name(named)
 		if found := app.board.Find(id); found != nil && found.Scope != scope {
 			elsewhere = app.board.ScopeName(found.Scope)
 		}
@@ -568,6 +585,10 @@ func (app *app) close() error {
 	for key, run := range app.talks {
 		running = append(running, run)
 		delete(app.talks, key)
+	}
+	if app.linking != nil {
+		running = append(running, app.linking)
+		app.linking = nil
 	}
 	for _, each := range running {
 		each.cancel()

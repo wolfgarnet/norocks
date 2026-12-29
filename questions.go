@@ -462,14 +462,17 @@ func (app *app) takeMade(answer *question.Answer, last agent.Event) ([]question.
 	}
 	var sections []question.Section
 	err = app.change(answer.Title, func() error {
-		for _, each := range made {
-			each.Source = answer.Title
-			app.board.Add(each)
+		for index := range made {
+			made[index].Source = answer.Title
+		}
+		before := len(app.board.Parts)
+		app.board.Add(made...)
+		for index, each := range made {
 			body := each.Body
 			if each.Why != "" {
 				body = strings.TrimSpace(body + "\n\n**Why:** " + each.Why)
 			}
-			sections = append(sections, question.Section{Title: each.Title, Body: body, Part: app.board.Parts[len(app.board.Parts)-1].ID})
+			sections = append(sections, question.Section{Title: each.Title, Body: body, Part: app.board.Parts[before+index].ID})
 		}
 		return nil
 	})

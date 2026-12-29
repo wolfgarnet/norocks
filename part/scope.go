@@ -118,12 +118,13 @@ func (part *Part) fit(scope string) {
 	}
 }
 
-// AddTo puts an agent's parts at the end, in a scope.
-func (board *Board) AddTo(scope string, parts ...Part) {
-	for _, added := range parts {
-		added.fit(scope)
-		board.Add(added)
+// AddTo puts an agent's parts at the end, in a scope, as Add does.
+func (board *Board) AddTo(scope string, parts ...Part) map[string]string {
+	parts = slices.Clone(parts)
+	for index := range parts {
+		parts[index].fit(scope)
 	}
+	return board.Add(parts...)
 }
 
 // Plan is the iterations as Markdown: those accepted, with the steps

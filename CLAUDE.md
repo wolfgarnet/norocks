@@ -42,6 +42,7 @@ buildpage.go the Build page
 keep.go      the Keep it page: commit, merge, push, and what comes next
 settings.go  the Settings page: account, program and model of the project
 review.go    the review of a build: the check, sending back, accepting
+links.go     how cards relate: shown, followed, added, removed, found
 card.go      a part's card, its actions, what can be asked about it
 keys.go      keys, menus and the help page's text
 pieces.go    wrapped text, flows, buttons, pills, editors
@@ -80,6 +81,9 @@ docs/        living specs
 - Comments say why, briefly.
 - Only what the user accepted, answered or wrote enters the spec. A change
   the agent wants to make is a `part.Proposal` until the user takes it.
+- A link is on the part that follows from another, and leads to its cause.
+  See both ways with `board.Relations`. The user's own stand, and one they
+  removed is not brought back.
 - A part belongs to a scope: the spec, the list of iterations, a plan or the
   review of a build (`part.Review`).
   Look at one with `board.In(scope)`; change through the whole board.

@@ -125,6 +125,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 	if shown.Allows(part.Choose) {
 		page.addChoices(made.container, shown, fill)
 	}
+	page.addLinks(made.container, shown, fill, settled)
 	for place, each := range shown.Concluded {
 		say("You concluded: "+each, kind)
 		if shown.Stands() && !settled {
@@ -347,6 +348,12 @@ func (page *specifyPage) actionButtons(shown *part.Part, kind color.Color) []wid
 		page.openPrompts(shown.ID, stdimage.Pt(rect.Min.X, rect.Max.Y), false)
 	})
 	buttons = append(buttons, explain)
+	var links *widget.Button
+	links = app.kit.FlatButton("Links ▼", "What it relates to, and why: follow, remove or add a link (l)", func() {
+		rect := links.GetWidget().Rect
+		page.openLinks(shown.ID, stdimage.Pt(rect.Min.X, rect.Max.Y), false)
+	})
+	buttons = append(buttons, links)
 	if shown.Allows(part.Ask) {
 		key := partTopic(shown.ID)
 		buttons = append(buttons, app.kit.FlatButton(app.talkLabel(key, shown.Thread), "A conversation about this alone (t)", func() {
@@ -372,6 +379,7 @@ func (page *specifyPage) cardItems(id string) []menu.Item {
 	for _, each := range commandsOf(found) {
 		items = append(items, menu.Item{Name: each.label, Run: func() { page.act(id, each.action) }})
 	}
+	items = append(items, menu.Separator, menu.Item{Name: "Links", Items: page.linkItems(id)})
 	if found.Kind == part.Iteration {
 		items = append(append(items, menu.Separator), page.iterationItems(id)...)
 	}

@@ -117,6 +117,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	clear(app.failures)
 	clear(app.unanswered)
 	app.asked.reset()
+	app.linkFailure, app.linksSought = "", false
 	app.talk.reset()
 	for key, conclusion := range opened.Conclusions {
 		if _, ok := app.topic(key); ok {
@@ -159,7 +160,7 @@ func (app *app) leave() bool {
 		app.window.Notices.Notify("Wait: " + app.keeping.doing.what)
 		return false
 	}
-	if app.asking != nil || len(app.asides)+len(app.answering)+len(app.talks) > 0 {
+	if app.asking != nil || app.running() > 0 {
 		app.window.Notices.Notify("The agent is working on this project: cancel it first")
 		return false
 	}

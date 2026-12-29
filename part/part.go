@@ -148,6 +148,13 @@ type Part struct {
 	// Concluded is what the product manager took back from talking about
 	// it, in their words, beside what the part says.
 	Concluded []string `json:"concluded,omitempty"`
+	// Links are how it relates to others, and Unlinked the others that the
+	// product manager said it doesn't relate to.
+	Links    []Link   `json:"links,omitempty"`
+	Unlinked []string `json:"unlinked,omitempty"`
+	// Ref names it to others in the reply it came in, until it is on the
+	// board.
+	Ref string `json:"ref,omitempty"`
 }
 
 // Version is what a part says, apart from how it was settled.
@@ -158,6 +165,7 @@ type Version struct {
 	Why     string   `json:"why,omitempty"`
 	Affects string   `json:"affects,omitempty"`
 	Choices []string `json:"choices,omitempty"`
+	Links   []Link   `json:"links,omitempty"`
 }
 
 // Proposal is a new version of a part, or the parts to take its place.
@@ -182,12 +190,19 @@ func (part *Part) Stands() bool { return !part.Replaced() && part.State != Dropp
 
 // Version is what the part says now.
 func (part *Part) Version() Version {
-	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices}
+	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices, Links: part.Links}
+}
+
+// worded is the version to look back at: its words, without the links.
+func (part *Part) worded() Version {
+	version := part.Version()
+	version.Links = nil
+	return version
 }
 
 // become makes the part say something else, what it said kept.
 func (part *Part) become(version Version) {
-	part.Earlier = append(slices.Clone(part.Earlier), part.Version())
+	part.Earlier = append(slices.Clone(part.Earlier), part.worded())
 	part.Title, part.Body, part.Topic = version.Title, version.Body, version.Topic
 	part.Why, part.Affects, part.Choices = version.Why, version.Affects, version.Choices
 }

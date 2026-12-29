@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **phase 12 built**. Phases wait for
+Status: **version 1 built; version 2, phase 13 built, to be tried**. Phases wait for
 confirmation.
 
 ## Goal
@@ -260,8 +260,25 @@ Only the main package knows the UI, so the rest is tested without a display.
 
 Phases 1 to 8 are a complete tool for writing specs.
 
-**Version 2** takes the design: how the window looks and feels, once version 1
-works from the description to the build.
+**Version 2** makes the cards understandable, how they relate and what a change
+touches, and then takes the design: how the window looks and feels. The links
+come first, as they decide what a card has to show.
+
+- [x] **Phase 13: Links.** The agent says how cards relate, with a reason; cards
+  show it both ways; the user follows, adds and removes. Projects there already
+  get their links found.
+- [ ] **Phase 14: Impact.** How many cards one shapes, in all; what a change
+  would touch, seen before it is made ("What if…"), and explained when asked;
+  cards that rest on something changed are marked to be looked at again.
+  Nothing changes by itself.
+- [ ] **Phase 15: The map.** The picked card with its causes at the left and what
+  it shapes at the right, as a picture; related cards stand out in the list too.
+- [ ] **Phase 16: Clearer cards.** One plain sentence on what a card means for
+  those who use the app; one main button, the rest in a menu; details unfold.
+- [ ] **Phase 17: The look.** Colour, type, spacing, icons and small movements,
+  everywhere.
+- [ ] **Phase 18: First use.** A guided start, empty pages that help, and always
+  one clear next step.
 
 ### Phase 1, as built
 - The made-up replies are in `sample/`: two rounds, one part that divides,
@@ -614,6 +631,29 @@ a script in the app's place:
   buttons leave the question open.
 - The project's file is version 12.
 
+### Phase 13, as built
+- **Three kinds of link:** comes from, depends on, conflicts with. A link is on
+  the part that follows and leads to its cause, with a reason in a sentence.
+  Seen from the cause it reads "Shapes". An iteration or a step "Builds" what it
+  comes from in the spec, which is "Built by" it.
+- **One link at most** between the same two parts, and at most four on a part
+  from one reply: with more, none says anything.
+- **Where they come from:** every reply that brings parts gives their links, to
+  parts there already and to each other. Parts divided or proposed from another
+  are linked to it by that.
+- **Find the links** asks for those of all the cards at once. It is offered while
+  there are none, and is in the Project menu after that. It is one step to undo.
+- **On a card** each link is a way to the other card. "Links ▼" (l) has all, with
+  their reasons, and removes or adds one. A settled card only says how many.
+- **The user's word stands:** their own links are not replaced by a reply, and one
+  they removed is not brought back. The agent is told of both.
+- A link settles nothing, so there is nothing to send because of one.
+- A new version of a part brings its own links; when it says none, those there
+  were stay.
+- Tried with the real agent on the example: 8 links on 14 parts in a first
+  reply, and 14 found on 14 cards in 22 seconds.
+- The project's file is version 13.
+
 ### Settings for a project, as built
 Asked for before phase 12.
 
@@ -677,3 +717,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: settings for a project: account, program and model.
 - 2026-12-28: the project named at the top, and asked about when its folder changes.
 - 2026-12-28: phase 12 built, and waiting conclusions shown and saved.
+- 2026-12-29: version 2 planned as phases 13 to 18, the links before the design.
+- 2026-12-29: phase 13 built.

@@ -250,6 +250,7 @@ func (page *specifyPage) makeFooter() {
 	if page.scope != "" && len(board.Parts) == 0 {
 		return
 	}
+	page.addLinkSearch()
 	label, fill, ink := "Send round", color.Color(theme.Button), color.Color(theme.Dim)
 	if page.scope != "" {
 		label = "Check it against the spec"

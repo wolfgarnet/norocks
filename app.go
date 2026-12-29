@@ -155,6 +155,11 @@ type app struct {
 	// others got no reply, by the answer's ID.
 	answering  map[string]*asking
 	unanswered map[string]string
+	// linking is the search for how the cards relate, linksSought that one
+	// has been made, and linkFailure why the last one failed.
+	linking     *asking
+	linksSought bool
+	linkFailure string
 	// talks are the conversations the agent is replying in, by what they
 	// are about.
 	talks map[string]*asking

@@ -106,6 +106,7 @@ const idPrefix = "part-"
 // Restore is a board of parts kept, and those of them not sent.
 func Restore(parts []*Part, unsent []string) *Board {
 	board := &Board{Parts: parts}
+	board.tidy()
 	for _, id := range unsent {
 		if board.Find(id) != nil {
 			board.mark(id)
@@ -126,14 +127,22 @@ func (board *Board) Changed() []string {
 }
 
 // Add puts an agent's parts at the end, giving those without one an ID.
-func (board *Board) Add(parts ...Part) {
+// It says which ID each Ref became.
+func (board *Board) Add(parts ...Part) map[string]string {
+	var inserted []*Part
+	named := map[string]string{}
 	for _, added := range parts {
-		board.insert(len(board.Parts), added)
+		made := board.insert(len(board.Parts), added)
+		if inserted = append(inserted, made); made.Ref != "" {
+			named[made.Ref] = made.ID
+		}
 	}
+	board.connect(inserted)
+	return named
 }
 
 // insert puts a part at a place, with an ID if it has none.
-func (board *Board) insert(at int, added Part) {
+func (board *Board) insert(at int, added Part) *Part {
 	if added.ID == "" {
 		for _, each := range board.Parts {
 			if number, err := strconv.Atoi(strings.TrimPrefix(each.ID, idPrefix)); err == nil {
@@ -144,6 +153,7 @@ func (board *Board) insert(at int, added Part) {
 		added.ID = idPrefix + strconv.Itoa(board.last)
 	}
 	board.Parts = slices.Insert(board.Parts, at, &added)
+	return &added
 }
 
 // Find is the part with an ID; nil for none.
@@ -280,11 +290,13 @@ func (board *Board) replace(id string, action Action, state State, pieces []Part
 		return err
 	}
 	at, scope := board.index(id)+1, board.Find(id).Scope
+	var inserted []*Part
 	for offset, piece := range pieces {
 		piece.Parent = id
 		piece.fit(scope)
-		board.insert(at+offset, piece)
+		inserted = append(inserted, board.insert(at+offset, piece))
 	}
+	board.connect(inserted)
 	return nil
 }
 
@@ -360,7 +372,15 @@ func (board *Board) Use(id string) error {
 	board.removeUnder(id)
 	board.mark(id)
 	if proposal.Version != nil {
+		before := found.Links
 		found.become(*proposal.Version)
+		found.Links = nil
+		mine := slices.DeleteFunc(slices.Clone(before), func(link Link) bool { return !link.Mine })
+		board.take(found, mine)
+		if board.take(found, proposal.Version.Links); len(proposal.Version.Links) == 0 {
+			// A version that says nothing of links relates as before.
+			board.take(found, before)
+		}
 		return nil
 	}
 	return board.Divide(id, proposal.Pieces)
@@ -435,10 +455,12 @@ func (board *Board) Refuse(id string) error {
 		return err
 	}
 	if version := found.Proposal.Version; version != nil {
-		found.Refused = append(slices.Clone(found.Refused), *version)
+		refused := *version
+		refused.Links = nil
+		found.Refused = append(slices.Clone(found.Refused), refused)
 	}
 	for _, piece := range found.Proposal.Pieces {
-		found.Refused = append(slices.Clone(found.Refused), piece.Version())
+		found.Refused = append(slices.Clone(found.Refused), piece.worded())
 	}
 	found.Proposal = nil
 	if found.State == Objected {

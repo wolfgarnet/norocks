@@ -29,9 +29,9 @@ What it must never do
 // Iterations are the made-up list of what to build, in order.
 func Iterations() []part.Part {
 	return []part.Part{
-		{ID: "iteration-write", Kind: part.Iteration, Title: "Write an invoice", Body: "One customer, any number of lines, kept on the phone. Sending comes later.", Why: "It is of use by itself: the invoice can be shown to the customer.", Affects: "Writing an invoice"},
-		{ID: "iteration-send", Kind: part.Iteration, Title: "Send it", Body: "By email, once there is signal, with a number of its own.", Why: "Rests on invoices being there.", Affects: "Sending, invoice numbers"},
-		{ID: "iteration-paid", Kind: part.Iteration, Title: "See what is paid", Body: "A list of what was sent, and a mark for what is paid.", Why: "Needs sent invoices to follow.", Affects: "Payment"},
+		{ID: "iteration-write", Kind: part.Iteration, Title: "Write an invoice", Body: "One customer, any number of lines, kept on the phone. Sending comes later.", Why: "It is of use by itself: the invoice can be shown to the customer.", Affects: "Writing an invoice", Links: []part.Link{{Kind: part.ComesFrom, To: "requirement-minute", Why: "It is where the minute is spent."}}},
+		{ID: "iteration-send", Kind: part.Iteration, Title: "Send it", Body: "By email, once there is signal, with a number of its own.", Why: "Rests on invoices being there.", Affects: "Sending, invoice numbers", Links: []part.Link{{Kind: part.ComesFrom, To: "decision-numbers", Why: "A number is given as it is sent."}}},
+		{ID: "iteration-paid", Kind: part.Iteration, Title: "See what is paid", Body: "A list of what was sent, and a mark for what is paid.", Why: "Needs sent invoices to follow.", Affects: "Payment", Links: []part.Link{{Kind: part.ComesFrom, To: "requirement-overview", Why: "This is that screen."}}},
 	}
 }
 
@@ -76,11 +76,13 @@ func Rounds() [][]part.Part {
 			ID: "decision-numbers", Kind: part.Decision, Title: "Give an invoice its number when it is sent, not when it is written",
 			Why:     "Two phones without signal could otherwise give two invoices the same number.",
 			Affects: "Offline work, and what the customer sees before sending.",
+			Links:   []part.Link{{Kind: part.DependsOn, To: "decision-offline", Why: "Numbers can only clash when invoices are written without signal."}},
 			Choices: []string{"A number series per phone"},
 		},
 		{
 			ID: "risk-lost", Kind: part.Risk, Title: "A phone lost before it had signal takes its invoices with it",
-			Body: "Keeping invoices on the phone first protects against no signal, but not against a lost phone. The window is short, but it is there.",
+			Body:  "Keeping invoices on the phone first protects against no signal, but not against a lost phone. The window is short, but it is there.",
+			Links: []part.Link{{Kind: part.ComesFrom, To: "decision-offline", Why: "Until it is sent, the phone has the only copy."}},
 		},
 		{
 			ID: "question-paid", Kind: part.Question, Title: "How does the app learn that an invoice is paid?",
@@ -96,10 +98,12 @@ func Rounds() [][]part.Part {
 			ID: "decision-reminders", Kind: part.Decision, Title: "Leave payment reminders out of the first version",
 			Why:     "You did not ask for them, and they need rules for when and how often. I would rather ask than add them.",
 			Affects: "What an unpaid invoice shows.",
+			Links:   []part.Link{{Kind: part.DependsOn, To: "question-paid", Why: "A reminder needs to know what is unpaid."}},
 			Choices: []string{"One reminder, sent by hand", "Automatic reminders"},
 		},
 		{
 			ID: "requirement-overview", Kind: part.Requirement, Topic: "Getting paid", Title: "The first screen shows unpaid invoices, the oldest first",
+			Links: []part.Link{{Kind: part.DependsOn, To: "question-paid", Why: "Someone or something has to say which are paid."}},
 		},
 	}}
 }
