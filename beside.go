@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
@@ -155,13 +154,7 @@ func (list *besideList) addCards(by goesBy) {
 	for _, each := range by.cards[:min(len(by.cards), decidedShown)] {
 		mark, ink, state := app.cardLook(each)
 		tip := strings.TrimSpace("Shows it in the conversation\n" + state)
-		row := list.addMarked(nil, app.icon(mark, ink), cardLine(each), tip, func() { app.session.seek(each.ID) })
-		if app.session.sought == each.ID {
-			fill, edge := app.lineColours(true)
-			app.kit.Background(row, func(scale float64) *image.NineSlice {
-				return widgets.RoundedImage(fill, edge, int(pieceRadius*scale), max(1, int(scale)))
-			})
-		}
+		list.addMarked(nil, app.icon(mark, ink), cardLine(each), tip, app.session.sought == each.ID, func() { app.session.seek(each.ID) })
 	}
 	all := "All cards"
 	if more := len(by.cards) - decidedShown; more > 0 {
@@ -177,11 +170,11 @@ func (list *besideList) addLine(pressed *widget.Button, mark glyph, name string,
 	if mark == markChanged {
 		ink = list.app.palette.Agent
 	}
-	list.addMarked(pressed, list.app.icon(mark, ink), name, tip, open)
+	list.addMarked(pressed, list.app.icon(mark, ink), name, tip, false, open)
 }
 
-// addMarked is the same with an icon as it is.
-func (list *besideList) addMarked(pressed *widget.Button, icon *widget.Graphic, name string, tip string, open func()) *widget.Container {
+// addMarked is the same with an icon as it is. marked says the user is at it.
+func (list *besideList) addMarked(pressed *widget.Button, icon *widget.Graphic, name string, tip string, marked bool, open func()) {
 	app := list.app
 	size := int(24 * app.kit.Factor())
 	room := cmp.Or(list.inside.width, int(besideWidth*app.kit.Factor())) - 2*size - int(24*app.kit.Factor())
@@ -190,6 +183,9 @@ func (list *besideList) addMarked(pressed *widget.Button, icon *widget.Graphic, 
 		pressed.GetWidget().MinWidth = size
 		line = append([]widget.PreferredSizeLocateableWidget{pressed}, line...)
 	}
+	if marked {
+		room -= int(20 * app.kit.Factor()) // its letters are heavier, with more beside them
+	}
 	shown := app.cutTo(name, room)
 	if shown != name {
 		tip = strings.TrimSpace(name + "\n" + tip)
@@ -197,9 +193,17 @@ func (list *besideList) addMarked(pressed *widget.Button, icon *widget.Graphic, 
 	row := widget.NewContainer(widget.ContainerOpts.Layout(app.kit.GridLayout(4, 0,
 		widget.GridLayoutOpts.Columns(len(line)+1), widget.GridLayoutOpts.Stretch(make([]bool, len(line)+1), []bool{false}),
 	)))
-	row.AddChild(append(line, app.kit.FlatButton(shown, tip, open))...)
+	button := app.kit.FlatButton(shown, tip, open)
+	if marked {
+		button = app.button(shown, tip, app.palette.Accent, app.palette.OnKind, open)
+	}
+	row.AddChild(append(line, button)...)
 	list.content.AddChild(row)
-	return row
+}
+
+func (app *app) widthOf(value string) int {
+	length, _ := text.Measure(value, *app.kit.TextFace(), 0)
+	return int(length)
 }
 
 // cutTo cuts a text to a width.

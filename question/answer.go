@@ -70,6 +70,23 @@ type Turn struct {
 	Cards []string  `json:"cards,omitempty"`
 	Plan  string    `json:"plan,omitempty"`
 	When  time.Time `json:"when,omitzero"`
+	// Led is the answer it became, as a piece of work of its own, and Same
+	// says the user wants it as part of the work there was.
+	Led  string `json:"led,omitempty"`
+	Same bool   `json:"same,omitempty"`
+	// Before is the plan it took the place of; with Newer, the one that had
+	// taken its place, once that plan was brought back.
+	Before *part.Kept `json:"before,omitempty"`
+	Newer  bool       `json:"newer,omitempty"`
+}
+
+// Held is work the agent takes to be another than the one under way, until the
+// user has said which it is.
+type Held struct {
+	Title   string      `json:"title"`
+	Meaning string      `json:"meaning,omitempty"`
+	Large   bool        `json:"large,omitempty"`
+	Parts   []part.Part `json:"parts"`
 }
 
 // Answer is a question asked from a template, and all that followed. It
@@ -96,6 +113,10 @@ type Answer struct {
 	// one under way, and Large says that one is too much for one go.
 	Jobs  []string `json:"jobs,omitempty"`
 	Large bool     `json:"large,omitempty"`
+	// From is the answer it came of, when it was asked for there, and Held
+	// what came back to its last turn, while the user is asked whose it is.
+	From string `json:"from,omitempty"`
+	Held *Held  `json:"held,omitempty"`
 	// Looked is what the agent looked at by itself for it.
 	Looked material.Looks `json:"looked,omitempty"`
 	// Changed is when something last came of it.
@@ -169,7 +190,10 @@ const idPrefix = "answer-"
 func (answer *Answer) Last() *Turn { return &answer.Turns[len(answer.Turns)-1] }
 
 // Waiting says the last turn has no reply.
-func (answer *Answer) Waiting() bool { return len(answer.Last().Sections) == 0 && !answer.Last().Work }
+func (answer *Answer) Waiting() bool {
+	last := answer.Last()
+	return len(last.Sections) == 0 && !last.Work && last.Led == ""
+}
 
 // Next are what is natural to ask now: the template's follow-ups, then the
 // agent's, without those asked.

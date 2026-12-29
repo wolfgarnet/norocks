@@ -144,16 +144,27 @@ func (board *Board) Add(parts ...Part) map[string]string {
 // insert puts a part at a place, with an ID if it has none.
 func (board *Board) insert(at int, added Part) *Part {
 	if added.ID == "" {
-		for _, each := range board.Parts {
-			if number, err := strconv.Atoi(strings.TrimPrefix(each.ID, idPrefix)); err == nil {
-				board.last = max(board.last, number)
-			}
-		}
-		board.last++
+		board.last = board.Last() + 1
 		added.ID = idPrefix + strconv.Itoa(board.last)
 	}
 	board.Parts = slices.Insert(board.Parts, at, &added)
 	return &added
+}
+
+// Last is the number of the last ID given. It is kept with the parts, as one of
+// a part that is gone may still be named in what was said.
+func (board *Board) Last() int {
+	for _, each := range board.Parts {
+		board.Used(each.ID)
+	}
+	return board.last
+}
+
+// Used says an ID was given once, so it isn't given again.
+func (board *Board) Used(id string) {
+	if number, err := strconv.Atoi(strings.TrimPrefix(id, idPrefix)); err == nil {
+		board.last = max(board.last, number)
+	}
 }
 
 // Find is the part with an ID; nil for none.

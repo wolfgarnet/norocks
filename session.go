@@ -81,6 +81,8 @@ type sessionPage struct {
 	// shown is the last screen, to begin a new one from its top.
 	shown string
 	top   int
+	// waited says that screen was of the agent at it.
+	waited bool
 }
 
 func newSessionPage(app *app) *sessionPage {
@@ -140,7 +142,7 @@ func (page *sessionPage) poll() {
 			app.refresh()
 			return
 		}
-		if now := app.sessionProgress(answer); now != "" && page.progress.Label != now {
+		if now := page.inALine(app.sessionProgress(answer)); now != "" && page.progress.Label != now {
 			page.progress.Label = now
 			app.relayout()
 		}
@@ -218,7 +220,8 @@ func (page *sessionPage) rebuild() {
 	if app.page != onSession {
 		return
 	}
-	offset := page.scroll.Offset()
+	offset, reading := page.scroll.Offset(), page.waited && !page.atEnd()
+	page.waited = false
 	page.clear()
 	page.begins, page.drawnFor = nil, page.room()
 	clear(page.cards)
@@ -255,6 +258,8 @@ func (page *sessionPage) rebuild() {
 		page.makeWaiting(answer, stands)
 	case noReply:
 		page.makeFailed(answer)
+	case dividing:
+		page.makeDividing(answer)
 	case answeredIt:
 		page.makeAnswer(answer)
 	case agreeing:
@@ -280,7 +285,13 @@ func (page *sessionPage) rebuild() {
 	case stopped, finished, keptIt:
 		page.makeResult(answer, stands)
 	}
-	page.settleScroll(fmt.Sprintf("%s/%d/%d/%s", answer.ID, len(answer.Turns), stands, about), offset)
+	shown := fmt.Sprintf("%s/%d/%d/%s", answer.ID, len(answer.Turns), stands, about)
+	if stands.waits() {
+		page.waited = true
+		page.follow(shown, offset, reading && strings.HasPrefix(page.shown, answer.ID+"/"))
+		return
+	}
+	page.settleScroll(shown, offset)
 }
 
 // settleScroll begins a new screen from its top, and keeps the place on one
@@ -293,23 +304,51 @@ func (page *sessionPage) settleScroll(shown string, offset int) {
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 }
 
-// makeWaiting is the agent at it: what was asked, one line on how it goes,
-// and a way to stop it.
+// waits says a screen shows the agent at it: all that was said, to which more is
+// only added at its end.
+func (stage stage) waits() bool { return stage == thinking || stage == atWork || stage == checking }
+
+// atEnd says the last of what is read is in sight.
+func (page *sessionPage) atEnd() bool {
+	offset := page.scroll.Offset()
+	page.scroll.ScrollBy(toTheEnd)
+	end := page.scroll.Offset()
+	page.scroll.ScrollBy(offset - end)
+	return end-offset <= int(4*page.app.kit.Factor())
+}
+
+// follow keeps the end in sight as more is said, unless the user has scrolled
+// up to read: then what they read stays where it is.
+func (page *sessionPage) follow(shown string, offset int, reading bool) {
+	page.shown, page.top = shown, 0
+	if reading {
+		page.scroll.ScrollBy(offset - page.scroll.Offset())
+		return
+	}
+	page.scroll.ScrollBy(toTheEnd)
+}
+
+// inALine cuts how it goes to one line, so nothing moves as it changes. The time
+// at its end stays.
+func (page *sessionPage) inALine(progress string) string {
+	app := page.app
+	room := int(page.room() - 60*app.kit.Factor()) // its icon, and the gaps
+	at := strings.LastIndex(progress, "… ")
+	if at < 0 {
+		return app.cutTo(progress, room)
+	}
+	return strings.TrimSuffix(app.cutTo(progress[:at], room-app.widthOf(progress[at:])), "…") + progress[at:]
+}
+
+// makeWaiting is the agent at it: what was said is over it, and at the foot is
+// one line on how it goes, and a way to stop it.
 func (page *sessionPage) makeWaiting(answer *question.Answer, stands stage) {
 	app, theme := page.app, page.app.palette
 	if stands == thinking {
 		page.addYou(answer.Last().Asked, answer.Last().When)
-	} else {
-		page.large(app.board.Find(answer.Job()).Title)
 	}
-	holder := app.wrapped(app.kit, app.sessionProgress(answer), theme.Agent, &page.inside)
-	page.progress, _ = holder.Children()[0].(*widget.Text)
-	page.content.AddChild(holder)
-	if made := app.build(answer.Job()); stands == atWork && made != nil {
-		if last := made.LastSaid(); last != "" {
-			page.content.AddChild(app.markdown(last, &page.inside)...)
-		}
-	}
+	page.progress = widget.NewText(widget.TextOpts.Text(page.inALine(app.sessionProgress(answer)), app.kit.TextFace(), theme.Agent))
+	page.foot.AddChild(app.ends(app.icon(markWorking, theme.Agent), page.progress, app.column(0, app.kit.InsetsSimple(0))))
 	label, tip := "Stop", "What is done stays"
 	if stands == checking {
 		label, tip = "Skip the check", "It compares the work with what you decided. You can check it later"
@@ -1108,10 +1147,7 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	if stands == answeredIt {
 		// The same as a right click on a section gives.
 		var sections []menu.Item
-		index := len(answer.Turns) - 1
-		for index > 0 && answer.Turns[index].Work {
-			index--
-		}
+		index := answeredTurn(answer)
 		for place := range answer.Turns[index].Sections {
 			path := []int{index, place}
 			section := answer.Section(path...)

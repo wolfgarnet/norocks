@@ -841,13 +841,31 @@ the agent's and what waits.
 - **The steps are one card,** "4 steps". What was planned again since is told in a line.
 - **"Decided here"** at the right has the session's questions and choices, those that
   wait first, and goes to them in the conversation: the card opens, and is marked in
-  both places until something else is clicked. One that waits is asked about now.
+  both places until something else is clicked. One that waits is asked about now,
+  whatever the session was showing, and before what it means is agreed on.
   Clicked again, it closes. "All cards" is at its end. Without
   room for the list, both are under More.
 - **"Keep as a card"** shows on a part of an answer under the mouse. It goes to the
   spec, and is then a card there and in the answer, "in the spec".
 - **The agent's notes** are read as text.
 - The page with every card stays, for the whole spec at once and how cards relate.
+
+### One session, one piece of work
+Asked for after a suggestion for the next piece of work took the place of a plan
+already accepted.
+- **Whose it is, the user says** (`dividing.go`). When there is a plan and the agent
+  takes what is asked for to be something else (`"separate"` in its reply), the
+  session asks "Is this part of the same work?". Until then nothing in the plan
+  changes, also over a restart.
+- **Its own piece of work** gets a session of its own, with what the agent planned.
+  The two lead to each other, and the agent is told of the first.
+- **Part of this one** has the agent plan the two as one.
+- **Work begun can't take in more,** so what is asked for after it gets a session of
+  its own without asking.
+- **A plan replaced is kept** where it was, when a step of it is gone or says
+  something else. Brought back, it changes places with the newer one.
+- **An ID is given once,** also after the app was closed: the conversation points to
+  cards by them.
 
 ### Phase 20, proposed: small movements
 Each under a fifth of a second, none to wait for:
@@ -940,4 +958,10 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: phase 18 built, with zooming, which was asked for with it.
 - 2026-12-29: the cards in the conversation proposed, before the movements, which
   will move them.
-- 2026-12-29: phase 19 built.
+- 2026-12-29: phase 19 built. What waits is reached from every screen of a session,
+  and what one was led to stands out.
+- 2026-12-29: one session is one piece of work, and a plan replaced is kept.
+- 2026-12-29: while the agent works, what it says is added at the end and followed,
+  and how it goes is one line at the foot, so nothing jumps.
+- 2026-12-29: a session opens at its work when that is what came last, also after
+  the app was closed.

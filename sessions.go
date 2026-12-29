@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -24,6 +25,8 @@ const (
 	noReply
 	// answeredIt shows an answer.
 	answeredIt
+	// dividing asks whether what was asked for is part of the work there is.
+	dividing
 	// agreeing shows what the agent takes the work to mean, before anything
 	// rests on it, and unbegun is a spec or a plan with nothing in it yet.
 	agreeing
@@ -53,11 +56,13 @@ func (app *app) stage(answer *question.Answer) stage {
 	switch {
 	case app.answering[answer.ID] != nil:
 		return thinking
+	case answer.Held != nil:
+		return dividing
 	case answer.Waiting():
 		return noReply
 	}
 	job := answer.Job()
-	if app.board.Find(job) == nil || !answer.Last().Work && !app.session.onWork {
+	if app.board.Find(job) == nil || !answer.Last().Work && answer.Last().Led == "" && !app.onWork(answer) {
 		return answeredIt
 	}
 	made := app.build(job)
@@ -85,10 +90,34 @@ func (app *app) stage(answer *question.Answer) stage {
 	return finished
 }
 
+// onWork says a session is at its work rather than at an answer given beside it:
+// as chosen in the one on show, and otherwise by which of them came last.
+func (app *app) onWork(answer *question.Answer) bool {
+	if app.page == onHome || app.session.current != answer.ID {
+		return app.workLast(answer)
+	}
+	return app.session.onWork
+}
+
+// workLast says something came of a session's work, not kept yet, after what was
+// last asked in it.
+func (app *app) workLast(answer *question.Answer) bool {
+	made := app.build(answer.Job())
+	if made == nil || kept(made) {
+		return false
+	}
+	last := made.Started
+	if count := len(made.Log); count > 0 {
+		last = made.Log[count-1].When
+	}
+	return last.After(answer.Last().When)
+}
+
 // planStage is where work stands before it is begun.
 func (app *app) planStage(job string) stage {
 	found, steps := app.board.Find(job), len(app.board.Steps(job))
-	if found.Meaning != "" && !found.Agreed && (steps == 0 || len(app.board.Undecided(job)) > 0) {
+	asked := slices.ContainsFunc(app.board.Undecided(job), func(each *part.Part) bool { return each.ID == app.session.asksFirst })
+	if !asked && found.Meaning != "" && !found.Agreed && (steps == 0 || len(app.board.Undecided(job)) > 0) {
 		return agreeing // a plan with nothing to ask says it itself
 	}
 	if len(app.board.Undecided(job)) > 0 {
@@ -125,6 +154,8 @@ func (app *app) standing(answer *question.Answer) (string, standing) {
 		return "working", isWorking
 	case noReply:
 		return "got no reply", wantsYou
+	case dividing:
+		return "asks if this is the same work", wantsYou
 	case agreeing:
 		return "asks if it understood you", wantsYou
 	case deciding, needsYou, reviewing:
@@ -226,8 +257,12 @@ func (app *app) openSession(id string) {
 		return
 	}
 	app.session.spec = false
+	if app.session.current != id || app.page == onHome {
+		app.session.onWork = app.workLast(answer)
+	}
 	if app.session.current != id {
-		app.session.current, app.session.onWork, app.session.inFolder = id, false, false
+		app.session.current, app.session.inFolder = id, false
+		app.session.asksFirst, app.session.sought = "", ""
 	}
 	delete(app.unseen, id)
 	app.lookAt(answer.Job())
@@ -283,6 +318,17 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 		return
 	}
 	job := app.openJob(answer)
+	old := app.board.Keep(job) // before what is asked now is added to it
+	if job != "" && made.Separate && !turn.Same {
+		answer.Held = &question.Held{Title: cmp.Or(title, brief(turn.Asked, 60)), Meaning: made.Meaning, Large: made.Large, Parts: made.Work}
+		return
+	}
+	if job == "" && app.board.Find(answer.Job()) != nil {
+		// That work is begun: it can't take in more, and isn't to be hidden
+		// by what comes after it.
+		app.divide(answer, made)
+		return
+	}
 	if job == "" {
 		if title == "" {
 			title = answer.Title
@@ -291,6 +337,9 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 		answer.Jobs = append(answer.Jobs, job)
 	} else if found := app.board.Find(job); !strings.Contains(found.Body, turn.Asked) {
 		found.Body += "\n\n" + turn.Asked
+	}
+	if app.board.Loses(job, made.Work) {
+		turn.Before, turn.Newer = old, false
 	}
 	before := app.idsIn(job)
 	app.board.Replan(job, made.Work)
@@ -322,7 +371,12 @@ func (app *app) responseRequest(answer *question.Answer) agent.Request {
 	if answer.Goes.NoFolder {
 		told.Folder = ""
 	}
-	return prompt.Respond(told, answer, job)
+	after := ""
+	if first := app.answer(answer.From); first != nil && app.board.Find(first.Job()) != nil {
+		after = first.Job()
+		told.Parts = slices.Concat(told.Parts, []*part.Part{app.board.Find(after)}, app.board.In(after).Parts)
+	}
+	return prompt.Respond(told, answer, job, after)
 }
 
 // tellDecided sends what the user decided, for what follows from it.

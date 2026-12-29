@@ -243,3 +243,51 @@ func TestGoingToWhatWaitsAsksAboutIt(t *testing.T) {
 	press(t, app, app.session.content, "Yes, do that")
 	assert.NotEqual(t, second, app.session.deciding(answer))
 }
+
+// TestAnOpenQuestionIsAlwaysReached tries the list from each screen a session
+// can show while a question waits.
+func TestAnOpenQuestionIsAlwaysReached(t *testing.T) {
+	for _, name := range []string{"deciding", "agreeing", "asked something else", "opened again", "from before cards were kept"} {
+		t.Run(name, func(t *testing.T) {
+			app, _ := atHome(t, unclear)
+			writes(t, app, "Make it digital")
+			answer := app.answer(app.session.current)
+			second := app.board.Undecided(answer.Job())[1]
+			switch name {
+			case "agreeing":
+				app.board.Find(answer.Job()).Meaning = "Digits in place of hands"
+				app.refresh()
+				require.Equal(t, agreeing, current(app))
+			case "asked something else", "opened again", "from before cards were kept":
+				next(t, app, explained)
+				app.followUp(answer, "Why?")
+				until(t, app, "the answer", answered(app))
+				app.session.onWork = false
+				if name == "from before cards were kept" {
+					answer.Turns[0].Cards = nil
+				}
+				if name == "opened again" {
+					app.show(onHome)
+					app.session.current = ""
+					app.openSession(answer.ID)
+				}
+				app.refresh()
+				require.Equal(t, answeredIt, current(app))
+				wide(t, app)
+				require.NotNil(t, app.session.cards[second.ID], "it is in the conversation")
+				clicksOn(t, app, second.ID)
+				assert.NotNil(t, buttons(app.session.cards[second.ID])["Answer it"])
+			}
+			app.session.seek(second.ID)
+			wide(t, app)
+			require.Equal(t, deciding, current(app))
+			assert.Equal(t, second, app.session.deciding(answer))
+			assert.True(t, shows(app.session.content, "Claude suggests"))
+			press(t, app, app.session.content, "Yes, do that")
+			assert.Equal(t, part.Accepted, second.State)
+			if name == "agreeing" {
+				assert.Equal(t, agreeing, current(app), "that is still to be agreed on")
+			}
+		})
+	}
+}

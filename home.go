@@ -325,7 +325,7 @@ func (app *app) writing(editor *editor.Editor, send func(), spare int) *widget.C
 	theme := app.palette
 	box := app.column(4, app.kit.Insets(4, 8, 4, 8))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
+		return widgets.EdgedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
 	})
 	box.AddChild(editor)
 	nothing := func() *widget.Container { return app.column(0, app.kit.InsetsSimple(0)) }
@@ -341,6 +341,16 @@ func (app *app) lineColours(over bool) (color.Color, color.Color) {
 		return mix(theme.Accent, theme.Raised, 0.10), theme.Accent
 	}
 	return theme.Raised, theme.Raised
+}
+
+// markedImage is behind what the user was led to: plain to see among the rest.
+// Text on it is in the text's own colour, as the dim ones don't read there.
+func (app *app) markedImage(scale float64) *image.NineSlice {
+	return widgets.EdgedImage(app.markedFill(), app.palette.Accent, int(pieceRadius*scale), max(2, int(3*scale)))
+}
+
+func (app *app) markedFill() color.Color {
+	return mix(app.palette.Accent, app.palette.Raised, 0.28)
 }
 
 // makeEntry is a line to continue from: pressed anywhere, it opens.

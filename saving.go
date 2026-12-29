@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
@@ -28,7 +29,7 @@ type saving struct {
 func (app *app) collect() {
 	app.project.Description = app.describe.editor.GetText()
 	app.project.Parts = app.board.Parts
-	app.project.Unsent = app.board.Changed()
+	app.project.Unsent, app.project.LastPart = app.board.Changed(), app.board.Last()
 	app.project.Conclusions = app.talk.waiting()
 }
 
@@ -114,6 +115,14 @@ func (app *app) flush() error {
 func (app *app) use(opened *project.Project, saved []byte) {
 	app.project, app.saved = opened, saved
 	app.board = part.Restore(opened.Parts, opened.Unsent)
+	app.board.Used("part-" + strconv.Itoa(opened.LastPart))
+	for _, answer := range opened.Answers { // from before the last was kept
+		for _, turn := range answer.Turns {
+			for _, id := range turn.Cards {
+				app.board.Used(id)
+			}
+		}
+	}
 	app.hidden, app.failure = 0, ""
 	clear(app.failures)
 	clear(app.unanswered)

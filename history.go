@@ -35,6 +35,9 @@ type said struct {
 	turn int
 	// cards are the parts it brought.
 	cards []string
+	// about is a turn to tell what became of: it is work of its own now, or
+	// took the place of a plan that is kept.
+	about *question.Turn
 	// when is when the user said it; zero for not known.
 	when time.Time
 }
@@ -44,11 +47,12 @@ type said struct {
 func (app *app) history(answer *question.Answer, stands stage) []said {
 	turns := len(answer.Turns)
 	switch stands {
-	case thinking, noReply:
+	case thinking, noReply, dividing:
 		turns-- // the screen says what was asked
 	case answeredIt:
 		turns = answeredTurn(answer)
 	}
+	before := stands == thinking || stands == noReply || stands == dividing || stands == answeredIt
 	log := app.happenings(answer, stands)
 	var made []said
 	logUntil := func(when time.Time) {
@@ -58,13 +62,21 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 		}
 	}
 	adrift, last := app.adrift(answer), -1
+	if stands == deciding {
+		// The one asked about is large; the others wait their turn.
+		adrift = slices.DeleteFunc(adrift, func(id string) bool { return app.board.Find(id).Asks() })
+	}
+	planned := turns - 1
+	for planned > 0 && answer.Turns[planned].Led != "" {
+		planned-- // that is told elsewhere
+	}
 	for index := range turns {
 		turn := &answer.Turns[index]
 		if !turn.When.IsZero() {
 			logUntil(turn.When)
 		}
 		made = append(made, said{you: turn.Asked, turn: -1, when: turn.When})
-		planning := index == turns-1 && app.build(answer.Job()) == nil && stands != thinking && stands != noReply && stands != answeredIt
+		planning := index == planned && app.build(answer.Job()) == nil && !before
 		switch {
 		case len(turn.Sections) > 0:
 			made = append(made, said{turn: index})
@@ -76,11 +88,14 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 			last = len(made)
 			made = append(made, said{text: plan, turn: -1, cards: turn.Cards})
 		}
+		if turn.Led != "" || turn.Before != nil && app.build(answer.Job()) == nil {
+			made = append(made, said{turn: -1, about: turn})
+		}
 	}
 	if last >= 0 {
 		made[last].cards = slices.Concat(made[last].cards, adrift)
 	}
-	if stands == thinking || stands == noReply || stands == answeredIt {
+	if before {
 		if len(answer.Turns) > turns && !answer.Turns[turns].When.IsZero() {
 			logUntil(answer.Turns[turns].When)
 			return made
@@ -96,7 +111,7 @@ func (app *app) adrift(answer *question.Answer) []string {
 	var made []string
 	for _, each := range app.decidedHere(answer) {
 		known := slices.ContainsFunc(answer.Turns, func(turn question.Turn) bool { return slices.Contains(turn.Cards, each.ID) })
-		if !known && !isReview(each) && !each.Asks() {
+		if !known && !isReview(each) {
 			made = append(made, each.ID)
 		}
 	}
@@ -107,7 +122,7 @@ func (app *app) adrift(answer *question.Answer) []string {
 // led to is gone.
 func answeredTurn(answer *question.Answer) int {
 	index := len(answer.Turns) - 1
-	for index > 0 && answer.Turns[index].Work {
+	for index > 0 && (answer.Turns[index].Work || answer.Turns[index].Led != "") {
 		index--
 	}
 	return index
@@ -161,7 +176,7 @@ func (app *app) logOf(answer *question.Answer, stands stage) []build.Entry {
 // last the agent said since it was spoken to, or else what went wrong.
 func withoutShown(entries []build.Entry, stands stage) []build.Entry {
 	switch stands {
-	case atWork, stopped, finished, keptIt:
+	case stopped, finished, keptIt:
 	default:
 		return entries
 	}
@@ -171,7 +186,7 @@ func withoutShown(entries []build.Entry, stands stage) []build.Entry {
 			return slices.Delete(entries, index, index+1)
 		}
 	}
-	if stands != atWork && last >= 0 && entries[last].Kind == build.Problem {
+	if last >= 0 && entries[last].Kind == build.Problem {
 		return entries[:last]
 	}
 	return entries
@@ -181,6 +196,9 @@ func withoutShown(entries []build.Entry, stands stage) []build.Entry {
 func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 	app := page.app
 	all := app.history(answer, stands)
+	if first := app.answer(answer.From); first != nil {
+		page.offers(page.content, app.small.FlatButton("← Asked for in: "+brief(first.Title, 60), "Shows that session", func() { app.openSession(first.ID) }))
+	}
 	if page.historyOf != answer.ID {
 		page.historyOf, page.historyFrom = answer.ID, max(0, len(all)-historyShown)
 	}
@@ -205,6 +223,10 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 		if theirs == nil {
 			theirs = page.addTheirs()
 		}
+		if each.about != nil {
+			page.addBecame(theirs, answer, each.about)
+			continue
+		}
 		if each.turn < 0 {
 			if each.text != "" {
 				theirs.AddChild(app.markdown(each.text, &page.theirs)...)
@@ -218,6 +240,9 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 			path := []int{each.turn, place}
 			page.addSection(theirs, &page.theirs, answer, answer.Section(path...), path)
 		}
+	}
+	if stands.waits() {
+		return // what is said next goes right on
 	}
 	page.begins = app.column(0, app.kit.Insets(0, 0, 8, 8))
 	line := widget.NewContainer(widget.ContainerOpts.WidgetOpts(
@@ -252,7 +277,7 @@ func (page *sessionPage) addTheirs() *widget.Container {
 	app, theme := page.app, page.app.palette
 	card := app.column(8, app.kit.Insets(20, 20, 12, 12))
 	app.kit.Background(card, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
+		return widgets.EdgedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
 	})
 	card.AddChild(app.ends(app.icon(markClaude, theme.Agent), app.wrapped(app.strong, "Claude", theme.Agent, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
 	holder := app.column(0, app.kit.Insets(0, theirsRest, 0, 0))

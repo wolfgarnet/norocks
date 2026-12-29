@@ -289,8 +289,12 @@ func TestWorkFromAskingToKeeping(t *testing.T) {
 	next(t, app, settled)
 	writes(t, app, "Now make it ring")
 	assert.Equal(t, planned, current(app))
-	assert.NotEqual(t, job, app.answer(app.session.current).Job(), "new work")
-	assert.Len(t, app.answer(app.session.current).Jobs, 2)
+	later := app.answer(app.session.current)
+	assert.NotEqual(t, job, later.Job(), "new work")
+	assert.NotEmpty(t, later.From, "in a session of its own")
+	assert.Equal(t, []string{job}, app.answer(later.From).Jobs)
+	app.openSession(later.From)
+	assert.Equal(t, keptIt, current(app), "the first is as it was")
 }
 
 func TestWhatIsKeptIsOnlyAmongAll(t *testing.T) {

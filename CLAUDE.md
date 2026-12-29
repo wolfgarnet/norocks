@@ -25,6 +25,8 @@ app.go       the window: steps, pages, sending, the reply arriving
 home.go      the Start screen, and the frame of the calm screens
 session.go   the screen of something asked: the one thing it has come to
 history.go   all that was said in a session, above that
+dividing.go  one session, one piece of work: asking whose something is, and the
+             plan before another took its place
 incards.go   the cards in the conversation, and what was decided at the right
 specscreen.go the spec, the iterations and a plan on that screen, a card at a time
 sessions.go  where a session stands, the list of them, its work and check
@@ -102,6 +104,8 @@ docs/        living specs
   for outside the spec (`part.Jobs`), a plan or the review of a build
   (`part.Review`).
   Look at one with `board.In(scope)`; change through the whole board.
+- One session is one piece of work. What may be another is the user's to say
+  (`Answer.Held`), and a plan replaced is kept (`Turn.Before`).
 - A change to the board goes through `app.change`, so it can be undone.
 
 ## Data

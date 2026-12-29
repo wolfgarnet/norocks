@@ -768,10 +768,11 @@ func (page *questionsPage) addTurn(answer *question.Answer, index int) {
 	for place := range turn.Sections {
 		page.cards.AddChild(page.makeSection(answer, []int{index, place}))
 	}
-	if turn.Work {
+	became := turn.Work || turn.Led != "" || answer.Held != nil && index == len(answer.Turns)-1
+	if became {
 		page.cards.AddChild(app.flow(&page.bar, app.button("It became something to do", "Shows where it stands", theme.Button, theme.Text, func() { app.openSession(answer.ID) })))
 	}
-	if len(turn.Sections) > 0 || turn.Work {
+	if len(turn.Sections) > 0 || became {
 		return
 	}
 

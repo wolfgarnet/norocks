@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 17
+const version = 18
 
 const fileName = "project.json"
 
@@ -52,6 +52,8 @@ type Project struct {
 	Created time.Time    `json:"created"`
 	Changed time.Time    `json:"changed"`
 	Parts   []*part.Part `json:"parts"`
+	// LastPart is the number of the last ID a part was given.
+	LastPart int `json:"last_part,omitempty"`
 	// Unsent are the parts changed since the last round.
 	Unsent []string `json:"unsent,omitempty"`
 	// Folder is where the agent may read the application's files; "" for

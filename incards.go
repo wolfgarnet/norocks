@@ -9,6 +9,7 @@ import (
 	stdimage "image"
 	"image/color"
 
+	"github.com/ebitenui/ebitenui/event"
 	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/input"
 	"github.com/ebitenui/ebitenui/widget"
@@ -101,7 +102,7 @@ func (page *sessionPage) changes(shown *part.Part) func(id string) error {
 	again := app.board.Reopen
 	switch {
 	case shown.Scope == part.Review(job) && (stands == reviewing || stands == changing):
-	case shown.Scope == job && app.build(job) == nil && stands != thinking && stands != noReply:
+	case shown.Scope == job && app.build(job) == nil && stands != thinking && stands != noReply && stands != dividing:
 		if stands != deciding && stands != telling {
 			again = app.board.Rethink
 		}
@@ -153,6 +154,10 @@ func (page *sessionPage) addCard(onto *widget.Container, inside *slot, shown *pa
 	if !page.opened[shown.ID] {
 		return
 	}
+	dim := color.Color(theme.Dim)
+	if page.sought == shown.ID {
+		dim = theme.Text
+	}
 	say := func(text string, ink color.Color) {
 		if text != "" {
 			box.AddChild(app.wrapped(app.kit, text, ink, &page.within))
@@ -160,9 +165,9 @@ func (page *sessionPage) addCard(onto *widget.Container, inside *slot, shown *pa
 	}
 	say(shown.Body, theme.Text)
 	say(shown.Why, theme.Text)
-	say(shown.Affects, theme.Dim)
+	say(shown.Affects, dim)
 	if len(shown.Choices) > 0 {
-		say("The choices: "+strings.Join(shown.Choices, ", "), theme.Dim)
+		say("The choices: "+strings.Join(shown.Choices, ", "), dim)
 	}
 	for _, each := range shown.Concluded {
 		say("You concluded: "+each, theme.Text)
@@ -174,12 +179,16 @@ func (page *sessionPage) addCard(onto *widget.Container, inside *slot, shown *pa
 			page.settle("Reopen", func() error { return again(shown.ID) })
 		}))
 	} else if shown.Scope != "" && shown.Settled() && app.build(shown.Scope) != nil {
-		say("The work rests on it. To have it otherwise now, say so below.", theme.Dim)
+		say("The work rests on it. To have it otherwise now, say so below.", dim)
 	}
-	if shown.Asks() && shown.Scope == "" {
+	switch {
+	case !shown.Asks():
+	case shown.Scope == "":
 		buttons = append(buttons, page.other("Settle it", "Shows it in the spec", func() { app.goToPart(shown.ID) }))
+	case page.canAsk(shown):
+		buttons = append(buttons, page.main("Answer it", "Asks you about it now", func() { page.askNow(shown.ID) }))
 	}
-	buttons = append(buttons, app.kit.FlatButton(app.talkLabel(partTopic(shown.ID), shown.Thread), "A conversation about this alone. A double click does the same", func() { app.talk.open(partTopic(shown.ID)) }))
+	buttons = append(buttons, page.other(app.talkLabel(partTopic(shown.ID), shown.Thread), "A conversation about this alone. A double click does the same", func() { app.talk.open(partTopic(shown.ID)) }))
 	box.AddChild(app.flow(&page.within, buttons...))
 }
 
@@ -204,15 +213,25 @@ func (page *sessionPage) cardBox(onto *widget.Container, key string, mark glyph,
 	app, theme := page.app, page.app.palette
 	box := app.column(8, app.kit.Insets(12, 12, 8, 8))
 	app.lightsUp(box, func(over bool) (color.Color, color.Color) {
-		if over || page.sought == key {
+		if over {
 			return app.lineColours(true)
 		}
 		return theme.Background, theme.Border
 	})
-	small := widget.NewText(widget.TextOpts.Text(state, app.small.TextFace(), ink))
-	box.AddChild(app.ends(app.icon(mark, ink), app.wrapped(app.kit, line, theme.Text, &page.lines), small))
-	box.GetWidget().MouseButtonClickedEvent.AddHandler(func(event any) {
-		click, ok := event.(*widget.WidgetMouseButtonClickedEventArgs)
+	stateInk := ink
+	if page.sought == key {
+		stateInk = theme.Text
+		app.kit.Background(box, app.markedImage)
+		box.GetWidget().CursorEnterEvent, box.GetWidget().CursorExitEvent = &event.Event{}, &event.Event{} // it stays so under the mouse
+	}
+	small := widget.NewText(widget.TextOpts.Text(state, app.small.TextFace(), stateInk))
+	kit := app.kit
+	if page.sought == key {
+		kit = app.strong
+	}
+	box.AddChild(app.ends(app.icon(mark, ink), app.wrapped(kit, line, theme.Text, &page.lines), small))
+	box.GetWidget().MouseButtonClickedEvent.AddHandler(func(fired any) {
+		click, ok := fired.(*widget.WidgetMouseButtonClickedEventArgs)
 		if !ok || click.Button != ebiten.MouseButtonLeft || app.talk.isOpen() ||
 			takesPress(box, box.GetWidget().Rect.Min.Add(stdimage.Pt(click.OffsetX, click.OffsetY))) {
 			return
@@ -229,7 +248,7 @@ func (app *app) lightsUp(target *widget.Container, colours func(over bool) (colo
 	background := func(over bool) func(scale float64) *image.NineSlice {
 		return func(scale float64) *image.NineSlice {
 			fill, edge := colours(over)
-			return widgets.RoundedImage(fill, edge, int(pieceRadius*scale), max(1, int(scale)))
+			return widgets.EdgedImage(fill, edge, int(pieceRadius*scale), max(1, int(scale)))
 		}
 	}
 	app.kit.Background(target, background(false))
@@ -288,17 +307,43 @@ func (app *app) decidedHere(answer *question.Answer) []*part.Part {
 	return append(waits, settled...)
 }
 
+// canAsk says a card of the session can be asked about now: the agent isn't at
+// something that comes first.
+func (page *sessionPage) canAsk(shown *part.Part) bool {
+	app := page.app
+	answer := app.answer(page.current)
+	if answer == nil || !shown.Asks() || shown.Kind == part.Risk && !isReview(shown) || shown.Kind == part.Step {
+		return false
+	}
+	job, stands := answer.Job(), app.stage(answer)
+	if shown.Scope == part.Review(job) {
+		return stands == reviewing || stands == answeredIt && !app.building(job)
+	}
+	return shown.Scope == job && app.build(job) == nil && stands != thinking && stands != noReply && stands != dividing
+}
+
+// askNow asks about a card at once, whatever the session was showing.
+func (page *sessionPage) askNow(id string) {
+	page.onWork, page.asksFirst = true, id
+	page.sought, page.shown = "", "" // the screen begins from what is asked
+	page.app.refresh()
+}
+
 // seek goes to a card in the conversation, opens it and marks it. One that
 // waits is asked about now. Sought again, it closes.
 func (page *sessionPage) seek(id string) {
 	page.unmarkSoon = 0
+	if found := page.app.board.Find(id); found != nil && page.canAsk(found) {
+		page.askNow(id)
+		return
+	}
 	if page.sought == id {
 		page.sought = ""
 		delete(page.opened, id)
 		page.app.refresh()
 		return
 	}
-	page.opened[id], page.asksFirst = true, id
+	page.opened[id] = true
 	if page.cards[id] == nil {
 		page.historyFrom = 0 // it may be further back than what shows
 	}
@@ -334,6 +379,7 @@ func (page *sessionPage) pollSeek() {
 	}
 	box := page.cards[page.sought]
 	if box == nil {
+		page.app.window.Notices.Notify("It is asked about once Claude is done with this")
 		page.toNow()
 		return
 	}
