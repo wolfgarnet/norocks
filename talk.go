@@ -455,6 +455,9 @@ func (talk *talkWindow) renew() {
 	if about.body() != "" {
 		talk.bubble(about.body(), mix(theme.Raised, theme.Background, 0.5), theme.Dim, false)
 	}
+	if about.part != nil && about.part.Proposal != nil {
+		talk.bubble(changeText(about.part), mix(theme.Agent, theme.Background, 0.12), theme.Text, false)
+	}
 	run := app.talks[talk.key]
 	failure, failed := talk.failures[talk.key]
 	if len(about.thread()) == 0 && run == nil && !failed {
@@ -493,6 +496,24 @@ func (talk *talkWindow) renew() {
 		return
 	}
 	talk.makeFooter(about, run != nil)
+}
+
+// changeText is what a choice about a change is between, to have in sight while
+// it is talked over.
+func changeText(shown *part.Part) string {
+	var out strings.Builder
+	before := "It says now"
+	if shown.Decided() {
+		before = "You decided"
+	}
+	fmt.Fprintf(&out, "**%s:** %s\n\n", before, decided(shown))
+	if version := shown.Proposal.Version; version != nil {
+		fmt.Fprintf(&out, "**The change:** %s\n\n%s", version.Title, version.Body)
+	}
+	for _, piece := range shown.Proposal.Pieces {
+		fmt.Fprintf(&out, "- %s\n", piece.Title)
+	}
+	return strings.TrimSpace(out.String())
 }
 
 // said is a bubble of the user's own.
@@ -535,9 +556,34 @@ func (talk *talkWindow) makeFooter(about topic, running bool) {
 	}
 	buttons = append(buttons, app.button("Close, change nothing", "Escape. The conversation is kept", theme.Button, theme.Text, talk.close))
 	talk.footer.AddChild(app.flow(&talk.width, buttons...))
+	if about.part != nil && about.part.Proposal != nil {
+		talk.addAnswers(about.part)
+	}
 	if concludes {
 		talk.footer.AddChild(app.wrapped(app.small, "With a conclusion, you choose what happens to the "+about.noun()+" afterwards.", theme.Dim, &talk.width))
 	}
+}
+
+// addAnswers has a change settled from the conversation about it.
+func (talk *talkWindow) addAnswers(shown *part.Part) {
+	app, theme := talk.app, talk.app.palette
+	settle := func(name string, make func() error) func() {
+		return func() {
+			if err := app.change(name, make); err != nil {
+				talk.say(sentence(err.Error()))
+				return
+			}
+			talk.close()
+		}
+	}
+	yes, no := changeAnswers(shown)
+	talk.footer.AddChild(
+		app.wrapped(app.strong, "Or decide now", theme.Strong, &talk.width),
+		app.flow(&talk.width,
+			app.button(yes, "Takes the change, and closes this", theme.Button, theme.Text, settle("Use the change", func() error { return app.useChange(shown) })),
+			app.button(no, "Turns the change down, and closes this. Claude is told", theme.Button, theme.Text, settle("Refuse the change", func() error { return app.board.Refuse(shown.ID) })),
+		),
+	)
 }
 
 // noun is what the user knows it as.
@@ -601,6 +647,11 @@ func (talk *talkWindow) makeConclusion(about topic, conclusion string) {
 	if about.part != nil && about.part.Allows(part.Answer) {
 		take("Use it as my answer", "Settles the question", func(title string, body string) error {
 			return app.change("Answer", func() error { return app.board.Answer(about.part.ID, strings.TrimSpace(title+"\n"+body)) })
+		})
+	}
+	if about.part != nil && about.part.Proposal != nil && insteadIn(about.part) {
+		take("I want this instead", "Neither the change nor what there was: this is what you decide", func(title string, body string) error {
+			return app.change("Answer", func() error { return app.inWords(about.part, strings.TrimSpace(title+"\n"+body)) })
 		})
 	}
 	if about.part == nil || about.part.Proposal == nil {

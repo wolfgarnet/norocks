@@ -33,6 +33,9 @@ func (app *app) bubble(room float64, value string, fill color.Color, ink color.C
 		length, _ := text.Measure(line, *app.kit.TextFace(), 0)
 		widest = max(widest, length)
 	}
+	if !mine && hasTable(value) {
+		widest = room
+	}
 	// A little over, as a text wraps when it just fits.
 	width := min(widest+(bubbleRoom+10)*factor, room*bubbleShare)
 	rest := max(0, (room-width)/factor)

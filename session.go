@@ -726,9 +726,7 @@ func (page *sessionPage) makeAsking(asks posed) {
 	if asks.beside != nil {
 		choices = append(choices, asks.beside)
 	}
-	if len(choices) > 0 {
-		page.offers(page.content, choices...)
-	}
+	page.offers(page.content, append(choices, page.discuss(shown))...)
 	page.write(shown.ID, asks.hint)
 }
 
@@ -744,36 +742,81 @@ func (page *sessionPage) addNotes(job string) {
 	}
 }
 
-// makeProposal asks about a change to something settled or said before.
+// whatDiffers is asked for the user, who chooses between two things.
+const whatDiffers = "What is the difference between the two, and what follows from each?"
+
+// makeProposal asks about a change to something settled or said before: what
+// there is beside what it would be, or in finished work has become.
 func (page *sessionPage) makeProposal(shown *part.Part, stands stage) {
 	app, theme := page.app, page.app.palette
 	defer page.talksFrom(len(page.content.Children()), shown)
-	lead, yes := "Claude suggests a change to: ", "Use it"
+	lead, instead := "Claude suggests a change", "Claude suggests instead"
 	if stands == reviewing {
-		lead, yes = "Changed in the work, from: ", "Good"
+		lead, instead = "Changed in the work", "It is now"
 	}
-	page.say(lead+shown.Title, theme.Dim)
+	before := "It says now"
+	if shown.Decided() {
+		before = "You decided"
+	}
+	page.lead(lead, false)
+	page.say(before, theme.Dim)
+	page.say(decided(shown), theme.Text)
+	page.say(instead, theme.Dim)
 	if version := shown.Proposal.Version; version != nil {
 		page.large(version.Title)
-		for _, text := range []string{version.Body, version.Why} {
-			if text != "" {
-				page.say(text, theme.Text)
+		for _, each := range []string{version.Body, version.Why, version.Affects} {
+			if each != "" {
+				page.say(each, theme.Text)
 			}
 		}
 	}
 	for _, piece := range shown.Proposal.Pieces {
 		page.say("- "+piece.Title, theme.Strong)
 	}
+	app.addWaiting(page.content, partTopic(shown.ID), &page.inside)
+	yes, no := changeAnswers(shown)
 	page.offers(page.foot, page.main(yes, "", func() {
-		page.settle("Use the change", func() error {
-			if err := app.board.Use(shown.ID); err != nil || shown.Replaced() || !shown.Acceptable() {
-				return err
-			}
-			return app.board.Accept(shown.ID)
-		})
-	}), page.other("No, as it was", "The agent is told", func() {
+		page.settle("Use the change", func() error { return app.useChange(shown) })
+	}), page.other(no, "Claude is told", func() {
 		page.settle("Refuse the change", func() error { return app.board.Refuse(shown.ID) })
-	}))
+	}), page.other("Explain the difference", "Opens a conversation about it. Nothing is decided", func() {
+		app.talk.begin(partTopic(shown.ID), whatDiffers)
+	}), page.discuss(shown))
+	if insteadIn(shown) {
+		page.write(shown.ID, "Or say what you want instead")
+	}
+}
+
+// changeAnswers are what yes and no to a change are called.
+func changeAnswers(shown *part.Part) (string, string) {
+	yes, no := "Use it", "No, as it was"
+	if isReview(shown) {
+		yes = "Good, keep it"
+	}
+	if shown.Decided() {
+		no = "No, as I decided"
+	}
+	return yes, no
+}
+
+// useChange takes a change, which settles what it is to.
+func (app *app) useChange(shown *part.Part) error {
+	if err := app.board.Use(shown.ID); err != nil || shown.Replaced() || !shown.Acceptable() {
+		return err
+	}
+	return app.board.Accept(shown.ID)
+}
+
+// discuss opens the conversation about what is asked.
+func (page *sessionPage) discuss(shown *part.Part) *widget.Button {
+	app := page.app
+	return app.kit.FlatButton(app.talkLabel(partTopic(shown.ID), shown.Thread), "Ask about it, or talk it over. Nothing is decided by it", func() { app.talk.open(partTopic(shown.ID)) })
+}
+
+// insteadIn says the user can say in their own words what is to be instead of
+// a change. What only tells of something in a plan has no place for them.
+func insteadIn(shown *part.Part) bool {
+	return shown.Kind != part.Note && (shown.Kind != part.Risk || isReview(shown) || shown.Scope == "")
 }
 
 // settle settles what is asked, and shows what comes next.
@@ -1119,9 +1162,6 @@ func (page *sessionPage) submit() {
 		app.followUp(answer, text)
 	case deciding, reviewing:
 		shown := page.deciding(answer)
-		if shown.Proposal != nil {
-			return
-		}
 		page.editor.SetText("")
 		page.settle("Answer", func() error { return app.inWords(shown, text) })
 		return
@@ -1146,6 +1186,20 @@ func (page *sessionPage) submit() {
 
 // inWords settles a card with what the user wrote.
 func (app *app) inWords(shown *part.Part, text string) error {
+	if shown.Proposal != nil {
+		// Neither the change nor what there was, but this.
+		if err := app.board.Refuse(shown.ID); err != nil {
+			return err
+		}
+		if shown.State != part.Open {
+			if err := app.board.Reopen(shown.ID); err != nil {
+				return err
+			}
+		}
+		if shown.Allows(part.Edit) {
+			return app.board.Edit(shown.ID, text)
+		}
+	}
 	switch shown.Kind {
 	case part.Question:
 		return app.board.Answer(shown.ID, text)

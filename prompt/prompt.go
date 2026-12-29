@@ -135,6 +135,8 @@ type told struct {
 	Concluded []string `json:"concluded_by_the_product_manager,omitempty"`
 	// Unlinked are the parts they said it doesn't relate to.
 	Unlinked []string `json:"links_removed_by_the_product_manager,omitempty"`
+	// Proposal is a change they haven't said yes or no to.
+	Proposal *part.Proposal `json:"change_waiting_for_their_yes_or_no,omitempty"`
 }
 
 // states say what a part's state means to the agent.
@@ -157,7 +159,7 @@ func (project Project) write() string {
 			ID: each.ID, Version: each.Version(), Kind: each.Kind, State: states[each.State], Outcome: each.Outcome,
 			Built:   slices.Contains(project.Built, each.ID),
 			Meaning: each.Meaning, Agreed: each.Agreed,
-			Belongs: belongs(each.Scope), Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded, Unlinked: each.Unlinked,
+			Belongs: belongs(each.Scope), Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded, Unlinked: each.Unlinked, Proposal: each.Proposal,
 		})
 	}
 	data, err := json.MarshalIndent(struct {
@@ -221,7 +223,13 @@ func belongs(scope string) string {
 
 // about begins a request on one part.
 func about(project Project, id string) string {
-	return project.write() + "\nThis is only about the part with the id " + id + ". The rest is there for context.\n"
+	made := project.write() + "\nThis is only about the part with the id " + id + ". The rest is there for context.\n"
+	for _, each := range project.Parts {
+		if each.ID == id && each.Proposal != nil {
+			made += "A change to it waits for the product manager: they choose between the part as it stands, with its outcome, and the change. What they say is most likely about that choice. When they ask, say plainly what differs for those who use the application, and what follows from each.\n"
+		}
+	}
+	return made
 }
 
 // Explain asks something about a part. Nothing may come of it but words.

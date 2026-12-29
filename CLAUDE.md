@@ -61,6 +61,7 @@ keys.go      keys, menus and the help page's text
 pieces.go    wrapped text, flows, buttons, pills, editors
 zoom.go      the sizes of text, the pages and the dialogs resized
 prose.go     text to read, with bold and code within a line
+table.go     a table in a text, its columns wrapped each by itself
 marks.go     the icons beside text, drawn
 motion.go    what is new comes in, the dots beat, what was settled lights up
 theme.go     the light and dark themes, a colour for each kind of part

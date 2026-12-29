@@ -221,8 +221,9 @@ func (part *Part) Settled() bool {
 	if part.Proposal != nil {
 		return false
 	}
-	if part.Kind == Note {
-		return true
-	}
-	return part.State != Open && part.State != Objected
+	return part.Kind == Note || part.Decided()
 }
+
+// Decided says the product manager has settled it, whatever change to it
+// waits for them since.
+func (part *Part) Decided() bool { return part.State != Open && part.State != Objected }

@@ -900,6 +900,17 @@ Asked for after phase 20: the commands and files behind each piece of work
 - **For an answer or a plan** it is what the agent read and searched for
   (`question.Turn.Did`), kept from now on.
 
+**A change to something settled** shows both sides: what the user decided, and what
+it would be, or in finished work has become. Beside yes and no they can have the
+difference explained, talk it over, or say what they want instead, in the box or as
+the conclusion of a conversation. The agent is told of the change there
+(`change_waiting_for_their_yes_or_no`). "Discuss…" is beside everything asked.
+Yes and no are in the conversation too, and what Claude suggests saying there is
+never a decision, as saying it decides nothing.
+
+**A table** in what Claude writes is drawn in columns, each cell wrapped in its own.
+Letters the font lacks (bars, rules, ✅) are shown as others that say the same.
+
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
 folder. Of two projects on one folder, the list tells the specs' titles too.
@@ -975,3 +986,5 @@ rounds and explanations at once; Claude only to begin with.
   the app was closed.
 - 2026-12-29: phase 20 built.
 - 2026-12-29: what the agent did is listed for each thing it was asked.
+- 2026-12-29: a change is shown beside what was decided, and can be talked over
+  and settled there. Tables are drawn as tables.

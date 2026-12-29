@@ -54,13 +54,32 @@ type inks struct {
 // proseMark is a mark in what Markdown is rendered to.
 var proseMark = regexp.MustCompile(`\[color=(#[0-9a-fA-F]{6})\]|\[/color\]`)
 
+// lacking are letters Inter doesn't have, which would show as a box each, and
+// what says the same.
+var lacking = strings.NewReplacer("│", "›", "─", "–", "☐", "[ ]", "☑", "[x]", "✅", "✓", "✔", "✓", "❌", "✗", "\ufe0f", "")
+
+// embolden has what isn't code in a heavier face.
+func (prose *prose) embolden(face *text.Face, ink color.Color) {
+	for _, line := range prose.lines {
+		for index := range line {
+			if line[index].face == prose.plain {
+				line[index].face, line[index].ink = face, ink
+			}
+		}
+	}
+}
+
 // newProse makes prose of rendered Markdown.
 func (kits *kits) newProse(rendered string, inks inks) *prose {
 	made := &prose{widget: widget.NewWidget(), plain: kits.kit.TextFace()}
 	var words []string
 	for line := range strings.SplitSeq(rendered, "\n") {
-		if bare := proseMark.ReplaceAllString(line, ""); bare != "" && strings.Trim(bare, "═") == "" {
+		bare := proseMark.ReplaceAllString(line, "")
+		if bare != "" && strings.Trim(bare, "═") == "" {
 			continue // a title stands out by its weight
+		}
+		if bare != "" && strings.Trim(bare, "─") == "" {
+			line = strings.Replace(line, bare, "·  ·  ·", 1)
 		}
 		pieces := kits.pieces(line, inks)
 		made.lines = append(made.lines, pieces)
@@ -81,7 +100,9 @@ func (kits *kits) pieces(line string, inks inks) []piece {
 	add := func(value string) {
 		if value != "" {
 			last := now[len(now)-1]
-			last.value = value
+			if last.value = value; last.face != kits.kit.MonoFace() {
+				last.value = lacking.Replace(value)
+			}
 			made = append(made, last)
 		}
 	}

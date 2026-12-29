@@ -172,9 +172,14 @@ func (app *app) markdown(source string, slot *slot) []widget.PreferredSizeLocate
 	var made []widget.PreferredSizeLocateableWidget
 	for _, block := range markdown.Blocks(source) {
 		if block.Kind == markdown.TextBlock {
-			made = append(made, app.holdProse(app.newProse(markdown.Render(block.Source, style), inks{
-				heading: colour(theme.Strong), code: colour(theme.Agent), plain: theme.Text,
-			}), slot))
+			inks := inks{heading: colour(theme.Strong), code: colour(theme.Agent), plain: theme.Text}
+			for _, each := range cutTables(block.Source) {
+				if each.cells != nil {
+					made = append(made, app.table(each.cells, style, inks, slot))
+					continue
+				}
+				made = append(made, app.holdProse(app.newProse(markdown.Render(each.text, style), inks), slot))
+			}
 			continue
 		}
 		face, shown := app.kit.MonoFace(), block.Source

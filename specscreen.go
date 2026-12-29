@@ -345,9 +345,6 @@ func (page *sessionPage) submitSpec(text string) {
 		}
 	case deciding:
 		shown := page.nextOpen()
-		if shown.Proposal != nil {
-			return
-		}
 		page.editor.SetText("")
 		page.settle("Answer", func() error { return app.inWords(shown, text) })
 	}
