@@ -293,8 +293,9 @@ can work on.
   asked for, and the app itself, is agreed on in a few words first.
 - [x] **Phase 17: What Claude goes by.** A quiet list at the right of the calm
   screens: what it is given, and what it looked at by itself.
-- [ ] **Phase 18: The look.** Colour, type, spacing, icons and small movements,
-  everywhere.
+- [ ] **Phase 18: The look.** Colour, type, spacing and icons, everywhere.
+  Proposed below.
+- [ ] **Phase 19: Small movements.** Proposed below.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -803,6 +804,68 @@ decided, what the agent will do, and what to mind. "Agree and start" begins the
 work at once. "Change" on a decision asks it again; the steps go with it, so
 nothing starts before the agent has planned anew (`part.Board.Rethink`).
 
+### Phases 18 and 19, proposed: the look
+The aim: calm at first sight, and at a glance clear what is the user's, what is
+the agent's and what waits. The chat is where it starts from.
+
+**Where it falls short today**
+- Headings differ from text in size or shade alone: no letters are heavier.
+- Marks (√, ×, ▼, ‹) are letters of the font, thin and uneven.
+- Seven colours, one a kind of card, meet the user on the calm screens too, where
+  the kind matters little.
+- Gaps are chosen place by place.
+
+**Colour says who and what, nothing else**
+- Purple is the user's: what they said, and the one button that goes on.
+- Teal is the agent's: its name, its work under way, what it asks.
+- Amber waits for the user, green is done, red may go wrong. Each comes with a word
+  or an icon, never alone.
+- The colours of the kinds stay on the page with every card.
+- Both themes, light and dark. Text keeps a contrast of at least 4.5 to 1, checked by
+  a test.
+
+**Type**
+- One family made for screens: Inter, free to include (SIL Open Font License).
+  Code stays in Go Mono.
+- Three sizes: a title, text, and small for times and the list at the right.
+- Titles and names in a heavier weight, and bold in the agent's answers really bold.
+- Lines a little further apart.
+
+**Spacing**
+- Every gap one of five: 4, 8, 12, 20 and 32. Near is what belongs together.
+- One roundness for buttons and fields, a larger one for cards and bubbles.
+
+**Icons**
+- About fifteen, drawn by the app as its own icon is: back, more, send, stop, add,
+  leave out, done, waiting, document, code, spec, search, changed, warning, hide.
+- Beside words, not in place of them, but for the few everyone knows (send, close).
+
+**The screens**
+- Start: a greeting line that says what waits ("2 things need you"), the box to write
+  in larger, with Send inside it. Sessions as rows with an icon for how they stand.
+- A session: one purple button at a time, the others quiet. Mode, model and effort
+  as one small line under the box.
+- The pages behind More get the same colours, type and gaps, not a new layout.
+
+**Phase 19: small movements,** each under a fifth of a second, none to wait for
+- A message slides up a little and fades in as it arrives.
+- Three dots beat while the agent thinks, beside what it is doing.
+- What was just settled turns green for a moment before the next question comes:
+  what happens so fast can then be followed.
+- Buttons and rows ease between their colours.
+- A setting turns all of it off.
+
+**Rests on pixframe:** the font, the icons and the sizes can be done here. Drawing
+faded and moved needs a small addition there, asked for as its guide says.
+
+**Open questions**
+1. Inter, or the font there is now with its heavier weights? *Proposed: Inter. It is
+   a download of about 1 MB, kept in the repository.*
+2. How strong is purple in a long message? *Proposed: as now for a few lines, a pale
+   purple with dark text for longer ones.*
+3. Is a greeting on Start wanted, or only the box? *Proposed: the line, only when
+   something waits.*
+
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
 folder. Of two projects on one folder, the list tells the specs' titles too.
@@ -861,3 +924,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: phase 17 built, asked for before the look, which is phase 18 now.
 - 2026-12-29: a session shows all that was said in it.
 - 2026-12-29: a plan lists what was decided, and "Do it" became "Agree and start".
+- 2026-12-29: the look proposed, with its movements as a phase of their own.
