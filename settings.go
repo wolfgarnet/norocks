@@ -29,6 +29,9 @@ func (app *app) agent() agent.Settings {
 	if chosen.Model != "" {
 		settings.Model = chosen.Model
 	}
+	if chosen.Effort != "" {
+		settings.Effort = chosen.Effort
+	}
 	settings.Account = chosen.Account
 	return settings
 }
@@ -169,6 +172,7 @@ func (page *settingsPage) rebuild() {
 	page.addAccount()
 	page.addProgram()
 	page.addModel()
+	page.addEffort()
 	builds := page.box(theme.Iteration, "Builds begin in")
 	page.modes.Show(app.mode())
 	builds.AddChild(page.modes.Container())
@@ -317,10 +321,11 @@ func (page *settingsPage) addModel() {
 		}
 	}
 	buttons := []widget.PreferredSizeLocateableWidget{page.choice("As the app has it", sentence(usual), chosen == "", use(""))}
-	for _, each := range models {
-		buttons = append(buttons, page.choice(each, "The latest "+each, chosen == strings.ToLower(each), use(strings.ToLower(each))))
+	for _, each := range agent.Models {
+		name := agent.ModelName(each)
+		buttons = append(buttons, page.choice(name, "The latest "+name, chosen == each, use(each)))
 	}
-	other, isOther := "Another…", chosen != "" && !slices.Contains(models, sentence(chosen))
+	other, isOther := "Another…", chosen != "" && !slices.Contains(agent.Models, chosen)
 	if isOther {
 		other = chosen
 	}
@@ -333,8 +338,26 @@ func (page *settingsPage) addModel() {
 	box.AddChild(app.flow(&page.inside, buttons...))
 }
 
-// models are the names Claude Code knows without a version.
-var models = []string{"Opus", "Sonnet", "Haiku"}
+func (page *settingsPage) addEffort() {
+	app := page.app
+	box := page.box(app.palette.Decision, "Effort: how much it thinks before it answers or acts. More takes longer and uses more")
+	usual := app.settings.Agent.Effort
+	if usual == "" {
+		usual = "the agent's own choice"
+	}
+	chosen := app.project.Agent.Effort
+	use := func(effort string) func() {
+		return func() {
+			app.project.Agent.Effort = effort
+			page.changed()
+		}
+	}
+	buttons := []widget.PreferredSizeLocateableWidget{page.choice("As the app has it", sentence(usual), chosen == "", use(""))}
+	for _, each := range agent.Efforts {
+		buttons = append(buttons, page.choice(sentence(each), "", chosen == each, use(each)))
+	}
+	box.AddChild(app.flow(&page.inside, buttons...))
+}
 
 // programProblem says why a program can't be one, or "".
 func programProblem(program string) string {

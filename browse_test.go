@@ -91,7 +91,9 @@ func TestPickingWhatToAskAbout(t *testing.T) {
 	tick(t, app, 1280, 820)
 	assert.Equal(t, "1 of 6", app.browser.found.Label)
 	assert.True(t, app.escape())
-	assert.False(t, app.escape())
+	assert.Equal(t, onCode, app.page)
+	assert.True(t, app.escape())
+	assert.Equal(t, onHome, app.page)
 }
 
 func TestAskingAboutCode(t *testing.T) {
@@ -99,7 +101,7 @@ func TestAskingAboutCode(t *testing.T) {
 	goTo(t, app, "farm/", "harvest.go", "func Total:4")
 	press(t, app, app.browser.header, "Explain…")
 	press(t, app, app.box.panel, "Ask")
-	assert.Equal(t, onQuestions, app.page, "nothing need be written")
+	assert.Equal(t, onSession, app.page, "nothing need be written")
 	until(t, app, "the answer", answered(app))
 	tick(t, app, 1280, 820)
 	sent, err := os.ReadFile(filepath.Join(folder, "prompt"))
@@ -111,6 +113,7 @@ func TestAskingAboutCode(t *testing.T) {
 	// The code moves; the way back to it finds it.
 	path := filepath.Join(app.project.Folder, "farm", "harvest.go")
 	require.NoError(t, os.WriteFile(path, []byte("// New.\n\n"+harvest), 0o600))
+	app.show(onQuestions)
 	press(t, app, app.asked.header, "farm/harvest.go · func Total · lines 5 to 12")
 	assert.Equal(t, onCode, app.page)
 	tick(t, app, 1280, 820)

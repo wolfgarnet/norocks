@@ -59,7 +59,9 @@ type along struct {
 
 // offer is a thing that can go along, on or off.
 type offer struct {
-	label    string
+	label string
+	// short is what it is called in a few words; "" for a material.
+	short    string
 	tip      string
 	on       bool
 	material *material.Material
@@ -67,6 +69,50 @@ type offer struct {
 	picked bool
 	// leave notes in the choice that it is left out.
 	leave func(choice *material.Choice)
+}
+
+// offered are the things that can go along with something being written.
+type offered struct {
+	offers []*offer
+}
+
+// pickFor offers what shares some words, on until it is left out, in place
+// of what was picked before; true when that changed. What the user added, or
+// clicked, stays as they have it.
+func (offered *offered) pickFor(app *app, words string, not *question.Answer) bool {
+	picked := app.picksFor(words, not, offered.offers)
+	var before []material.Material
+	for _, each := range offered.offers {
+		if each.picked {
+			before = append(before, *each.material)
+		}
+	}
+	if slices.Equal(before, picked) {
+		return false
+	}
+	offered.offers = slices.DeleteFunc(offered.offers, func(each *offer) bool { return each.picked })
+	for _, each := range picked {
+		made := offerOf(each, true)
+		made.picked = true
+		made.tip = strings.TrimSpace(each.Path + "\nPicked for the words it shares with your question")
+		offered.offers = append(offered.offers, made)
+	}
+	return true
+}
+
+// take has something the user adds go along, unless it can't be read.
+func (offered *offered) take(added material.Material) error {
+	if _, err := added.Read(); err != nil {
+		return err
+	}
+	for _, each := range offered.offers {
+		if each.material != nil && each.material.Same(added) {
+			each.on, each.picked = true, false
+			return nil
+		}
+	}
+	offered.offers = append(offered.offers, offerOf(added, true))
+	return nil
 }
 
 // offers are the things to choose from as a box opens.
@@ -77,14 +123,14 @@ func (app *app) offers(along along) []*offer {
 	}
 	var made []*offer
 	if along.tells && strings.TrimSpace(app.describe.editor.GetText()) != "" {
-		made = append(made, &offer{label: "The description", on: !before.NoDescription, leave: func(choice *material.Choice) { choice.NoDescription = true }})
+		made = append(made, &offer{label: "The description", short: "the description", on: !before.NoDescription, leave: func(choice *material.Choice) { choice.NoDescription = true }})
 	}
 	if along.tells && app.specBegun() {
-		made = append(made, &offer{label: "The spec", tip: "What you accepted and answered so far", on: !before.NoSpec, leave: func(choice *material.Choice) { choice.NoSpec = true }})
+		made = append(made, &offer{label: "The spec", short: "the spec", tip: "What you accepted and answered so far", on: !before.NoSpec, leave: func(choice *material.Choice) { choice.NoSpec = true }})
 	}
 	if app.project.Folder != "" && !along.folderStays {
 		made = append(made, &offer{
-			label: "The code in " + shortPath(app.project.Folder), tip: "The agent looks up what it needs in it", on: !before.NoFolder,
+			label: "The code in " + shortPath(app.project.Folder), short: "your code", tip: "The agent looks up what it needs in it", on: !before.NoFolder,
 			leave: func(choice *material.Choice) { choice.NoFolder = true },
 		})
 	}
@@ -175,7 +221,7 @@ func (box *askBox) makeAlong() []widget.PreferredSizeLocateableWidget {
 	var add *widget.Button
 	add = app.kit.FlatButton("Add ▼", "A document, code or an earlier answer for the agent to go by", func() {
 		rect := add.GetWidget().Rect
-		app.popup.Open(box.addItems(), rect.Min.Add(rect.Size()), app.root.GetWidget().Rect, false)
+		app.popup.Open(app.addItems(box.add, func(problem string) { box.again(func() { box.problem = problem }) }), rect.Min.Add(rect.Size()), app.root.GetWidget().Rect, false)
 	})
 	chips = append(chips, add, app.kit.FlatButton(picks, "Documents and earlier answers that share the question's words, and for code where it is used and what its commits say", func() {
 		box.again(func() { app.project.NoPicking = !app.project.NoPicking })
@@ -195,21 +241,20 @@ func (box *askBox) again(change func()) {
 	box.app.focusSoon(box.editor)
 }
 
-// addItems are what can be added.
-func (box *askBox) addItems() []menu.Item {
-	app := box.app
-	items := []menu.Item{{Name: "A document…", Run: func() { app.pickDocument(box.add) }}}
+// addItems are what can be added to go along; fail is told what is wrong.
+func (app *app) addItems(add func(material.Material), fail func(problem string)) []menu.Item {
+	items := []menu.Item{{Name: "A document…", Run: func() { app.pickDocument(add) }}}
 	if picked, ok := app.browser.material(); ok {
-		items = append(items, menu.Item{Name: "Picked in the code: " + cut(picked.Name, 60), Run: func() { box.add(picked) }})
+		items = append(items, menu.Item{Name: "Picked in the code: " + cut(picked.Name, 60), Run: func() { add(picked) }})
 	}
 	items = append(items, menu.Item{Name: "The text on the clipboard", Run: func() {
 		text := strings.TrimSpace(app.kit.Paste())
 		if text == "" {
-			box.again(func() { box.problem = "There is no text on the clipboard." })
+			fail("There is no text on the clipboard")
 			return
 		}
 		line, _, _ := strings.Cut(text, "\n")
-		box.add(material.Material{Name: "Pasted: " + cut(line, 30), Text: text})
+		add(material.Material{Name: "Pasted: " + cut(line, 30), Text: text})
 	}})
 	var answers []menu.Item
 	for _, each := range slices.Backward(app.project.Answers) {
@@ -217,7 +262,7 @@ func (box *askBox) addItems() []menu.Item {
 			continue
 		}
 		made := answerMaterial(each)
-		answers = append(answers, menu.Item{Name: made.Name, Run: func() { box.add(made) }})
+		answers = append(answers, menu.Item{Name: made.Name, Run: func() { add(made) }})
 	}
 	if len(answers) > 0 {
 		items = append(items, menu.Item{Name: "An earlier answer", Items: answers})
@@ -231,30 +276,18 @@ func (box *askBox) add(added material.Material) {
 		return
 	}
 	box.again(func() {
-		if _, err := added.Read(); err != nil {
+		if err := box.take(added); err != nil {
 			box.problem = sentence(err.Error())
-			return
 		}
-		for _, each := range box.offers {
-			if each.material != nil && each.material.Same(added) {
-				each.on, each.picked = true, false
-				return
-			}
-		}
-		box.offers = append(box.offers, offerOf(added, true))
 	})
 }
 
 // preview shows what would be sent as it stands.
 func (box *askBox) preview() {
-	app := box.app
 	choice := chosen(box.offers)
-	request, err := app.compose(box.asks.along.request(strings.TrimSpace(box.editor.GetText()), choice), choice.Materials)
-	if err != nil {
+	if err := box.app.showPrompt(box.asks.along.request(strings.TrimSpace(box.editor.GetText()), choice), choice.Materials); err != nil {
 		box.again(func() { box.problem = sentence(err.Error()) })
-		return
 	}
-	app.reader.open(read{title: "The whole prompt", lead: "Just what would be sent, with line breaks shown as such.", text: legible(request)})
 }
 
 // legible is a request to read: what stands in it as JSON has its marks

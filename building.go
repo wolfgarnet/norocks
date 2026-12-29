@@ -20,6 +20,8 @@ type working struct {
 	started time.Time
 	// doing is the last thing the agent set out to do.
 	doing string
+	// runs is the model and the effort it runs with, as far as is known.
+	runs agent.Running
 	// waiting is what the agent has asked and waits for, the first first.
 	waiting []*waiting
 }
@@ -32,6 +34,17 @@ type waiting struct {
 	answers    []string
 	// picked are the options on for a question that takes several.
 	picked map[string]bool
+}
+
+// chosen are the options picked for a question that takes several.
+func (waiting *waiting) chosen(shown agent.Question) string {
+	var picked []string
+	for _, option := range shown.Options {
+		if waiting.picked[option.Label] {
+			picked = append(picked, option.Label)
+		}
+	}
+	return strings.Join(picked, ", ")
 }
 
 func (waiting *waiting) id() string {
@@ -197,7 +210,8 @@ func (app *app) work(made *build.Build, said string) bool {
 	if app.keeping.iteration == made.Iteration {
 		app.keeping.reset()
 	}
-	session, err := agent.Begin(app.agent(), agent.Work{
+	settings := app.agent()
+	session, err := agent.Begin(settings, agent.Work{
 		Folder: made.Folder, Mode: made.Mode, Session: made.Session, Resume: made.Begun, Rules: prompt.BuildRules, Said: said,
 	})
 	if err != nil {
@@ -205,7 +219,7 @@ func (app *app) work(made *build.Build, said string) bool {
 		app.refresh()
 		return false
 	}
-	app.working = &working{build: made, session: session, started: app.now()}
+	app.working = &working{build: made, session: session, started: app.now(), runs: agent.Running{Model: settings.Model, Effort: settings.Effort}}
 	app.works.toEnd()
 	app.refresh()
 	return true
@@ -241,8 +255,8 @@ func (app *app) takeStep(step agent.Step) {
 	working := app.working
 	made, now := working.build, app.now()
 	needs := func(what string) {
-		if app.page != onBuild {
-			app.window.Notices.Notify("The build needs you: " + what)
+		if !app.watching(made.Iteration) {
+			app.window.Notices.Notify("Claude needs you: " + what)
 		}
 		app.works.toEnd()
 	}
@@ -250,6 +264,8 @@ func (app *app) takeStep(step agent.Step) {
 	case step.Mode != "":
 		// It is told first of all, so the conversation is there to resume.
 		made.Mode, made.Begun = step.Mode, true
+	case step.Runs != nil:
+		working.runs = *step.Runs
 	case step.Refused != "":
 		app.window.Notices.Notify("The mode stays as it was: " + step.Refused)
 	case step.Says != "":
@@ -280,9 +296,10 @@ func (app *app) takeStep(step agent.Step) {
 		app.works.toEnd()
 		app.works.look()
 		app.examine(made.Iteration)
-		if app.page != onBuild {
-			app.window.Notices.Notify("The build ended: " + app.board.ScopeName(made.Iteration))
+		if !app.watching(made.Iteration) {
+			app.window.Notices.Notify("The work ended: " + app.board.ScopeName(made.Iteration))
 		}
+		app.workEnded(made)
 	}
 }
 

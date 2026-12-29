@@ -375,13 +375,7 @@ func (page *buildPage) addAsked(asked *waiting, more int) {
 	}
 	if question.Several {
 		buttons = append(buttons, app.button("Answer with these", "", theme.Question, theme.OnKind, func() {
-			var picked []string
-			for _, option := range question.Options {
-				if asked.picked[option.Label] {
-					picked = append(picked, option.Label)
-				}
-			}
-			app.answerNext(asked, strings.Join(picked, ", "))
+			app.answerNext(asked, asked.chosen(question))
 		}))
 	}
 	box.AddChild(app.flow(&page.inside, buttons...))

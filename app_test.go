@@ -30,8 +30,21 @@ func newTestApp(t *testing.T) *app {
 	return opened(t, options{demo: true})
 }
 
-// build makes the app, its projects in a folder of the test's own.
+// opened makes the app, its projects in a folder of the test's own, and goes
+// to the page the spec is at.
 func opened(t *testing.T, given options) *app {
+	t.Helper()
+	made := started(t, given)
+	if len(made.board.Parts) > 0 {
+		made.show(onSpecify)
+	} else {
+		made.show(onDescribe)
+	}
+	return made
+}
+
+// started is the app as it opens.
+func started(t *testing.T, given options) *app {
 	t.Helper()
 	given.scale, given.clipboard = 1, &recorder{}
 	if given.store.Folder == "" {

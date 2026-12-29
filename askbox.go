@@ -46,8 +46,8 @@ type askBox struct {
 	beside *widget.Container
 	editor *editor.Editor
 	asks   boxed
-	take   func(text string, choice material.Choice)
-	offers []*offer
+	taken  func(text string, choice material.Choice)
+	offered
 	// problem says why it wasn't taken.
 	problem string
 	// opening keeps the key that opened it from acting in it.
@@ -82,7 +82,7 @@ func (box *askBox) open(asks boxed, take func(text string, choice material.Choic
 	options := app.editorOptions(asks.text)
 	options.Fill = true
 	options.Submit = func(string) { box.submit() }
-	box.asks, box.take, box.problem, box.opening = asks, take, "", true
+	box.asks, box.taken, box.problem, box.opening = asks, take, "", true
 	box.offers = app.offers(asks.along)
 	box.editor = app.editor(options)
 	box.pickedFor, box.pickSoon = "", 1
@@ -168,7 +168,7 @@ func (box *askBox) submit() {
 		box.app.focusSoon(box.editor)
 		return
 	}
-	take, choice := box.take, chosen(box.offers)
+	take, choice := box.taken, chosen(box.offers)
 	box.close()
 	take(text, choice)
 }

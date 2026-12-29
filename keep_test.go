@@ -31,7 +31,7 @@ func accepted(t *testing.T, copied bool) (*app, *build.Build) {
 	app.startBuild("one", copied)
 	until(t, app, "the build", ended(app))
 	made := app.build("one")
-	app.approve(made)
+	app.approve(made, nil)
 	require.NotNil(t, app.window.Asking(), "it wasn't checked")
 	app.window.Answer(true)
 	require.True(t, app.approved(made))

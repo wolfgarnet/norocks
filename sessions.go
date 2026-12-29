@@ -1,0 +1,434 @@
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/productmanager/build"
+	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/productmanager/sample"
+)
+
+// stage is where something asked stands, and so what its screen shows: one
+// thing at a time.
+type stage int
+
+const (
+	// thinking waits for a reply, and noReply got none.
+	thinking stage = iota
+	noReply
+	// answeredIt shows an answer.
+	answeredIt
+	// deciding asks the user something the work needs to know, telling shows
+	// what they decided before it goes back, and planned what will be done.
+	deciding
+	telling
+	planned
+	// atWork is being done, and needsYou waits for a yes or an answer
+	// meanwhile. stopped ended before it was done.
+	atWork
+	needsYou
+	stopped
+	// checking looks for what was decided without the user, reviewing asks
+	// about it, and changing is what they want otherwise.
+	checking
+	reviewing
+	changing
+	// finished waits to be kept, and keptIt is.
+	finished
+	keptIt
+)
+
+// stage finds where an answer stands.
+func (app *app) stage(answer *question.Answer) stage {
+	switch {
+	case app.answering[answer.ID] != nil:
+		return thinking
+	case answer.Waiting():
+		return noReply
+	}
+	job := answer.Job()
+	if app.board.Find(job) == nil || !answer.Last().Work && !app.session.onWork {
+		return answeredIt
+	}
+	made := app.build(job)
+	if made == nil {
+		return app.planStage(job)
+	}
+	review := part.Review(job)
+	switch {
+	case app.building(job):
+		if len(app.working.waiting) > 0 {
+			return needsYou
+		}
+		return atWork
+	case kept(made):
+		return keptIt
+	case app.checkDue == job || app.asking != nil && app.asking.scope == review:
+		return checking
+	case !made.Ended:
+		return stopped
+	case len(app.toSettle(review)) > 0:
+		return reviewing
+	case len(app.toCarryOut(made)) > 0:
+		return changing
+	}
+	return finished
+}
+
+// planStage is where work stands before it is begun.
+func (app *app) planStage(job string) stage {
+	if len(app.board.Undecided(job)) > 0 {
+		return deciding
+	}
+	news := slices.ContainsFunc(app.board.JustDecided(job), func(each *part.Part) bool { return !each.AsProposed() })
+	if news || len(app.board.Steps(job)) == 0 {
+		return telling
+	}
+	return planned
+}
+
+// toSettle are the parts found in work that wait for the user.
+func (app *app) toSettle(review string) []*part.Part {
+	return slices.DeleteFunc(slices.Clone(app.board.In(review).Parts), func(each *part.Part) bool {
+		return !each.Asks() || each.Kind == part.Note
+	})
+}
+
+// standing is how a session is told of in the list: in words, and as what
+// kind of attention it wants.
+type standing int
+
+const (
+	wantsYou standing = iota
+	isWorking
+	toReview
+	isDone
+)
+
+func (app *app) standing(answer *question.Answer) (string, standing) {
+	switch app.stage(answer) {
+	case thinking, atWork, checking:
+		return "working", isWorking
+	case noReply:
+		return "got no reply", wantsYou
+	case deciding, needsYou, reviewing:
+		return "has a question for you", wantsYou
+	case telling, planned, changing:
+		return "ready to go on", wantsYou
+	case stopped:
+		return "stopped", wantsYou
+	case finished:
+		if made := app.build(answer.Job()); app.approved(made) {
+			return "ready to keep", toReview
+		}
+		return "ready to review", toReview
+	case keptIt:
+		return "done", isDone
+	}
+	if app.unseen[answer.ID] {
+		return "answered", toReview
+	}
+	return "answered", isDone
+}
+
+// entry is a line of the list of what can be continued.
+type entry struct {
+	title    string
+	state    string
+	standing standing
+	when     time.Time
+	open     func()
+	// kept says the work is done and where it is to be, so it is shown only
+	// among all.
+	kept bool
+}
+
+// entries are what can be continued: what wants the user first, and then
+// the last touched.
+func (app *app) entries() []entry {
+	var made []entry
+	for _, each := range app.project.Answers {
+		state, stands := app.standing(each)
+		made = append(made, entry{
+			title: each.Title, state: state, standing: stands, when: each.Touched(),
+			open: func() { app.openSession(each.ID) }, kept: app.stage(each) == keptIt,
+		})
+	}
+	if spec, ok := app.specEntry(); ok {
+		made = append(made, spec)
+	}
+	slices.SortStableFunc(made, func(first entry, second entry) int {
+		if first.standing != second.standing && min(first.standing, second.standing) == wantsYou {
+			return int(first.standing) - int(second.standing)
+		}
+		return second.when.Compare(first.when)
+	})
+	return made
+}
+
+// specEntry is the project's spec, with its iterations; false for none yet.
+func (app *app) specEntry() (entry, bool) {
+	spec, iterations := app.board.In(""), app.board.In(part.Listed)
+	if len(spec.Parts) == 0 && strings.TrimSpace(app.describe.editor.GetText()) == "" {
+		return entry{}, false
+	}
+	made := entry{title: "The spec: " + app.project.Name(), state: "settled", standing: isDone, when: app.project.Changed}
+	made.open = func() { app.showScope("") }
+	open := len(spec.LeftOpen()) + len(iterations.LeftOpen())
+	switch {
+	case app.working != nil && !app.isJob(app.working.build.Iteration):
+		made.state, made.standing, made.open = "working", isWorking, func() { app.showBuild(app.working.build.Iteration) }
+		if len(app.working.waiting) > 0 {
+			made.state, made.standing = "has a question for you", wantsYou
+		}
+	case app.asking != nil && !app.isJob(strings.TrimPrefix(app.asking.scope, part.Review(""))):
+		scope := app.asking.scope
+		made.state, made.standing, made.open = "working", isWorking, func() { app.showScope(scope) }
+	case len(spec.Parts) == 0:
+		made.state, made.standing, made.open = "described, not sent", isDone, func() { app.show(onDescribe) }
+	case open > 0:
+		made.state = counted(open, "card") + " open"
+	}
+	return made, true
+}
+
+// isJob says a part is something to do that was asked for outside the spec.
+func (app *app) isJob(id string) bool {
+	found := app.board.Find(id)
+	return found != nil && found.Job()
+}
+
+// openSession shows something asked, where it stands.
+func (app *app) openSession(id string) {
+	answer := app.answer(id)
+	if answer == nil {
+		return
+	}
+	if app.session.current != id {
+		app.session.current, app.session.onWork, app.session.inFolder = id, false, false
+	}
+	delete(app.unseen, id)
+	app.lookAt(answer.Job())
+	app.show(onSession)
+}
+
+// lookAt finds how the folder and the work of a job are, for its screen.
+func (app *app) lookAt(job string) {
+	if job == "" || app.board.Find(job) == nil {
+		return
+	}
+	app.works.iteration = job
+	app.works.look()
+	app.examine(job)
+}
+
+// watching says the work with an ID is what the window shows, so its news
+// needn't be told besides.
+func (app *app) watching(id string) bool {
+	if app.page == onSession {
+		answer := app.answer(app.session.current)
+		return answer != nil && answer.Job() == id
+	}
+	return app.page == onBuild && app.works.iteration == id
+}
+
+// respond takes what came back for something written freely: an answer, or
+// what is to be done and decided.
+func (app *app) respond(answer *question.Answer, last agent.Event) error {
+	made, err := prompt.ReadResponse(last)
+	if err != nil {
+		return err
+	}
+	app.takeResponse(answer, made)
+	return nil
+}
+
+func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
+	title := brief(made.Title, 60)
+	if title != "" && answer.Free && !answer.Named && len(answer.Turns) == 1 {
+		answer.Title = title
+	}
+	turn := answer.Last()
+	if len(made.Work) > 0 && !slices.ContainsFunc(made.Work, func(each part.Part) bool { return each.Kind != part.Note && each.Kind != part.Risk }) {
+		// Nothing to do and nothing to decide: it is an answer.
+		for _, each := range made.Work {
+			made.Sections = append(made.Sections, question.Section{Title: each.Title, Body: each.Body})
+		}
+		made.Work = nil
+	}
+	if len(made.Work) == 0 {
+		turn.Sections, turn.FollowUps = made.Sections, made.FollowUps
+		return
+	}
+	job := app.openJob(answer)
+	if job == "" {
+		if title == "" {
+			title = answer.Title
+		}
+		job = app.board.AddJob(title, turn.Asked)
+		answer.Jobs = append(answer.Jobs, job)
+	} else if found := app.board.Find(job); !strings.Contains(found.Body, turn.Asked) {
+		found.Body += "\n\n" + turn.Asked
+	}
+	app.board.Replan(job, made.Work)
+	turn.Work, answer.Large = true, made.Large
+	// The plan rests on what came before, so there is no going back past it.
+	app.steps.Clear()
+	if app.session.current == answer.ID {
+		app.session.onWork = true
+		app.lookAt(job)
+	}
+}
+
+// openJob is the work under way that more can be said about before it is
+// begun; "" when what comes now is new work.
+func (app *app) openJob(answer *question.Answer) string {
+	job := answer.Job()
+	if app.board.Find(job) == nil || app.build(job) != nil {
+		return ""
+	}
+	return job
+}
+
+// responseRequest is the request for what was written last.
+func (app *app) responseRequest(answer *question.Answer) agent.Request {
+	job := app.openJob(answer)
+	told := app.toldIn(job)
+	if answer.Goes.NoDescription {
+		told.Description, told.Before = "", ""
+	}
+	if answer.Goes.NoSpec {
+		told.Parts = slices.DeleteFunc(told.Parts, func(each *part.Part) bool { return each.Scope == "" })
+	}
+	if answer.Goes.NoFolder {
+		told.Folder = ""
+	}
+	return prompt.Respond(told, answer, job)
+}
+
+// tellDecided sends what the user decided, for what follows from it.
+func (app *app) tellDecided(answer *question.Answer) {
+	var said []string
+	for _, each := range app.board.JustDecided(answer.Job()) {
+		said = append(said, "- "+decided(each))
+	}
+	text := "Go on."
+	if len(said) > 0 {
+		text = "This is what I decided:\n" + strings.Join(said, "\n")
+	}
+	app.followUp(answer, text)
+}
+
+// decided says in a line how a question or a decision was settled.
+func decided(shown *part.Part) string {
+	switch {
+	case shown.State == part.Dropped:
+		return "Left out: " + shown.Title
+	case shown.AsProposed():
+		return shown.Title
+	}
+	return strings.TrimRight(shown.Title, ".") + " → " + shown.Outcome
+}
+
+// doJob has the plan on show carried out: saying so is accepting it.
+func (app *app) doJob(answer *question.Answer) {
+	job := answer.Job()
+	if app.demo {
+		app.window.Notices.Notify("The demo builds nothing")
+		return
+	}
+	for _, each := range app.board.In(job).Parts {
+		if each.State == part.Open && (each.Kind == part.Step || each.Kind == part.Risk) {
+			if err := app.board.Accept(each.ID); err != nil {
+				app.window.Notices.Notify(sentence(err.Error()))
+				return
+			}
+		}
+	}
+	app.board.Told(job)
+	app.steps.Clear()
+	answer.Changed = app.now()
+	app.startBuild(job, !app.session.inFolder)
+}
+
+// workEnded has work asked for outside the spec checked, once the agent has
+// ended it and something came of it.
+func (app *app) workEnded(made *build.Build) {
+	if !app.isJob(made.Iteration) {
+		return
+	}
+	for _, each := range app.project.Answers {
+		if each.Job() == made.Iteration {
+			each.Changed = app.now()
+		}
+	}
+	if made.Ended && app.examined.build == made && app.examined.problem == "" && len(app.examined.changes) > 0 && !app.checked(made) {
+		app.checkDue = made.Iteration
+	}
+}
+
+// pollCheck begins the check that is due, once no other reply is on its way.
+func (app *app) pollCheck() {
+	if app.checkDue == "" || !app.settling() || app.working != nil {
+		return
+	}
+	made := app.build(app.checkDue)
+	app.checkDue = ""
+	if made != nil && !made.Removed {
+		app.startCheck(made)
+	}
+	app.refresh()
+}
+
+// skipCheck leaves the work unchecked; that is told when it is accepted.
+func (app *app) skipCheck() {
+	app.checkDue = ""
+	if app.asking != nil && app.asking.check != nil {
+		app.asking.cancel()
+		app.asking = nil
+		app.board.Sent(false)
+	}
+	app.refresh()
+}
+
+// demoResponse is the made-up reply to something written freely.
+func (app *app) demoResponse(answer *question.Answer) {
+	title, work := sample.Work(len(answer.Jobs) > 0)
+	app.takeResponse(answer, prompt.Response{Title: title, Work: work})
+}
+
+// stopSession stops whatever the agent is at for an answer.
+func (app *app) stopSession(answer *question.Answer) {
+	switch app.stage(answer) {
+	case thinking:
+		app.stopAnswer(answer.ID)
+	case atWork, needsYou:
+		app.stopBuild("You stopped it")
+		app.lookAt(answer.Job())
+		app.refresh()
+	case checking:
+		app.skipCheck()
+	}
+}
+
+// sessionProgress says what the agent is doing for an answer.
+func (app *app) sessionProgress(answer *question.Answer) string {
+	switch app.stage(answer) {
+	case thinking:
+		return app.answerProgress(app.answering[answer.ID])
+	case atWork, needsYou:
+		return app.works.doing()
+	case checking:
+		if app.asking != nil && app.asking.check != nil {
+			return fmt.Sprintf("Checking that nothing was decided without you… %d s", app.seconds(app.asking))
+		}
+		return "Checking that nothing was decided without you…"
+	}
+	return ""
+}

@@ -20,7 +20,7 @@ import (
 const (
 	starts = `folder=$(dirname "$0")
 printf '%s\n' "$@" >> "$folder/arguments"
-read begin; read said; echo "$said" >> "$folder/said"
+read begin; read settings; read said; echo "$said" >> "$folder/said"
 echo '{"type":"system","subtype":"init","permissionMode":"default"}'
 `
 	asksAll = starts + `

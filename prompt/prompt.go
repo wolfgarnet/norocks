@@ -185,6 +185,8 @@ func belongs(scope string) string {
 		return ""
 	case part.Listed:
 		return "the list of iterations"
+	case part.Jobs:
+		return "what the product manager asked to have done, outside the iterations"
 	}
 	if id, reviewed := part.Reviewed(scope); reviewed {
 		return "the review of the work on the iteration " + id

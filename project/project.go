@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 13
+const version = 14
 
 const fileName = "project.json"
 
@@ -81,6 +81,7 @@ type Agent struct {
 	// Program is the agent's program, a path or a name.
 	Program string `json:"program,omitempty"`
 	Model   string `json:"model,omitempty"`
+	Effort  string `json:"effort,omitempty"`
 }
 
 // Written is a spec in the application's folder.

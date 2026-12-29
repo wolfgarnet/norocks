@@ -73,57 +73,6 @@ func (app *app) saveQuestions() error {
 	return nil
 }
 
-// makeQuick is the row of starred questions, the rest of them, and the
-// answers.
-func (app *app) makeQuick() *widget.Container {
-	theme := app.palette
-	row := app.column(0, app.kit.Insets(16, 16, 5, 5))
-	app.kit.Background(row, func(float64) *image.NineSlice {
-		return image.NewNineSliceColor(mix(theme.HeaderBackground, theme.Background, 0.5))
-	})
-	var projects *widget.Button
-	projects = app.button(cut(app.project.Name(), 30)+" ▼", "The project on show. Its description, spec, answers and builds are its own", theme.Button, theme.Strong, func() {
-		rect := projects.GetWidget().Rect
-		app.popup.Open(app.projectItems(), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
-	})
-	quick := []widget.PreferredSizeLocateableWidget{projects}
-	for index, template := range app.questions.Starred() {
-		tip := template.Input
-		if index < 9 {
-			tip = strings.TrimSpace(fmt.Sprintf("%s (Alt+%d)", tip, index+1))
-		}
-		tint := mix(theme.kind(part.Kinds[index%len(part.Kinds)]), theme.Background, 0.18)
-		quick = append(quick, app.button(template.Name(), tip, tint, theme.Text, func() { app.askQuestion(template) }))
-	}
-	var more *widget.Button
-	more = app.kit.FlatButton("Questions ▼", "Every question, and where to change them", func() {
-		rect := more.GetWidget().Rect
-		app.popup.Open(app.questionItems(), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
-	})
-	quick = append(quick, more)
-	if app.project.Folder != "" {
-		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
-		if app.page == onCode {
-			fill, ink = theme.Accent, theme.OnKind
-		}
-		quick = append(quick, app.button("Code", "Read the code, and ask about what you pick in it (Ctrl+4)", fill, ink, func() { app.show(onCode) }))
-	}
-	if count := len(app.project.Answers); count > 0 {
-		label := "Answers · " + fmt.Sprint(count)
-		if len(app.answering) > 0 {
-			label += " · working"
-		}
-		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
-		if app.page == onQuestions {
-			fill, ink = theme.Accent, theme.OnKind
-		}
-		quick = append(quick, app.button(label, "What you asked outside the spec (Ctrl+3)", fill, ink, func() { app.show(onQuestions) }))
-	}
-	app.asked.quick.width = app.stripWidth.width
-	row.AddChild(app.flow(&app.asked.quick, quick...))
-	return row
-}
-
 // questionItems are the questions that stand alone, for a menu.
 func (app *app) questionItems() []menu.Item {
 	var items []menu.Item
@@ -272,6 +221,10 @@ func holdsHome(path string) bool {
 
 // askQuestion opens a template's box, and asks what is written in it.
 func (app *app) askQuestion(template *question.Template) {
+	if app.page == onHome {
+		app.home.pick(template) // there is a box there already
+		return
+	}
 	text := template.Input
 	if text == "" {
 		text = "What is it about?"
@@ -283,7 +236,7 @@ func (app *app) askQuestion(template *question.Template) {
 func (app *app) ask(asked *question.Answer) {
 	app.project.Answers = append(app.project.Answers, asked)
 	app.asked.pick(asked.ID)
-	app.show(onQuestions)
+	app.openSession(asked.ID)
 	app.askOrKeep(asked)
 }
 
@@ -307,31 +260,42 @@ const askAtOnce = "Enter asks at once. Write here if there is something it shoul
 // openQuestion opens the box of a question that gets an answer of its own.
 func (app *app) openQuestion(template *question.Template, place *question.Place, asks boxed) {
 	make := func(input string, choice material.Choice) *question.Answer {
-		if input == "" && asks.optional {
-			input = template.Name()
-		}
-		asked := question.Ask(app.project.Answers, template, input, app.now())
+		asked, _ := app.newAnswer(template, place, input, asks.optional)
 		asked.Goes = choice
-		if place != nil {
-			asked.About, asked.Makes = place, template.Makes
-		}
 		return asked
 	}
-	asks.along.tells = true
-	if place != nil {
-		asks.along.always, asks.along.about = []string{place.String()}, place.File+" "+place.Name+"\n"+codebase.Comments(place.Text)
-		asks.along.place = place
-		asks.along.folderStays = place.Text == ""
-		if template.Makes != question.Answers {
-			// What there is already must be known, so it isn't proposed again.
-			asks.along.tells = false
-			asks.along.always = append(asks.along.always, "The description", counted(len(app.board.Parts), "part")+" of the spec")
-		}
-	}
+	_, asks.along = app.newAnswer(template, place, "", asks.optional)
 	asks.along.request = func(text string, choice material.Choice) agent.Request {
 		return app.questionRequest(make(text, choice))
 	}
 	app.box.open(asks, func(input string, choice material.Choice) { app.ask(make(input, choice)) })
+}
+
+// newAnswer is something asked, from a template or for nil in the user's own
+// words, and what can go along with it.
+func (app *app) newAnswer(template *question.Template, place *question.Place, input string, optional bool) (*question.Answer, along) {
+	goes := along{tells: true}
+	if template == nil {
+		asked := question.Ask(app.project.Answers, &question.Template{Title: brief(input, 48)}, input, app.now())
+		asked.Free = true
+		return asked, goes
+	}
+	if input == "" && optional {
+		input = template.Name()
+	}
+	asked := question.Ask(app.project.Answers, template, input, app.now())
+	if place == nil {
+		return asked, goes
+	}
+	asked.About, asked.Makes = place, template.Makes
+	goes.always, goes.about = []string{place.String()}, place.File+" "+place.Name+"\n"+codebase.Comments(place.Text)
+	goes.place, goes.folderStays = place, place.Text == ""
+	if template.Makes != question.Answers {
+		// What there is already must be known, so it isn't proposed again.
+		goes.tells = false
+		goes.always = append(goes.always, "The description", counted(len(app.board.Parts), "part")+" of the spec")
+	}
+	return asked, goes
 }
 
 // questionRequest is the request for the last turn of an answer.
@@ -343,6 +307,9 @@ func (app *app) questionRequest(answer *question.Answer) agent.Request {
 			told.Folder = ""
 		}
 		return prompt.FromCode(told, answer)
+	}
+	if answer.Responds() {
+		return app.responseRequest(answer)
 	}
 	description, spec, folder := app.describe.editor.GetText(), app.board.Spec(app.project.Name()), app.project.Folder
 	if goes.NoDescription {
@@ -397,6 +364,11 @@ func (app *app) askOrKeep(answer *question.Answer) {
 func (app *app) runQuestion(answer *question.Answer) {
 	delete(app.unanswered, answer.ID)
 	app.asked.toEnd()
+	if app.demo && answer.Free {
+		app.demoResponse(answer)
+		app.refresh()
+		return
+	}
 	if app.demo {
 		answer.Last().Sections, answer.Last().FollowUps = sample.Sections(answer.Title, answer.Last().Asked)
 		app.refresh()
@@ -436,14 +408,20 @@ func (app *app) finishAnswer(run *asking, last agent.Event) {
 	case err != nil:
 	case answer.MakesParts():
 		sections, err = app.takeMade(answer, last)
+	case answer.Responds():
+		err = app.respond(answer, last)
 	default:
 		sections, next, err = prompt.ReadQuestion(last)
 	}
 	if err != nil {
 		app.unanswered[run.id] = app.explain(err)
 	} else {
-		answer.Last().Sections, answer.Last().FollowUps = sections, next
-		if app.page != onQuestions && !answer.MakesParts() {
+		answer.Changed = app.now()
+		if sections != nil {
+			answer.Last().Sections, answer.Last().FollowUps = sections, next
+		}
+		if app.page != onQuestions && (app.page != onSession || app.session.current != answer.ID) && !answer.MakesParts() {
+			app.unseen[answer.ID] = true
 			app.window.Notices.Notify("Answered: " + answer.Title)
 		}
 	}
@@ -505,6 +483,12 @@ func (app *app) answer(id string) *question.Answer {
 
 // removeAnswer takes an answer away once the user is sure.
 func (app *app) removeAnswer(answer *question.Answer) {
+	for _, job := range answer.Jobs {
+		if made := app.build(job); made != nil && !kept(made) {
+			app.window.Notices.Notify("There is work here that isn't kept: keep it, or throw it away first")
+			return
+		}
+	}
 	app.window.Ask(widgets.Question{
 		Title: "Remove this answer?", Text: "All that was asked and answered under it goes. Parts sent to the spec stay.",
 		Yes: "Remove", No: "Keep", Risky: true,
@@ -523,6 +507,10 @@ func (app *app) removeAnswer(answer *question.Answer) {
 		app.talk.forget("section:" + answer.ID + "/")
 		app.project.Answers = slices.DeleteFunc(app.project.Answers, func(each *question.Answer) bool { return each == answer })
 		app.asked.picked = ""
+		if app.page == onSession {
+			app.show(onHome)
+			return
+		}
 		app.refresh()
 	})
 }
@@ -585,7 +573,6 @@ type questionsPage struct {
 	last       *widget.Container
 	scrollWait int
 
-	quick  slot
 	names  slot
 	bar    slot
 	inside slot
@@ -779,7 +766,10 @@ func (page *questionsPage) addTurn(answer *question.Answer, index int) {
 	for place := range turn.Sections {
 		page.cards.AddChild(page.makeSection(answer, []int{index, place}))
 	}
-	if len(turn.Sections) > 0 {
+	if turn.Work {
+		page.cards.AddChild(app.flow(&page.bar, app.button("It became something to do", "Shows where it stands", theme.Button, theme.Text, func() { app.openSession(answer.ID) })))
+	}
+	if len(turn.Sections) > 0 || turn.Work {
 		return
 	}
 

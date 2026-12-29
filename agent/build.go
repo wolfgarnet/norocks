@@ -65,6 +65,8 @@ type Step struct {
 	// one asked for.
 	Mode    string
 	Refused string
+	// Runs is what it runs with.
+	Runs *Running
 	// Done says the turn is over; Err why it failed.
 	Done bool
 	Err  error
@@ -150,6 +152,9 @@ func (settings Settings) workArguments(work Work) []string {
 	if settings.Model != "" {
 		arguments = append(arguments, "--model", settings.Model)
 	}
+	if settings.Effort != "" {
+		arguments = append(arguments, "--effort", settings.Effort)
+	}
 	return arguments
 }
 
@@ -208,6 +213,8 @@ func Begin(settings Settings, work Work) (*Session, error) {
 		}
 	}()
 	session.control("begin", map[string]any{"subtype": "initialize"})
+	// The answer holds all of its settings: only what it applies is read.
+	session.control(settingsRequest, map[string]any{"subtype": "get_settings"})
 	session.lines <- map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": work.Said}}
 
 	go func() {
@@ -304,6 +311,9 @@ func (session *Session) Answer(asked *Questions, answers []string) {
 // modeRequest names the request to change mode, to know its reply by.
 const modeRequest = "mode"
 
+// settingsRequest names the request for what it runs with.
+const settingsRequest = "settings"
+
 // SetMode asks the agent to go on in another mode. A step says when it has.
 func (session *Session) SetMode(mode string) {
 	session.control(modeRequest, map[string]any{"subtype": "set_permission_mode", "mode": mode})
@@ -338,6 +348,12 @@ func readStep(line []byte) []Step {
 			Subtype   string `json:"subtype"`
 			RequestID string `json:"request_id"`
 			Error     string `json:"error"`
+			Response  struct {
+				Applied struct {
+					Model  string `json:"model"`
+					Effort string `json:"effort"`
+				} `json:"applied"`
+			} `json:"response"`
 		} `json:"response"`
 		Message struct {
 			Content json.RawMessage `json:"content"`
@@ -354,6 +370,9 @@ func readStep(line []byte) []Step {
 	case "control_response":
 		if message.Response.RequestID == modeRequest && message.Response.Subtype == "error" {
 			return []Step{{Refused: message.Response.Error}}
+		}
+		if applied := message.Response.Response.Applied; message.Response.RequestID == settingsRequest && applied.Model != "" {
+			return []Step{{Runs: &Running{Model: applied.Model, Effort: applied.Effort}}}
 		}
 	case "control_cancel_request":
 		return []Step{{Withdrawn: message.RequestID}}

@@ -25,7 +25,7 @@ func next(t *testing.T, session *Session) Step {
 func TestASessionAsksAndIsAnswered(t *testing.T) {
 	folder := t.TempDir()
 	script := `printf '%s\n' "$@" > arguments
-read begin; read said; echo "$said" > said
+read begin; read settings; read said; echo "$said" > said
 echo '{"type":"system","subtype":"init","permissionMode":"default"}'
 echo 'not json'
 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"I begin"},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"go test ./...","description":"Run tests"}}]}}'

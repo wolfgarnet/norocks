@@ -59,6 +59,17 @@ func (app *app) readLibrary() {
 	}()
 }
 
+// pollLibrary takes the documents once they are read; true then.
+func (app *app) pollLibrary() bool {
+	select {
+	case app.library.sources = <-app.library.loading:
+		app.library.loading = nil
+		return true
+	default:
+		return false
+	}
+}
+
 // answerMaterial is an answer, to go along with another question.
 func answerMaterial(answer *question.Answer) material.Material {
 	line, _, _ := strings.Cut(answer.Turns[0].Asked, "\n")
@@ -68,13 +79,8 @@ func answerMaterial(answer *question.Answer) material.Material {
 // pollPicks picks for the question as it is written.
 func (box *askBox) pollPicks() {
 	app := box.app
-	if loading := app.library.loading; loading != nil {
-		select {
-		case app.library.sources = <-loading:
-			app.library.loading = nil
-			box.pickSoon = 1
-		default:
-		}
+	if app.pollLibrary() {
+		box.pickSoon = 1
 	}
 	if box.finding != nil {
 		select {
@@ -96,46 +102,35 @@ func (box *askBox) pollPicks() {
 	}
 }
 
-// pick offers what shares the question's words, on until it is left out.
-// What the user added, or clicked, stays as they have it.
+// pick picks for the question as it is now.
 func (box *askBox) pick() {
-	app := box.app
-	var picked []material.Material
-	if !app.project.NoPicking {
-		sources := slices.Clone(app.library.sources)
-		for _, each := range app.project.Answers {
-			if each.Waiting() || each == box.asks.along.not {
-				continue
-			}
-			if made := answerMaterial(each); len(made.Text) <= pickedSize {
-				sources = append(sources, material.NewSource(made, made.Text))
-			}
+	if box.pickFor(box.app, box.asks.along.about+"\n"+box.editor.GetText(), box.asks.along.not) {
+		box.build()
+	}
+}
+
+// picksFor are the documents and earlier answers that share a question's
+// words, but for those offered already and the answer it goes on from.
+func (app *app) picksFor(words string, not *question.Answer, offers []*offer) []material.Material {
+	if app.project.NoPicking {
+		return nil
+	}
+	sources := slices.Clone(app.library.sources)
+	for _, each := range app.project.Answers {
+		if each.Waiting() || each == not {
+			continue
 		}
-		sources = slices.DeleteFunc(sources, func(source material.Source) bool {
-			own := source.Path != "" && app.project.Written.Path != "" && source.Name == app.project.Written.Path
-			return own || slices.ContainsFunc(box.offers, func(each *offer) bool {
-				return !each.picked && each.material != nil && each.material.Same(source.Material)
-			})
+		if made := answerMaterial(each); len(made.Text) <= pickedSize {
+			sources = append(sources, material.NewSource(made, made.Text))
+		}
+	}
+	sources = slices.DeleteFunc(sources, func(source material.Source) bool {
+		own := source.Path != "" && app.project.Written.Path != "" && source.Name == app.project.Written.Path
+		return own || slices.ContainsFunc(offers, func(each *offer) bool {
+			return !each.picked && each.material != nil && each.material.Same(source.Material)
 		})
-		picked = material.Pick(sources, box.asks.along.about+"\n"+box.editor.GetText(), pickedAtMost)
-	}
-	var before []material.Material
-	for _, each := range box.offers {
-		if each.picked {
-			before = append(before, *each.material)
-		}
-	}
-	if slices.Equal(before, picked) {
-		return
-	}
-	box.offers = slices.DeleteFunc(box.offers, func(each *offer) bool { return each.picked })
-	for _, each := range picked {
-		made := offerOf(each, true)
-		made.picked = true
-		made.tip = strings.TrimSpace(each.Path + "\nPicked for the words it shares with your question")
-		box.offers = append(box.offers, made)
-	}
-	box.build()
+	})
+	return material.Pick(sources, words, pickedAtMost)
 }
 
 // find looks for where the code asked about is used, and what its commits

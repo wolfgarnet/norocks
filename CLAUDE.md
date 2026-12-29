@@ -1,7 +1,8 @@
 # productmanager
 
-A desktop app in which a product manager steers an AI agent through building
-an application: to a spec, then through its iterations. The agent proposes,
+A desktop app on top of Claude Code in which a product manager steers an AI
+agent through building an application: by asking in their own words, or through
+a spec and its iterations. The agent proposes,
 the product manager decides. Built on pixframe (`../pixframe`). See
 `docs/product-manager/spec.md`.
 
@@ -21,12 +22,16 @@ The tests start ebiten and need a display.
 ```
 main.go      starts the window
 app.go       the window: steps, pages, sending, the reply arriving
+home.go      the Start screen, and the frame of the calm screens
+session.go   the screen of something asked: the one thing it has come to
+sessions.go  where a session stands, the list of them, its work and check
 asking.go    the agent in the window: rounds, what is asked about a part,
              progress, cancel, failure; undo
 saving.go    saving as the user works; new, open and rename a project
-questions.go quick questions: the row at the top, asking, the answers page
+questions.go questions: asking, follow-ups, the page with every answer
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
+with.go      what goes along with what is written on Start, on its button
 along.go     what goes along with a question, and the prompt to read
 picking.go   the documents picked for a question by the app
 ready.go     the Ready page: the check, the spec in the repository, the log
@@ -84,8 +89,9 @@ docs/        living specs
 - A link is on the part that follows from another, and leads to its cause.
   See both ways with `board.Relations`. The user's own stand, and one they
   removed is not brought back.
-- A part belongs to a scope: the spec, the list of iterations, a plan or the
-  review of a build (`part.Review`).
+- A part belongs to a scope: the spec, the list of iterations, what was asked
+  for outside the spec (`part.Jobs`), a plan or the review of a build
+  (`part.Review`).
   Look at one with `board.In(scope)`; change through the whole board.
 - A change to the board goes through `app.change`, so it can be undone.
 
@@ -94,7 +100,7 @@ docs/        living specs
 - Projects are in `$XDG_DATA_HOME/productmanager/projects/` (else
   `~/.local/share/`), the user's alone (`0600`): they say what is planned.
 - Settings are in `os.UserConfigDir()/productmanager/settings.json`.
-  A project's own (account, program, model) are in its file, over those:
+  A project's own (account, program, model, effort) are in its file, over those:
   run the agent with `app.agent()`.
 - Question templates are in `questions.json` beside the settings.
 - Outside a build, the agent reads files only in the application's folder,
@@ -121,6 +127,9 @@ docs/        living specs
 
 - Never launch the window or touch the clipboard. The user checks visuals.
 - Read pixframe's `GUIDE.md` (its "Pitfalls" too) before UI work.
+- Start and a session (`app.calm`) show one thing at a time. Anything else that
+  can be done goes under More, not on the screen.
+- What a session shows follows from `app.stage`; keep no other state of it.
 - Theme colours in rounded images are read when made: a theme switch makes
   the cards, strip and buttons again.
 

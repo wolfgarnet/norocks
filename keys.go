@@ -43,10 +43,11 @@ var keySections = []help.Section{
 	{Name: "Writing", Keys: []help.Key{
 		{Key: "Enter", Does: "take what was written on a part"},
 		{Key: "Shift+Enter", Does: "a new line"},
-		{Key: "Escape", Does: "cancel"},
+		{Key: "Escape", Does: "cancel, then back to where you came from"},
 	}},
 	{Name: "Window", Keys: []help.Key{
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
+		{Key: "Ctrl+0", Does: "home: ask something, or go on with something"},
 		{Key: "Ctrl+1 to 9", Does: "Describe, Specify, the answers to your questions, the code, Ready, the iterations, the build, its review, keeping it"},
 		{Key: "Ctrl+R", Does: "recap: what is agreed, and what is still needed"},
 		{Key: "Alt+1 to Alt+9", Does: "the starred questions, in order"},
@@ -71,6 +72,8 @@ func (app *app) keys(typing bool) {
 	switch {
 	case keys.ControlPressed(ebiten.KeyEnter):
 		app.send()
+	case keys.ControlPressed(ebiten.KeyDigit0):
+		app.show(onHome)
 	case keys.ControlPressed(ebiten.KeyDigit1):
 		app.show(onDescribe)
 	case keys.ControlPressed(ebiten.KeyDigit2):
@@ -183,6 +186,8 @@ func (app *app) menuList() []menu.Menu {
 		{Name: "P&art", Items: app.partItems()},
 		{Name: "&Questions", Items: app.questionItems()},
 		{Name: "&View", Items: []menu.Item{
+			action("Home", "Ctrl+0", func() { app.show(onHome) }),
+			menu.Separator,
 			action("Describe", "Ctrl+1", func() { app.show(onDescribe) }),
 			action("Specify", "Ctrl+2", func() { app.showScope("") }),
 			action("Answers", "Ctrl+3", func() { app.show(onQuestions) }),

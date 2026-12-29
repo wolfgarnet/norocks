@@ -143,7 +143,7 @@ func TestASectionsMenuIsForTheInnermost(t *testing.T) {
 	until(t, app, "the answer", answered(app))
 	answer := app.project.Answers[0]
 	answer.Section(0, 0).Under = []question.Section{{Title: "Under it", Body: "More"}}
-	app.refresh()
+	app.show(onQuestions)
 	tick(t, app, 1280, 820)
 	outer := app.asked.cards.Children()[1].(*widget.Container)
 	children := outer.Children()

@@ -65,7 +65,6 @@ func TestARealReplyBecomesPartsAndIsKept(t *testing.T) {
 	require.NoError(t, app.close())
 
 	again := opened(t, options{store: store, settings: runs(fake)})
-	assert.True(t, again.page == onSpecify, "the last project opens")
 	assert.Equal(t, "Shows the time in two cities", again.describe.editor.GetText())
 	assert.Equal(t, app.specify.document.Source(), again.specify.document.Source())
 	assert.Equal(t, 2, again.board.Unsent())

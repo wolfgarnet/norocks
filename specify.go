@@ -318,7 +318,7 @@ func (page *specifyPage) pick(id string) {
 			changed.paint()
 		}
 	}
-	page.app.menus.SetMenus(page.app.menuList())
+	page.app.setMenus()
 }
 
 // step picks the part before or after the one picked.

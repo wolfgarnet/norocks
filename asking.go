@@ -42,6 +42,10 @@ type asking struct {
 	sent string
 	// activity is what the agent does before it writes, as reading a file.
 	activity string
+	// runs is the model and the effort it runs with, as far as is known.
+	runs agent.Running
+	// tellModel is told of the model once the agent says it.
+	tellModel func(model string)
 	// id is the part, or the answer, asked about.
 	id string
 	about
@@ -86,8 +90,11 @@ func (app *app) start(request agent.Request, materials []material.Material) (*as
 		return nil, fmt.Errorf("making the project's folder: %w", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	settings := app.agent()
 	return &asking{
-		events: agent.Run(ctx, app.agent(), folder, request), cancel: cancel, started: app.now(),
+		events: agent.Run(ctx, settings, folder, request), cancel: cancel, started: app.now(),
+		runs:      agent.Running{Model: settings.Model, Effort: settings.Effort},
+		tellModel: func(model string) { app.models[fmt.Sprint(settings)] = model },
 	}, nil
 }
 
@@ -98,10 +105,16 @@ func (app *app) told() prompt.Project { return app.toldIn("") }
 // spec, and for an iteration the others too, but not how they are planned.
 func (app *app) toldIn(scope string) prompt.Project {
 	made := prompt.Project{Description: app.describe.editor.GetText(), Parts: app.board.In("").Parts, Changed: app.board.In(scope).Changed(), Folder: app.project.Folder}
-	if scope != "" {
+	id, reviewed := part.Reviewed(scope)
+	if !reviewed {
+		id = scope
+	}
+	if job := app.board.Find(id); job != nil && job.Job() {
+		made.Parts = append(made.Parts, job)
+	} else if scope != "" {
 		made.Parts = append(made.Parts, app.board.In(part.Listed).Parts...)
 	}
-	if id, reviewed := part.Reviewed(scope); reviewed {
+	if reviewed {
 		made.Parts = append(made.Parts, app.board.In(id).Parts...)
 		if built := app.build(id); built != nil && !built.Removed {
 			made.Folder = built.Folder
@@ -291,6 +304,11 @@ func (asking *asking) poll() (agent.Event, bool) {
 				asking.cancel()
 				return event, true
 			}
+			if event.Model != "" {
+				asking.runs.Model = event.Model
+				asking.tellModel(event.Model)
+				continue
+			}
 			if event.Activity != "" {
 				asking.activity = event.Activity
 				continue
@@ -420,10 +438,15 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 		if _, reviewed := part.Reviewed(scope); reviewed {
 			nothing = "The check found nothing beyond what you approved"
 		}
-		app.window.Notices.Notify(nothing)
+		if app.page != onSession {
+			app.window.Notices.Notify(nothing)
+		}
 	}
 	app.steps.Clear()
 	app.hidden, app.wait = len(reply.Parts), 0
+	if app.page == onSession {
+		app.hidden = 0 // they are taken one at a time there
+	}
 	for _, each := range app.board.In(app.specify.scope).Parts {
 		if each.Proposal != nil {
 			// What answers the user's own objections comes first.

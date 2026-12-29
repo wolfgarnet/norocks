@@ -1,0 +1,314 @@
+package main
+
+import (
+	stdimage "image"
+	"image/color"
+	"slices"
+	"strings"
+
+	"github.com/ebitenui/ebitenui/image"
+	"github.com/ebitenui/ebitenui/widget"
+
+	"github.com/wolfgarnet/pixframe/menu"
+	"github.com/wolfgarnet/pixframe/textedit/editor"
+	"github.com/wolfgarnet/pixframe/widgets"
+
+	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/productmanager/question"
+)
+
+const (
+	// readingWidth is the most the calm screens take of the window's width,
+	// before scaling: a longer line is hard to read.
+	readingWidth = 760
+	// continueShown is how many of what can be continued is listed at first.
+	continueShown = 5
+	// quickShown is how many quick questions show; a menu has the rest.
+	quickShown = 4
+)
+
+// centred gives its only child the middle of the room, no wider than reads
+// well.
+type centred struct {
+	factor func() float64
+}
+
+func (layout centred) PreferredSize(children []widget.PreferredSizeLocateableWidget) (int, int) {
+	if len(children) == 0 {
+		return 0, 0
+	}
+	_, height := children[0].PreferredSize()
+	return 1, height
+}
+
+func (layout centred) Layout(children []widget.PreferredSizeLocateableWidget, rect stdimage.Rectangle) {
+	width := min(rect.Dx(), int(readingWidth*layout.factor()))
+	rect.Min.X += (rect.Dx() - width) / 2
+	rect.Max.X = rect.Min.X + width
+	for _, child := range children {
+		child.SetLocation(rect)
+	}
+}
+
+// calm is a screen with one thing on it: a head, what is read, and what can
+// be done, in the middle of the window.
+type calm struct {
+	app       *app
+	container *widget.Container
+	head      *widget.Container
+	content   *widget.Container
+	scroll    *widgets.Scroll
+	foot      *widget.Container
+	// bar is the width of the head and the foot, and inside of the content.
+	bar    slot
+	inside slot
+}
+
+func newCalm(app *app) calm {
+	made := calm{app: app}
+	made.head = app.column(12, app.kit.Insets(20, 20, 18, 10))
+	made.content = app.column(12, app.kit.Insets(20, 20, 6, 12))
+	made.scroll = app.kit.Scroll(made.content)
+	made.foot = app.column(10, app.kit.Insets(20, 20, 8, 20))
+	rows := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
+		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
+	)))
+	rows.AddChild(made.head, made.scroll, made.foot)
+	made.container = widget.NewContainer(widget.ContainerOpts.Layout(centred{factor: app.kit.Factor}))
+	made.container.AddChild(rows)
+	return made
+}
+
+func (calm *calm) clear() {
+	for _, each := range []*widget.Container{calm.head, calm.content, calm.foot} {
+		each.RemoveChildren()
+	}
+}
+
+// ends is a row with something at its left, a text that takes the room, and
+// something at its right.
+func (app *app) ends(left widget.PreferredSizeLocateableWidget, middle widget.PreferredSizeLocateableWidget, right widget.PreferredSizeLocateableWidget) *widget.Container {
+	row := widget.NewContainer(
+		widget.ContainerOpts.Layout(app.kit.GridLayout(10, 0,
+			widget.GridLayoutOpts.Columns(3), widget.GridLayoutOpts.Stretch([]bool{false, true, false}, []bool{false}),
+		)),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
+	)
+	row.AddChild(left, middle, right)
+	return row
+}
+
+// menuButton is a quiet button that opens a menu under it.
+func (app *app) menuButton(label string, tip string, items func() []menu.Item) *widget.Button {
+	var button *widget.Button
+	button = app.kit.FlatButton(label, tip, func() {
+		rect := button.GetWidget().Rect
+		app.popup.Open(items(), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
+	})
+	return button
+}
+
+// homePage is where one begins: what can be asked at once, a place to write,
+// and what can be continued.
+type homePage struct {
+	calm
+	editor *editor.Editor
+	// picked is the quick question what is written is for; nil for the
+	// user's own words.
+	picked *question.Template
+	// goes is what goes along with it.
+	goes goesAlong
+	// all shows everything there is to continue.
+	all bool
+	// listed are the lines on show.
+	listed []entry
+	names  slot
+}
+
+func newHomePage(app *app) *homePage {
+	page := &homePage{calm: newCalm(app)}
+	page.goes.page = page
+	page.goes.reset()
+	page.makeEditor("")
+	return page
+}
+
+// makeEditor makes the place to write for what is picked.
+func (page *homePage) makeEditor(text string) {
+	hint := "What do you want to do? Ask, or say what you want changed or made."
+	if page.picked != nil {
+		if hint = page.picked.Input; hint == "" {
+			hint = "What is it about?"
+		}
+	}
+	options := page.app.editorOptions(hint)
+	options.MaxLines = 8
+	options.Submit = func(string) { page.submit() }
+	page.editor = page.app.editor(options)
+	page.editor.SetText(text)
+}
+
+func (page *homePage) reset() {
+	page.picked, page.all = nil, false
+	page.goes.reset()
+	page.makeEditor("")
+}
+
+// pick has what is written be for a quick question, or, picked again, not.
+func (page *homePage) pick(template *question.Template) {
+	if page.picked == template {
+		template = nil
+	}
+	page.picked = template
+	page.app.leaveEditors()
+	page.makeEditor(page.editor.GetText())
+	page.app.refresh()
+	page.app.focusSoon(page.editor)
+}
+
+func (page *homePage) submit() {
+	text := strings.TrimSpace(page.editor.GetText())
+	if text == "" {
+		page.app.window.Notices.Notify("Write a few words first")
+		return
+	}
+	page.goes.pickFor(page.app, text, nil) // sent sooner than it is picked for
+	asked, _ := page.app.newAnswer(page.picked, nil, text, false)
+	asked.Goes = chosen(page.goes.offers)
+	page.reset()
+	page.app.ask(asked)
+}
+
+func (page *homePage) rebuild() {
+	app, theme := page.app, page.app.palette
+	if app.page != onHome {
+		return
+	}
+	offset := page.scroll.Offset()
+	page.clear()
+	page.goes.renew()
+	page.head.AddChild(app.ends(
+		app.menuButton(brief(app.project.Name(), 40)+" ▼", "The project on show: another, or a new one", app.projectItems),
+		app.column(0, app.kit.InsetsSimple(0)),
+		app.menuButton("More ▼", "The spec, the code, settings and the rest", app.moreItems),
+	))
+
+	var quick []widget.PreferredSizeLocateableWidget
+	starred := app.questions.Starred()
+	shown := starred[:min(len(starred), quickShown)]
+	if page.picked != nil && !slices.Contains(shown, page.picked) {
+		shown = append(slices.Clone(shown), page.picked)
+	}
+	for _, each := range shown {
+		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
+		if each == page.picked {
+			fill, ink = theme.Accent, theme.OnKind
+		}
+		quick = append(quick, app.button(each.Name(), each.Input, fill, ink, func() { page.pick(each) }))
+	}
+	quick = append(quick, app.menuButton("▼", "Every quick question, and where to change them", app.questionItems))
+	page.head.AddChild(app.flow(&page.bar, quick...), page.editor)
+
+	actions := []widget.PreferredSizeLocateableWidget{app.button("Send", "Enter. Shift+Enter adds a line", theme.Accent, theme.OnKind, page.submit)}
+	if !app.demo {
+		page.goes.button = app.menuButton(page.goes.label(), "What Claude gets to go by besides your words", page.goes.items)
+		actions = append(actions, page.goes.button)
+		actions = append(actions, app.willRunWith()...)
+	}
+	if app.project.Folder == "" && !app.demo {
+		actions = append(actions, app.menuButton("Connect your app's code ▼", "Claude goes only by what you write until then", app.connectItems))
+	}
+	page.head.AddChild(app.flow(&page.bar, actions...))
+
+	page.listed = app.entries()
+	total := len(page.listed)
+	if !page.all {
+		page.listed = slices.DeleteFunc(page.listed, func(each entry) bool { return each.kept })
+		page.listed = page.listed[:min(len(page.listed), continueShown)]
+	}
+	if total == 0 {
+		return
+	}
+	page.content.AddChild(app.wrapped(app.kit, "Continue", theme.Dim, &page.inside))
+	for _, each := range page.listed {
+		page.content.AddChild(page.makeEntry(each))
+	}
+	if page.all && total > continueShown {
+		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show fewer", "", func() { page.showAll(false) })))
+	} else if total > len(page.listed) {
+		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show all", counted(total, "session"), func() { page.showAll(true) })))
+	}
+	page.scroll.ScrollBy(offset - page.scroll.Offset())
+}
+
+func (page *homePage) showAll(all bool) {
+	page.all = all
+	page.app.refresh()
+}
+
+// colourOf is how a session's state is marked.
+func (app *app) colourOf(standing standing) color.Color {
+	theme := app.palette
+	return [...]color.Color{theme.Accent, theme.Note, theme.Requirement, mix(theme.Dim, theme.Background, 0.4)}[standing]
+}
+
+// makeEntry is a line to continue from: pressed anywhere, it opens.
+func (page *homePage) makeEntry(shown entry) *widget.Container {
+	app, theme := page.app, page.app.palette
+	size := int(10 * app.kit.Factor())
+	middle := func(width int) widget.WidgetOpt {
+		return widget.WidgetOpts.LayoutData(widget.GridLayoutData{MaxWidth: width, MaxHeight: width, VerticalPosition: widget.GridLayoutPositionCenter})
+	}
+	dot := widget.NewContainer(widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(size, size), middle(size)))
+	app.kit.Background(dot, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(app.colourOf(shown.standing), nil, int(5*scale), 0)
+	})
+	ink := color.Color(theme.Dim)
+	if shown.standing == wantsYou {
+		ink = theme.Accent
+	}
+	state := widget.NewText(widget.TextOpts.Text(shown.state, app.kit.TextFace(), ink))
+	row := app.ends(dot, app.wrapped(app.kit, brief(shown.title, 70), theme.Strong, &page.names), state)
+	line := app.column(0, app.kit.Insets(14, 14, 9, 9))
+	line.AddChild(row)
+	app.kit.Background(line, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Raised, nil, int(8*scale), 0)
+	})
+	line.GetWidget().MouseButtonClickedEvent.AddHandler(func(any) { shown.open() })
+	return line
+}
+
+// connectItems are the ways to give the project its code.
+func (app *app) connectItems() []menu.Item {
+	return []menu.Item{
+		{Name: "It is there already: choose its folder…", Run: app.chooseFolder},
+		{Name: "It is new: make a folder for it…", Run: app.newFolder},
+	}
+}
+
+// moreItems are the places the calm screens don't show.
+func (app *app) moreItems() []menu.Item {
+	spec := "Write a spec…"
+	run := func() { app.show(onDescribe) }
+	if len(app.board.In("").Parts) > 0 {
+		spec, run = "The spec", func() { app.showScope("") }
+	}
+	items := []menu.Item{{Name: spec, Run: run}}
+	if len(app.board.In("").Parts) > 0 {
+		items = append(items, menu.Item{Name: "The iterations", Run: func() { app.showScope(part.Listed) }})
+	}
+	if app.project.Folder != "" {
+		items = append(items, menu.Item{Name: "The code", Run: func() { app.show(onCode) }})
+	}
+	if len(app.project.Answers) > 0 {
+		items = append(items, menu.Item{Name: "Every answer", Run: func() { app.show(onQuestions) }})
+	}
+	items = append(items, menu.Separator, menu.Item{Name: "Quick questions…", Run: func() { app.show(onTemplates) }})
+	if !app.demo {
+		items = append(items, menu.Item{Name: "Settings…", Key: "Ctrl+,", Run: func() { app.show(onSettings) }})
+	}
+	return append(items,
+		menu.Item{Name: "Light or dark", Key: "Ctrl+T", Run: app.switchTheme},
+		menu.Item{Name: "Keys", Key: "?", Run: app.help.Open},
+		menu.Separator, menu.Item{Name: "Quit", Key: "Ctrl+Q", Run: app.window.Quit})
+}

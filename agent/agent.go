@@ -28,6 +28,8 @@ type Settings struct {
 	Command []string
 	// Model is the model asked for; "" is the agent's own default.
 	Model string
+	// Effort is how much it is to think, of Efforts; "" is its own default.
+	Effort string
 	// Environment are variables set for the agent. A value may start with
 	// ~/ and name other variables as $NAME.
 	Environment map[string]string
@@ -55,6 +57,8 @@ type Event struct {
 	Partial string
 	// Activity says what the agent is doing, as reading a file.
 	Activity string
+	// Model is the model it runs with, told once as it begins.
+	Model string
 	// Done says the reply is whole: Reply is its JSON, or Text what came
 	// instead when it didn't fit the schema.
 	Done  bool
@@ -99,6 +103,9 @@ func (settings Settings) arguments(request Request) []string {
 	}
 	if settings.Model != "" {
 		arguments = append(arguments, "--model", settings.Model)
+	}
+	if settings.Effort != "" {
+		arguments = append(arguments, "--effort", settings.Effort)
 	}
 	return arguments
 }
@@ -184,7 +191,7 @@ func run(ctx context.Context, settings Settings, directory string, request Reque
 		switch {
 		case ends:
 			last = &event
-		case event.Partial != "" || event.Activity != "":
+		case event.Partial != "" || event.Activity != "" || event.Model != "":
 			send(event)
 		}
 	}
@@ -226,6 +233,7 @@ func (reader *reader) read(line []byte) (event Event, ends bool) {
 		Subtype string `json:"subtype"`
 		IsError bool   `json:"is_error"`
 		Result  string `json:"result"`
+		Model   string `json:"model"`
 		// Errors say what went wrong, for a result with no text.
 		Errors     []string        `json:"errors"`
 		Structured json.RawMessage `json:"structured_output"`
@@ -247,6 +255,8 @@ func (reader *reader) read(line []byte) (event Event, ends bool) {
 		return Event{}, false
 	}
 	switch message.Type {
+	case "system":
+		return Event{Model: message.Model}, false
 	case "stream_event":
 		if message.Event.Type == "content_block_start" {
 			reader.other = message.Event.Block.Name != "" && message.Event.Block.Name != replyTool

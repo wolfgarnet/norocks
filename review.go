@@ -127,9 +127,16 @@ func (app *app) startCheck(made *build.Build) {
 	scope := part.Review(made.Iteration)
 	app.failure, app.failedIn = "", scope
 	app.examine(made.Iteration)
+	show := func() {
+		if app.page == onSession || app.isJob(made.Iteration) {
+			app.refresh()
+			return
+		}
+		app.showScope(scope)
+	}
 	fail := func(reason string) {
 		app.failure = reason
-		app.showScope(scope)
+		show()
 	}
 	if app.examined.problem != "" {
 		fail(app.examined.problem)
@@ -156,7 +163,7 @@ func (app *app) startCheck(made *build.Build) {
 	}
 	started.scope, started.check = scope, given
 	app.asking = started
-	app.showScope(scope)
+	show()
 }
 
 // unspoken are the libraries that nothing settled in the spec, the plan or
@@ -234,12 +241,17 @@ func (app *app) sendBack(made *build.Build) {
 	made.Checked = ""
 	// The agent has it now: it can't be undone.
 	app.steps.Clear()
+	if app.page == onSession {
+		app.refresh()
+		return
+	}
 	app.showBuild(made.Iteration)
 }
 
 // approve accepts the work, once all found in it is settled. What speaks
-// against it otherwise is told, and the user decides.
-func (app *app) approve(made *build.Build) {
+// against it otherwise is told, and the user decides. Then says what follows,
+// nil for nothing.
+func (app *app) approve(made *build.Build, then func()) {
 	id := made.Iteration
 	if made.Removed || app.keeping.doing != nil {
 		return
@@ -283,6 +295,9 @@ func (app *app) approve(made *build.Build) {
 	accept := func() {
 		made.Approved, made.Kept = app.now(), print
 		app.refresh()
+		if then != nil {
+			then()
+		}
 	}
 	if len(against) == 0 {
 		accept()
@@ -339,7 +354,7 @@ func (page *specifyPage) makeReviewHeading(id string) {
 		if app.checked(made) && len(app.board.In(page.scope).LeftOpen()) == 0 && len(app.toCarryOut(made)) == 0 {
 			fill, ink = theme.Requirement, theme.OnKind
 		}
-		buttons = append(buttons, app.button("Accept the work", "Once all found in it is settled", fill, ink, func() { app.approve(made) }))
+		buttons = append(buttons, app.button("Accept the work", "Once all found in it is settled", fill, ink, func() { app.approve(made, nil) }))
 	}
 	if count := len(app.examined.changes); count > 0 {
 		buttons = append(buttons, app.button("What changed · "+counted(count, "file"), "Every line", theme.Button, theme.Text, func() { app.showChanges(made) }))

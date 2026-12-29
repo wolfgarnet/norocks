@@ -51,7 +51,8 @@ func TestAnotherFolderMayBeAnotherApp(t *testing.T) {
 
 func TestTheProjectIsNamedAtTheTop(t *testing.T) {
 	app := begun(t)
-	press(t, app, app.strip, "Two clocks ▼")
+	app.show(onHome)
+	press(t, app, app.home.head, "Two clocks ▼")
 	items := app.popup.Items()
 	require.NotEmpty(t, items)
 	before := app.project.ID

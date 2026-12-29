@@ -117,6 +117,10 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	clear(app.failures)
 	clear(app.unanswered)
 	app.asked.reset()
+	app.home.reset()
+	app.session.reset()
+	clear(app.unseen)
+	app.checkDue = ""
 	app.linkFailure, app.linksSought = "", false
 	app.talk.reset()
 	for key, conclusion := range opened.Conclusions {
@@ -142,11 +146,9 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.describe.editor.SetText(opened.Description)
 	app.specify.reset()
 	app.specify.pickNext()
-	if len(opened.Parts) > 0 {
-		app.show(onSpecify)
-	} else {
-		app.show(onDescribe)
-	}
+	app.readLibrary()
+	app.show(onHome)
+	app.focusSoon(app.home.editor)
 }
 
 // leave makes sure the project on show can be left: saved, and no agent
@@ -175,7 +177,7 @@ func (app *app) newProject() bool {
 	}
 	app.list()
 	app.use(app.store.New(app.now()), nil)
-	app.focusSoon(app.describe.editor)
+	app.focusSoon(app.home.editor)
 	return true
 }
 

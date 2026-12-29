@@ -78,7 +78,7 @@ func TestReviewingTheWork(t *testing.T) {
 	hours, seconds := titled(t, app, "It shows twelve hours"), titled(t, app, "It shows seconds")
 	library := titled(t, app, "The app uses the library example.com/fancy/v2")
 	assert.Equal(t, part.Open, seconds.State)
-	app.approve(made)
+	app.approve(made, nil)
 	assert.True(t, made.Approved.IsZero(), "there is something open")
 	click(t, app, seconds.ID, "Accept")
 	click(t, app, library.ID, "Accept")
@@ -107,7 +107,7 @@ func TestReviewingTheWork(t *testing.T) {
 	for _, each := range app.board.In(part.Review("one")).LeftOpen() {
 		click(t, app, each.ID, "Accept") // what the builder said again
 	}
-	app.approve(made)
+	app.approve(made, nil)
 	require.NotNil(t, app.window.Asking(), "the check wasn't given all")
 	app.window.Answer(true)
 	assert.True(t, app.approved(made))

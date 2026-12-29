@@ -189,3 +189,19 @@ func Proposal(id string) (part.Part, bool) {
 	}
 	return part.Part{}, false
 }
+
+// Work is the made-up reply to something wanted done: what to decide first,
+// and then what will be done.
+func Work(again bool) (string, []part.Part) {
+	steps := []part.Part{
+		{Kind: part.Step, Title: "A button under the invoice saves it as a PDF", Body: "The file is named after the customer and the number."},
+		{Kind: part.Step, Title: "A PDF saved without signal is there when the phone is opened again"},
+	}
+	if again {
+		return "Save as PDF", steps
+	}
+	return "Save as PDF", append([]part.Part{
+		{Kind: part.Question, Title: "Which paper size should it have?", Choices: []string{"A4", "Letter", "The user chooses"}},
+		{Kind: part.Decision, Title: "Leave the workshop's logo out for now", Why: "There is nowhere to upload one yet.", Choices: []string{"Add a place to upload it"}},
+	}, steps...)
+}

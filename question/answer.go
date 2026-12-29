@@ -62,6 +62,9 @@ type Turn struct {
 	Sections []Section `json:"sections,omitempty"`
 	// FollowUps are what the agent suggests asking next.
 	FollowUps []string `json:"follow_ups,omitempty"`
+	// Work says that what came back is something to do, in the plan of the
+	// answer's job.
+	Work bool `json:"work,omitempty"`
 }
 
 // Answer is a question asked from a template, and all that followed. It
@@ -79,6 +82,39 @@ type Answer struct {
 	Makes Making `json:"makes,omitempty"`
 	// Goes is what goes with it, and with what is asked after it.
 	Goes material.Choice `json:"goes,omitzero"`
+	// Free says it was written in the user's own words, from no template:
+	// what comes back may be an answer or work. Named says the user gave the
+	// title.
+	Free  bool `json:"free,omitempty"`
+	Named bool `json:"named,omitempty"`
+	// Jobs are the parts of the board that came of it as work, the last the
+	// one under way, and Large says that one is too much for one go.
+	Jobs  []string `json:"jobs,omitempty"`
+	Large bool     `json:"large,omitempty"`
+	// Changed is when something last came of it.
+	Changed time.Time `json:"changed,omitzero"`
+}
+
+// Job is the work under way, "" for none.
+func (answer *Answer) Job() string {
+	if len(answer.Jobs) == 0 {
+		return ""
+	}
+	return answer.Jobs[len(answer.Jobs)-1]
+}
+
+// Responds says what is asked last may be answered with work: anything but
+// the first question from a template.
+func (answer *Answer) Responds() bool {
+	return !answer.MakesParts() && (answer.Free || len(answer.Turns) > 1)
+}
+
+// Touched is the last time something came of it, or else when it was asked.
+func (answer *Answer) Touched() time.Time {
+	if answer.Changed.After(answer.Asked) {
+		return answer.Changed
+	}
+	return answer.Asked
 }
 
 // Markdown is all that was asked and answered.
@@ -126,7 +162,7 @@ const idPrefix = "answer-"
 func (answer *Answer) Last() *Turn { return &answer.Turns[len(answer.Turns)-1] }
 
 // Waiting says the last turn has no reply.
-func (answer *Answer) Waiting() bool { return len(answer.Last().Sections) == 0 }
+func (answer *Answer) Waiting() bool { return len(answer.Last().Sections) == 0 && !answer.Last().Work }
 
 // Next are what is natural to ask now: the template's follow-ups, then the
 // agent's, without those asked.

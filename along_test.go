@@ -95,7 +95,7 @@ func TestEarlierAnswersAndCodeGoAlong(t *testing.T) {
 	app.project.Answers = []*question.Answer{{ID: "answer-1", Title: "Why", Turns: []question.Turn{{Asked: "rain", Sections: []question.Section{{Title: "Clouds", Body: "Grey"}}}}}}
 	app.askQuestion(app.questions.Find("explain-error"))
 	app.box.editor.SetText("panic")
-	items := app.box.addItems()
+	items := app.addItems(app.box.add, func(problem string) { app.box.problem = problem })
 	require.Len(t, items, 4)
 	assert.Contains(t, items[1].Name, "func Total")
 	items[1].Run()

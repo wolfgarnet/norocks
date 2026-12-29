@@ -28,6 +28,8 @@ type AgentSettings struct {
 	Command []string `json:"command"`
 	// Model is the model asked for; the agent's default when left out.
 	Model string `json:"model"`
+	// Effort is how much the agent is to think; its default when left out.
+	Effort string `json:"effort,omitempty"`
 	// Environment are variables set for the agent, as CLAUDE_CONFIG_DIR,
 	// which picks the account it is signed in with.
 	Environment map[string]string `json:"environment"`
@@ -40,7 +42,7 @@ func Defaults() Settings {
 
 // Run is how the agent is run.
 func (settings AgentSettings) Run() agent.Settings {
-	return agent.Settings{Command: settings.Command, Model: settings.Model, Environment: settings.Environment}
+	return agent.Settings{Command: settings.Command, Model: settings.Model, Effort: settings.Effort, Environment: settings.Environment}
 }
 
 // Path is where the settings file is.

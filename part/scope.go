@@ -53,8 +53,12 @@ func (board *Board) ScopeName(scope string) string {
 		return "The spec"
 	case scope == Listed:
 		return "The iterations"
+	case scope == Jobs:
+		return "What you asked for"
 	case found == nil:
 		return "An iteration that is gone"
+	case found.Job():
+		return found.Title
 	case board.Number(scope) == 0:
 		return "Iteration: " + found.Title
 	default:

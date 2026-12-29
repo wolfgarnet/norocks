@@ -1,11 +1,12 @@
 # Product manager: Living Spec
 
-Status: **version 1 built; version 2, phase 13 built, to be tried**. Phases wait for
+Status: **version 1 built; version 2, phase 14 built, to be tried**. Phases wait for
 confirmation.
 
 ## Goal
-A colourful, delightful desktop app in which a product manager steers an AI
-agent through building an application: first to a spec, then through its
+A calm, delightful desktop app on top of Claude Code, in which a product manager
+steers an AI agent through building an application: by asking and asking for
+things in their own words, and, for what is large, through a spec and its
 implementation, one iteration at a time.
 
 The agent's replies are never a wall of text. Each is cut into parts, and
@@ -24,6 +25,20 @@ silently is shown as a decision, with its alternatives.
 - Issue trackers, estimates and time plans.
 
 ## How it works
+
+### The three screens
+Asked for on 2026-12-29, as the window had too much on it to tell what one is
+working on from what are only options.
+
+1. **Start:** a few quick questions, one box, "What do you want to do?", and under
+   it what can be continued, those that need the user first.
+2. **Working:** what was asked, one line on what the agent is doing, and Stop.
+3. **Response:** whatever it came to. An answer is text to read. What the agent
+   must know is asked one thing at a time. What it will do is a short list to say
+   yes to. What it did is a summary, to keep, change or look into.
+
+Everything else is under "More". The sections below are about the spec, and
+what lies behind these screens.
 
 ### 1. Describe
 A large text field: what the app is, who it is for, what it must do. Send.
@@ -260,25 +275,25 @@ Only the main package knows the UI, so the rest is tested without a display.
 
 Phases 1 to 8 are a complete tool for writing specs.
 
-**Version 2** makes the cards understandable, how they relate and what a change
-touches, and then takes the design: how the window looks and feels. The links
-come first, as they decide what a card has to show.
+**Version 2** makes this a window on the agent for a product manager, not first
+of all a tool for writing specs. One thing at a time is on the screen; what can
+be done besides is out of sight until asked for. A spec is one of the things one
+can work on.
 
 - [x] **Phase 13: Links.** The agent says how cards relate, with a reason; cards
   show it both ways; the user follows, adds and removes. Projects there already
   get their links found.
-- [ ] **Phase 14: Impact.** How many cards one shapes, in all; what a change
-  would touch, seen before it is made ("What if…"), and explained when asked;
-  cards that rest on something changed are marked to be looked at again.
-  Nothing changes by itself.
-- [ ] **Phase 15: The map.** The picked card with its causes at the left and what
-  it shapes at the right, as a picture; related cards stand out in the list too.
-- [ ] **Phase 16: Clearer cards.** One plain sentence on what a card means for
-  those who use the app; one main button, the rest in a menu; details unfold.
+- [x] **Phase 14: Three screens.** Start, working, response. Anything can be asked
+  or asked for in the user's own words, and be planned, done, checked and kept
+  without a spec.
+- [ ] **Phase 15: Several at once.** More than one piece of work under way in a
+  project, each in its copy; then in several projects.
+- [ ] **Phase 16: The spec in the same way.** Its cards one at a time as the
+  other questions are; the page with all of them for those who want it.
 - [ ] **Phase 17: The look.** Colour, type, spacing, icons and small movements,
   everywhere.
-- [ ] **Phase 18: First use.** A guided start, empty pages that help, and always
-  one clear next step.
+- [ ] **Later, if missed:** sessions started in a terminal; what a change to a card
+  would touch; the map of cards; a guided start.
 
 ### Phase 1, as built
 - The made-up replies are in `sample/`: two rounds, one part that divides,
@@ -654,6 +669,51 @@ a script in the app's place:
   reply, and 14 found on 14 cards in 22 seconds.
 - The project's file is version 13.
 
+### Phase 14, as built
+- **The window opens on Start,** without menus, steps or status. Other pages have
+  these as before, with "‹ Home" first, or the way back to the session they are
+  about. Escape goes back; Ctrl+0 goes home.
+- **A session** is something asked and all that came of it. Its title is the
+  agent's, until the user gives one. The spec, with its iterations, is one line in
+  the same list. At most five are listed; Show all has the rest, and those that
+  are kept.
+- **The box** takes the user's own words, or a quick question's when one is
+  picked. Beside Send it says what goes along, as "With: your code, 2 documents":
+  a menu that turns each on or off, adds more, and shows the whole prompt. What
+  is picked follows what is written. The larger box is only for questions
+  asked where there is no box, as on the Code page or a card.
+- **The agent sees whether something is asked or asked for** (`prompt.Respond`),
+  only reading. The first question from a template is answered as before.
+- **Work** is a part in a scope of its own, `part.Jobs`, with its plan in the scope
+  of its ID, as an iteration's. So building, reviewing and keeping are the same.
+  It is not among the iterations, and not in the spec.
+- **Each reply gives the plan anew:** the steps and what was open are replaced, what
+  the user settled stays. What they decided is shown before it is sent, unless
+  they only said yes to what was proposed.
+- **"Do it"** accepts the steps and begins, in a copy unless chosen otherwise under
+  More. The mode is beside it. Work too large for one go offers a spec first.
+- **Beside Stop** are the mode, the model and the effort of what is under way, each
+  a menu to change it: the mode at once, the others from the next thing asked.
+  They are what the agent says it runs with (`agent.Running`), not what the app
+  believes. While it only reads, Claude Code doesn't say its effort: it shows when
+  chosen in the app, else as its default. An agent that has no such thing shows
+  nothing for it. Effort is a setting beside the model.
+  On Start the same three are beside Send, for what is asked next. Until the
+  agent has said which model its default is, it says "its default".
+- **The check** for decisions made without the user runs by itself when work ends.
+  It can be skipped, and what wasn't checked is said to be so. What it finds is
+  asked one at a time; a "no" goes back to the agent, and is checked again.
+- **"Keep it"** leads to the page of phase 12, without the spec.
+- **After work is kept,** or while its result is shown, one can go on writing. Once
+  kept, something more asked for is new work in the same session.
+- One piece of work at a time still; another waits with its plan.
+- A session with work not kept can't be removed before the work is.
+- Tried with the real agent on the example, planning only: 10 to 13 seconds. A
+  question was answered; a small wish came back as a choice, a step and a risk; a
+  vague one as three questions and no steps.
+- Not tried with the real agent: doing the work from these screens.
+- The project's file is version 14.
+
 ### Settings for a project, as built
 Asked for before phase 12.
 
@@ -719,3 +779,6 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-28: phase 12 built, and waiting conclusions shown and saved.
 - 2026-12-29: version 2 planned as phases 13 to 18, the links before the design.
 - 2026-12-29: phase 13 built.
+- 2026-12-29: version 2 planned again around three screens, as the window was
+  cluttered and too much about specs. Impact, the map and clearer cards wait.
+- 2026-12-29: phase 14 built.

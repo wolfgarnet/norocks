@@ -53,7 +53,11 @@ const focusTicks = 3
 type page int
 
 const (
-	onDescribe page = iota
+	// onHome is where one begins or goes on, and onSession something asked
+	// and what it has come to.
+	onHome page = iota
+	onSession
+	onDescribe
 	onSpecify
 	// onQuestions shows the answers to quick questions, and onTemplates
 	// the questions themselves, to change.
@@ -96,6 +100,8 @@ type app struct {
 	asked    *questionsPage
 	editing  *templatesPage
 	browser  *codePage
+	home     *homePage
+	session  *sessionPage
 	page     page
 
 	forms  *form.Modal
@@ -155,6 +161,13 @@ type app struct {
 	// others got no reply, by the answer's ID.
 	answering  map[string]*asking
 	unanswered map[string]string
+	// unseen are the answers that came while another page was on show.
+	unseen map[string]bool
+	// models is the model the agent said it runs with, by its settings.
+	models map[string]string
+	// checkDue is the job whose work is to be checked, once the agent is
+	// free; "" for none.
+	checkDue string
 	// linking is the search for how the cards relate, linksSought that one
 	// has been made, and linkFailure why the last one failed.
 	linking     *asking
@@ -200,7 +213,8 @@ func newApp(given options) (*app, error) {
 	result.project = &project.Project{}
 	result.asides, result.failures = map[string]*asking{}, map[string]failed{}
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
-	result.steps.OnChange = func() { result.menus.SetMenus(result.menuList()) }
+	result.unseen, result.models = map[string]bool{}, map[string]string{}
+	result.steps.OnChange = func() { result.setMenus() }
 	if result.demo {
 		result.rounds = sample.Rounds()
 	}
@@ -225,10 +239,6 @@ func newApp(given options) (*app, error) {
 
 	result.status = status.New(result.kit)
 	result.status.Notices = &result.window.Notices
-	result.status.Right = "Saved as you work · ? for help"
-	if result.demo {
-		result.status.Right = "Demo: made-up replies, nothing saved · ? for help"
-	}
 	result.popup = menu.NewPopup(result.kit)
 	result.forms = form.New(result.kit)
 	result.help = help.New(result.kit, keySections)
@@ -250,6 +260,7 @@ func newApp(given options) (*app, error) {
 	result.loadQuestions(given.questionsPath)
 	result.describe = newDescribePage(result)
 	result.asked = newQuestionsPage(result)
+	result.home, result.session = newHomePage(result), newSessionPage(result)
 	result.editing = newTemplatesPage(result)
 	result.browser, result.ready = newCodePage(result), newReadyPage(result)
 	result.works = newBuildPage(result)
@@ -259,7 +270,6 @@ func newApp(given options) (*app, error) {
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.kit)
 	result.specify = newSpecifyPage(result)
-	result.root.AddChild(result.menus, result.strip, result.body, result.status)
 	result.window.UI = &ebitenui.UI{Container: result.root}
 
 	result.menus.Register(result.window)
@@ -284,7 +294,8 @@ func newApp(given options) (*app, error) {
 		}
 		result.project = result.store.New(result.now())
 	}
-	result.show(onDescribe)
+	result.show(onHome)
+	result.focusSoon(result.home.editor)
 	return result, nil
 }
 
@@ -312,8 +323,22 @@ func (app *app) show(page page) {
 		app.browser.leave()
 	}
 	app.page = page
+	app.root.RemoveChildren()
+	if app.calm() {
+		// Nothing in place of the menus and the strip: the third row is the
+		// one that takes the room.
+		app.root.AddChild(widget.NewContainer(), widget.NewContainer(), app.body, app.status)
+	} else {
+		app.root.AddChild(app.menus, app.strip, app.body, app.status)
+	}
 	app.body.RemoveChildren()
 	switch page {
+	case onHome:
+		app.readLibrary()
+		app.home.goes.pickSoon = 1 // there may be more answers
+		app.body.AddChild(app.home.container)
+	case onSession:
+		app.body.AddChild(app.session.container)
 	case onDescribe:
 		app.describe.rebuild()
 		app.body.AddChild(app.describe.container)
@@ -342,10 +367,47 @@ func (app *app) show(page page) {
 	app.refresh()
 }
 
+// calm says the screen has one thing on it, and nothing around it.
+func (app *app) calm() bool { return app.page == onHome || app.page == onSession }
+
+// back leaves a page for the session it belongs to, or for the beginning.
+func (app *app) back() {
+	if app.inSession() {
+		app.openSession(app.session.current)
+		return
+	}
+	app.show(onHome)
+}
+
+// inSession says the page on show is about the session last open.
+func (app *app) inSession() bool {
+	answer := app.answer(app.session.current)
+	if answer == nil {
+		return false
+	}
+	job := answer.Job()
+	switch app.page {
+	case onSpecify:
+		id, _ := part.Reviewed(app.specify.scope)
+		return job != "" && id == job
+	case onBuild:
+		return app.works.iteration == job
+	case onKeep:
+		return app.keeping.iteration == job
+	case onQuestions:
+		return app.asked.picked == answer.ID
+	}
+	return false
+}
+
 // refresh shows the project as it is now.
 func (app *app) refresh() {
 	app.strip.RemoveChildren()
-	app.strip.AddChild(app.makeStrip(), app.makeQuick())
+	if !app.calm() {
+		app.strip.AddChild(app.makeStrip())
+	}
+	app.home.rebuild()
+	app.session.rebuild()
 	app.specify.rebuild()
 	app.asked.rebuild()
 	app.browser.rebuild()
@@ -354,11 +416,20 @@ func (app *app) refresh() {
 	app.setup.rebuild()
 	app.keeping.rebuild()
 	app.talk.rebuild()
-	app.menus.SetMenus(app.menuList())
+	app.setMenus()
 	app.window.SetTitle(app.project.Name() + " — Product manager")
 	within := app.board.In(app.scope())
 	settled, total := within.Progress()
+	app.status.Right = "Saved as you work · ? for help"
+	if app.demo {
+		app.status.Right = "Demo: made-up replies, nothing saved · ? for help"
+	}
 	switch {
+	case app.calm():
+		app.status.Left = ""
+		if !app.demo {
+			app.status.Right = ""
+		}
 	case app.asking != nil:
 		app.status.Left = "The agent is working"
 	case total == 0:
@@ -369,6 +440,16 @@ func (app *app) refresh() {
 		app.status.Left = fmt.Sprintf("%d of %d settled · %s and %s open", settled, total,
 			counted(within.Waiting(part.Question), "question"), counted(within.Waiting(part.Decision), "decision"))
 	}
+}
+
+// setMenus gives the menu bar its menus; none where it isn't shown, as its
+// keys would open them all the same.
+func (app *app) setMenus() {
+	if app.calm() {
+		app.menus.SetMenus(nil)
+		return
+	}
+	app.menus.SetMenus(app.menuList())
 }
 
 // counted is a count and its noun.
@@ -397,6 +478,14 @@ func (app *app) switchTheme() {
 
 // send sends the description, or the round.
 func (app *app) send() {
+	switch app.page {
+	case onHome:
+		app.home.submit()
+		return
+	case onSession:
+		app.session.submit()
+		return
+	}
 	begun, scope := app.project.Begun, app.scope()
 	reviewed, isReview := part.Reviewed(scope)
 	switch {
@@ -509,6 +598,17 @@ func (app *app) poll() {
 	app.editing.poll()
 	app.browser.poll()
 	app.pollBuild()
+	app.pollCheck()
+	if !app.box.isOpen() {
+		// The box picks again by itself once they are there.
+		if app.pollLibrary() {
+			app.home.goes.pickSoon = 1
+		}
+		if app.page == onHome {
+			app.home.goes.poll()
+		}
+	}
+	app.session.poll()
 	app.works.poll()
 	app.setup.poll()
 	app.keeping.poll()
@@ -522,6 +622,12 @@ func (app *app) focusSoon(target *editor.Editor) {
 
 // focused is the editor that has the keys; nil for none.
 func (app *app) focused() *editor.Editor {
+	if app.home.editor.IsFocused() {
+		return app.home.editor
+	}
+	if app.session.editor.IsFocused() {
+		return app.session.editor
+	}
 	if app.describe.editor.IsFocused() {
 		return app.describe.editor
 	}
@@ -571,7 +677,18 @@ func (app *app) escape() bool {
 		app.leaveEditors()
 		return true
 	}
-	return app.page == onCode && app.browser.stopFinding()
+	if app.page == onCode && app.browser.stopFinding() {
+		return true
+	}
+	if app.page == onHome {
+		if app.home.picked != nil {
+			app.home.pick(nil)
+			return true
+		}
+		return false
+	}
+	app.back()
+	return true
 }
 
 // makeStrip is the project's steps, the one shown lit.
@@ -586,6 +703,24 @@ func (app *app) makeStrip() *widget.Container {
 			fill, ink = theme.Accent, theme.OnKind
 		}
 		steps = append(steps, app.button(label, tip, fill, ink, run))
+	}
+	back := "‹ Home"
+	if app.inSession() {
+		back = "‹ " + brief(app.answer(app.session.current).Title, 60)
+	}
+	steps = append(steps, app.kit.FlatButton(back, "Escape", app.back))
+	if app.root != nil {
+		// Told how wide it will be, it is as tall at once as it will be.
+		app.stripWidth.width = max(0, app.root.GetWidget().Rect.Dx()-int(32*app.kit.Factor()))
+	}
+	switch app.page {
+	case onCode, onQuestions, onTemplates, onSettings:
+		row.AddChild(app.flow(&app.stripWidth, steps...))
+		return row
+	}
+	if app.inSession() {
+		row.AddChild(app.flow(&app.stripWidth, steps...))
+		return row
 	}
 	arrow := func() {
 		// As tall as a button, so it stands in their middle.
@@ -630,10 +765,6 @@ func (app *app) makeStrip() *widget.Container {
 		arrow()
 		step(label, tip, lit, run)
 	})
-	if root := app.root; root != nil {
-		// Told how wide it will be, it is as tall at once as it will be.
-		app.stripWidth.width = max(0, root.GetWidget().Rect.Dx()-int(32*app.kit.Factor()))
-	}
 	row.AddChild(app.flow(&app.stripWidth, steps...))
 	return row
 }

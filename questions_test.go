@@ -28,10 +28,22 @@ func asker(t *testing.T, reply string) (*app, string) {
 	return opened(t, options{settings: runs(fake), store: project.Store{Folder: t.TempDir()}, questionsPath: filepath.Join(t.TempDir(), "questions.json")}), folder
 }
 
+// quickly is a starred question by its name.
+func quickly(t *testing.T, app *app, name string) *question.Template {
+	t.Helper()
+	for _, each := range app.questions.Starred() {
+		if each.Name() == name {
+			return each
+		}
+	}
+	t.Fatalf("no starred question %q", name)
+	return nil
+}
+
 // fillIn writes in the box of a starred question and sends it.
 func fillIn(t *testing.T, app *app, label string, text string) {
 	t.Helper()
-	press(t, app, app.strip, label)
+	app.askQuestion(quickly(t, app, label))
 	require.True(t, app.box.isOpen())
 	app.box.editor.SetText(text)
 	press(t, app, app.box.panel, "Ask")
@@ -55,14 +67,14 @@ func TestExplainingAnError(t *testing.T) {
 	app.useFolder(code)
 	tick(t, app, 1280, 820)
 
-	press(t, app, app.strip, "Explain error")
+	app.askQuestion(quickly(t, app, "Explain error"))
 	press(t, app, app.box.panel, "Ask")
 	assert.True(t, app.box.isOpen(), "nothing written, nothing asked")
 	assert.Empty(t, app.project.Answers)
 	app.box.editor.SetText("panic: no number")
 	press(t, app, app.box.panel, "Ask")
 	assert.False(t, app.box.isOpen())
-	assert.Equal(t, onQuestions, app.page)
+	assert.Equal(t, onSession, app.page)
 	until(t, app, "the answer", answered(app))
 	tick(t, app, 1280, 820)
 
@@ -73,6 +85,7 @@ func TestExplainingAnError(t *testing.T) {
 	require.Len(t, app.project.Answers, 1)
 	assert.Len(t, app.project.Answers[0].Last().Sections, 2)
 
+	app.show(onQuestions)
 	press(t, app, app.asked.footer, "How severe is it?")
 	until(t, app, "the follow-up", answered(app))
 	tick(t, app, 1280, 820)
@@ -155,14 +168,15 @@ func TestTheHomeFolderIsNotForReading(t *testing.T) {
 
 func TestEditingTheQuestions(t *testing.T) {
 	app, folder := asker(t, `{"answer":"The owner"}`)
+	starred := len(app.questions.Starred())
 	app.show(onTemplates)
 	tick(t, app, 1280, 820)
 	app.editing.title.SetText("Explain a crash")
 	app.editing.followUps.SetText("How bad?\n\n Who? ")
 	press(t, app, app.editing.fields, "√ Starred")
-	assert.Nil(t, buttons(app.strip)["Explain a crash"], "no longer starred")
+	assert.Len(t, app.questions.Starred(), starred-1)
 	press(t, app, app.editing.fields, "Starred")
-	assert.NotNil(t, buttons(app.strip)["Explain a crash"])
+	assert.Len(t, app.questions.Starred(), starred)
 
 	app.editing.again(func() { app.editing.picked = app.questions.Add(question.OnPart).ID })()
 	app.editing.title.SetText("Who pays?")

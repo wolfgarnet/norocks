@@ -124,7 +124,7 @@ func (app *app) showKeep(id string) {
 
 // begin sets out the commit of a build's work, for the user to change.
 func (page *keepPage) begin(made *build.Build) {
-	page.iteration, page.trouble, page.noSpec = made.Iteration, "", false
+	page.iteration, page.trouble, page.noSpec = made.Iteration, "", page.app.isJob(made.Iteration)
 	page.message.SetText(page.app.defaultMessage(made.Iteration))
 	clear(page.left)
 	pending, err := made.Pending()
@@ -493,7 +493,9 @@ func (page *keepPage) rebuild() {
 		}
 		page.addPush()
 	}
-	page.addNext(made)
+	if !app.isJob(made.Iteration) {
+		page.addNext(made)
+	}
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 }
 
