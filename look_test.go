@@ -127,7 +127,7 @@ func TestProse(t *testing.T) {
 }
 
 func TestEveryMarkIsDrawn(t *testing.T) {
-	for shown := markClaude; shown <= markChanged; shown++ {
+	for shown := markClaude; shown <= markLeftOut; shown++ {
 		made := drawMark(shown, 18, color.Black)
 		covered := 0
 		for index := 3; index < len(made.Pix); index += 4 {

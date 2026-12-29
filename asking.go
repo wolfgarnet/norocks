@@ -245,6 +245,9 @@ func (app *app) running() int {
 	if app.linking != nil {
 		count++
 	}
+	if app.naming != nil {
+		count++
+	}
 	return count
 }
 
@@ -283,6 +286,11 @@ func (app *app) pollAgent() {
 			app.finishLinks(last)
 		} else {
 			app.specify.showProgress(linksProgress, app.linkProgress())
+		}
+	}
+	if app.naming != nil {
+		if last, ended := app.naming.poll(); ended {
+			app.finishNaming(last)
 		}
 	}
 	for id, run := range app.answering {
@@ -452,6 +460,9 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 	}
 	if scope == "" && reply.Meaning != "" && !part.SameWords(reply.Meaning, app.project.Meaning) {
 		app.project.Meaning, app.project.Agreed = reply.Meaning, false
+	}
+	if found := app.board.Find(scope); found != nil && !reply.Aim.IsZero() {
+		found.Aim = reply.Aim
 	}
 	named := app.board.AddTo(scope, reply.Parts...)
 	elsewhere := ""
@@ -658,6 +669,10 @@ func (app *app) close() error {
 	if app.linking != nil {
 		running = append(running, app.linking)
 		app.linking = nil
+	}
+	if app.naming != nil {
+		running = append(running, app.naming)
+		app.naming = nil
 	}
 	for _, each := range running {
 		each.cancel()

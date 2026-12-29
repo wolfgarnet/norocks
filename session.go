@@ -84,6 +84,12 @@ type sessionPage struct {
 	top   int
 	// waited says that screen was of the agent at it.
 	waited bool
+	// pictured says a plan shows as a picture, looksBack that it does so though
+	// its work is begun, and stop is the step looked at in it, "" for none.
+	pictured  bool
+	looksBack bool
+	stop      string
+	naming    *widget.Text
 	// news is what is new on it, and plainAt when what was just settled is to
 	// look as the rest again.
 	news    news
@@ -101,6 +107,7 @@ func newSessionPage(app *app) *sessionPage {
 func (page *sessionPage) reset() {
 	page.current, page.onWork, page.inFolder, page.writing, page.shown = "", false, false, "", ""
 	page.spec, page.scope, page.later = false, "", nil
+	page.looksBack, page.stop = false, ""
 	page.leftOut = nil
 	page.sought, page.asksFirst, page.soughtSoon, page.unmarkSoon = "", "", 0, 0
 	clear(page.opened)
@@ -128,6 +135,7 @@ func (page *sessionPage) poll() {
 	}
 	page.pollMark()
 	page.pollSettled()
+	page.pollNaming()
 	if page.spec {
 		if app.asking != nil && page.progress != nil {
 			if app.asking.runs != page.told {
@@ -230,6 +238,7 @@ func (page *sessionPage) rebuild() {
 	offset, reading := page.scroll.Offset(), page.waited && !page.atEnd()
 	page.waited = false
 	page.clear()
+	page.lookPictured()
 	page.begins, page.drawnFor = nil, page.room()
 	clear(page.cards)
 	page.beside.rebuild()
@@ -263,6 +272,12 @@ func (page *sessionPage) rebuild() {
 	page.head.AddChild(app.ends(back, app.wrapped(app.kit, brief(answer.Title, 80), theme.Dim, &slot{}),
 		app.menuButton("More ▼", "Everything else that can be done here", func() []menu.Item { return page.items(answer) })))
 
+	if page.looksBack {
+		page.news.begin(answer.ID + "/plan")
+		name := page.newScreen(func() string { return page.lookBack(answer.Job()) })
+		page.settleScroll(answer.ID+"/"+name, offset)
+		return
+	}
 	page.news.begin(answer.ID)
 	stands, about := app.stage(answer), ""
 	page.addHistory(answer, stands)
@@ -319,7 +334,7 @@ func (page *sessionPage) makeStage(answer *question.Answer, stands stage) string
 	case telling, changing:
 		page.makeDecided(answer, stands)
 	case planned:
-		page.makePlan(answer)
+		return page.makePlan(answer)
 	case needsYou:
 		return page.makeAsked(app.at(answer.Job()).waiting[0])
 	case stopped, finished, keptIt:
@@ -889,24 +904,16 @@ func (page *sessionPage) addDecided(scope string, again func(id string) error) {
 	}
 }
 
-// makePlan is all that is agreed on: how it is understood, what the user
-// decided and what will be done, for them to say yes to.
-func (page *sessionPage) makePlan(answer *question.Answer) {
+// tellPlan is a plan in words.
+func (page *sessionPage) tellPlan(job string) {
 	app, theme := page.app, page.app.palette
-	job := answer.Job()
 	page.large(app.board.Find(job).Title)
 	if found := app.board.Find(job); found.Meaning != "" {
 		page.say(found.Meaning, theme.Text)
 	}
 	page.addNotes(job)
 	page.addDecided(job, app.board.Rethink)
-	page.say("Claude will", theme.Dim)
-	for index, each := range app.board.Steps(job) {
-		page.say(fmt.Sprintf("%d.  %s", index+1, each.Title), theme.Strong)
-		if each.Body != "" {
-			page.say(each.Body, theme.Text)
-		}
-	}
+	page.tellSteps(job)
 	for _, each := range app.board.In(job).Parts {
 		if each.Kind == part.Risk && each.Stands() {
 			page.say("Mind this: "+each.Title, theme.Risk)
@@ -914,6 +921,19 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 				page.say(each.Body, theme.Text)
 			}
 		}
+	}
+	page.addLeftOut(job)
+}
+
+// makePlan is all that is agreed on: how it is understood, what the user
+// decided and what will be done, for them to say yes to.
+func (page *sessionPage) makePlan(answer *question.Answer) string {
+	app, theme := page.app, page.app.palette
+	job, view := answer.Job(), "text"
+	if page.pictured {
+		view = page.makePicture(job, app.board.Rethink)
+	} else {
+		page.tellPlan(job)
 	}
 	var buttons []widget.PreferredSizeLocateableWidget
 	state := app.works.state
@@ -951,10 +971,12 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 		}
 		buttons = append(buttons, app.smallMenu("Mode: "+modeName(app.mode())+" ▼", "How much Claude does without asking. It never decides for you, whatever the mode", func() []menu.Item { return app.modeItems(nil) }))
 	}
-	if len(buttons) > 0 {
-		page.offers(page.foot, buttons...)
+	if !page.pictured {
+		buttons = append(buttons, page.drawnButton())
 	}
+	page.offers(page.foot, buttons...)
 	page.write(answer.ID, "Or say what should be different")
+	return view
 }
 
 // specFrom begins a spec with what was asked, or adds it to the one there
@@ -1273,6 +1295,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	}
 	if app.board.Find(job) != nil && !page.beside.shows() {
 		items = append(items, menu.Item{Name: "Decided here", Items: page.cardItemsHere(answer)})
+	}
+	if (made != nil || slices.Contains([]stage{agreeing, deciding, telling}, stands)) && len(app.board.Steps(job)) > 0 && !page.looksBack {
+		add("The plan as a picture", page.lookAtPlan)
 	}
 	if made != nil {
 		add("Everything Claude did", func() { app.showBuild(job) })

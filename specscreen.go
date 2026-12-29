@@ -22,6 +22,7 @@ func (app *app) openSpec(scope string) {
 	page := app.session
 	if !page.spec || page.scope != scope {
 		page.current, page.onWork, page.later = "", false, nil
+		page.looksBack, page.stop = false, ""
 	}
 	page.spec, page.scope = true, scope
 	app.show(onSession)
@@ -82,6 +83,15 @@ func (page *sessionPage) putOff(id string) {
 	page.app.refresh()
 }
 
+// askFirst asks about one of those that wait before the rest.
+func (page *sessionPage) askFirst(id string) {
+	page.later = map[string]bool{}
+	for _, each := range page.app.waitingIn(page.scope) {
+		page.later[each.ID] = each.ID != id
+	}
+	page.app.refresh()
+}
+
 // makeSpec is the screen for where the spec stands. It says what the screen
 // is about, to tell it from the next.
 func (page *sessionPage) makeSpec(back *widget.Button) string {
@@ -92,6 +102,9 @@ func (page *sessionPage) makeSpec(back *widget.Button) string {
 	}
 	page.head.AddChild(app.ends(back, app.wrapped(app.kit, brief(name, 80), theme.Dim, &slot{}),
 		app.menuButton("More ▼", "Everything else that can be done here", page.specItems)))
+	if page.looksBack {
+		return page.lookBack(page.scope)
+	}
 	switch app.specStage(page.scope) {
 	case thinking:
 		page.makeSpecWaiting()
@@ -115,7 +128,7 @@ func (page *sessionPage) makeSpec(back *widget.Button) string {
 	case telling:
 		page.makeSettled()
 	default:
-		page.makeSpecDone()
+		return page.makeSpecDone()
 	}
 	return ""
 }
@@ -215,7 +228,8 @@ func (page *sessionPage) makeSettled() {
 	page.offers(page.foot, page.main("Go on", "Claude says what follows from it", page.sendRound))
 }
 
-// addSettled is a line on how something was settled. again opens it anew.
+// addSettled is a line on how something was settled. again opens it anew; nil
+// has it stay.
 func (page *sessionPage) addSettled(shown *part.Part, again func(id string) error) {
 	app := page.app
 	text := decided(shown)
@@ -223,7 +237,7 @@ func (page *sessionPage) addSettled(shown *part.Part, again func(id string) erro
 		text = strings.TrimRight(shown.Title, ".") + " → " + shown.Outcome
 	}
 	var change widget.PreferredSizeLocateableWidget = app.column(0, app.kit.InsetsSimple(0))
-	if shown.Allows(part.Reopen) {
+	if again != nil && shown.Allows(part.Reopen) {
 		change = app.kit.FlatButton("Change", "Asks you again", func() { page.settle("Reopen", func() error { return again(shown.ID) }) })
 	}
 	padding := app.kit.InsetsSimple(0)
@@ -243,7 +257,7 @@ func (page *sessionPage) addSettled(shown *part.Part, again func(id string) erro
 	page.content.AddChild(row)
 }
 
-func (page *sessionPage) makeSpecDone() {
+func (page *sessionPage) makeSpecDone() string {
 	app, theme := page.app, page.app.palette
 	switch page.scope {
 	case "":
@@ -280,21 +294,27 @@ func (page *sessionPage) makeSpecDone() {
 			page.offers(page.foot, page.main("Go on with "+brief(next.Title, 40), "", run))
 		}
 	default:
-		page.large(app.board.Find(page.scope).Title)
-		page.addDecided(page.scope, app.board.Reopen)
-		page.say("Claude will", theme.Dim)
-		for index, each := range app.board.Steps(page.scope) {
-			page.say(fmt.Sprintf("%d.  %s", index+1, each.Title), theme.Strong)
-			if each.Body != "" {
-				page.say(each.Body, theme.Text)
-			}
+		view := "text"
+		if page.pictured {
+			view = page.makePicture(page.scope, app.board.Reopen)
+		} else {
+			page.large(app.board.Find(page.scope).Title)
+			page.addDecided(page.scope, app.board.Reopen)
+			page.tellSteps(page.scope)
+			page.addLeftOut(page.scope)
 		}
 		label := "Go on to building it"
 		if app.build(page.scope) != nil {
 			label = "To its work"
 		}
-		page.offers(page.foot, page.main(label, "Nothing is begun before you say so there", func() { app.showBuild(page.scope) }))
+		buttons := []widget.PreferredSizeLocateableWidget{page.main(label, "Nothing is begun before you say so there", func() { app.showBuild(page.scope) })}
+		if !page.pictured {
+			buttons = append(buttons, page.drawnButton())
+		}
+		page.offers(page.foot, buttons...)
+		return view
 	}
+	return ""
 }
 
 // toBuild are the iterations the user said yes to, in order.
@@ -369,6 +389,9 @@ func (page *sessionPage) specItems() []menu.Item {
 	add := func(name string, run func()) { items = append(items, menu.Item{Name: name, Run: run}) }
 	if app.specStage(page.scope) == deciding {
 		items = append(page.cardItems(page.nextOpen()), menu.Separator)
+	}
+	if stands := app.specStage(page.scope); (stands == deciding || stands == telling) && page.scope != "" && page.scope != part.Listed && len(app.board.Steps(page.scope)) > 0 && !page.looksBack {
+		add("The plan as a picture", page.lookAtPlan)
 	}
 	if len(app.board.In(page.scope).Parts) > 0 {
 		add("All the cards", func() { app.showScope(page.scope) })

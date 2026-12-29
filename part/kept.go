@@ -7,6 +7,7 @@ type Kept struct {
 	Asked   string `json:"asked,omitempty"`
 	Meaning string `json:"meaning,omitempty"`
 	Agreed  bool   `json:"agreed,omitempty"`
+	Aim     Aim    `json:"aim,omitzero"`
 	Parts   []Part `json:"parts"`
 }
 
@@ -16,7 +17,7 @@ func (board *Board) Keep(id string) *Kept {
 	if job == nil {
 		return nil
 	}
-	kept := &Kept{Asked: job.Body, Meaning: job.Meaning, Agreed: job.Agreed}
+	kept := &Kept{Asked: job.Body, Meaning: job.Meaning, Agreed: job.Agreed, Aim: job.Aim}
 	for _, each := range board.Parts {
 		if each.Scope == id {
 			kept.Parts = append(kept.Parts, each.copied())
@@ -32,7 +33,7 @@ func (board *Board) PutBack(id string, kept *Kept) {
 		return
 	}
 	board.remove(func(each *Part) bool { return each.Scope == id })
-	job.Body, job.Meaning, job.Agreed = kept.Asked, kept.Meaning, kept.Agreed
+	job.Body, job.Meaning, job.Agreed, job.Aim = kept.Asked, kept.Meaning, kept.Agreed, kept.Aim
 	for _, each := range kept.Parts {
 		board.insert(len(board.Parts), each.copied())
 	}

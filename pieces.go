@@ -253,6 +253,10 @@ func (app *app) button(label string, tip string, fill color.Color, ink color.Col
 
 // pill is a short label on a colour.
 func (app *app) pill(label string, fill color.Color, ink color.Color) *widget.Container {
+	return app.pillIn(app.kit, label, fill, ink)
+}
+
+func (app *app) pillIn(kit widgets.Kit, label string, fill color.Color, ink color.Color) *widget.Container {
 	pill := widget.NewContainer(widget.ContainerOpts.Layout(app.kit.RowLayout(0,
 		widget.RowLayoutOpts.Direction(widget.DirectionHorizontal),
 		widget.RowLayoutOpts.Padding(app.kit.Insets(8, 8, 4, 4)),
@@ -260,7 +264,7 @@ func (app *app) pill(label string, fill color.Color, ink color.Color) *widget.Co
 	app.kit.Background(pill, func(scale float64) *image.NineSlice {
 		return widgets.RoundedImage(fill, nil, int(pieceRadius*scale), 0)
 	})
-	pill.AddChild(widget.NewText(widget.TextOpts.Text(label, app.kit.TextFace(), ink)))
+	pill.AddChild(widget.NewText(widget.TextOpts.Text(label, kit.TextFace(), ink)))
 	return pill
 }
 

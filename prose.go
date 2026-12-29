@@ -42,6 +42,8 @@ type prose struct {
 	// width and face are what it was wrapped for.
 	width int
 	face  text.Face
+	// centred has each row in the middle.
+	centred bool
 }
 
 // inks are what a colour in marked text stands for.
@@ -145,7 +147,7 @@ func (prose *prose) wrap(width int) {
 	prose.width, prose.face = width, *prose.plain
 	prose.rows = [][]placed{}
 	for _, line := range prose.lines {
-		prose.rows = append(prose.rows, wrapLine(line, float64(width))...)
+		prose.rows = append(prose.rows, wrapLine(line, float64(width), !prose.centred)...)
 	}
 }
 
@@ -154,14 +156,14 @@ func (prose *prose) wrap(width int) {
 var itemLead = regexp.MustCompile(`^\s*(?:•|☐|☑|\d+[.)]|\[[ xX]\])\s+`)
 
 // wrapLine breaks a line between words, and a word too long for a line inside
-// it.
-func wrapLine(line []piece, width float64) [][]placed {
+// it. hangs keeps the rest of a list's item right of where it begins.
+func wrapLine(line []piece, width float64, hangs bool) [][]placed {
 	var whole strings.Builder
 	for _, each := range line {
 		whole.WriteString(each.value)
 	}
 	hang := 0.0
-	if lead := itemLead.FindString(whole.String()); lead != "" && len(line) > 0 {
+	if lead := itemLead.FindString(whole.String()); hangs && lead != "" && len(line) > 0 {
 		if hang = advance(lead, line[len(line)-1].face); hang > width/3 {
 			hang = 0
 		}
@@ -266,10 +268,15 @@ func (prose *prose) Render(screen *ebiten.Image) {
 			return
 		}
 		if down+height > float64(seen.Min.Y) {
+			aside := 0.0
+			if prose.centred && len(row) > 0 {
+				last := row[len(row)-1]
+				aside = max(0, (float64(rect.Dx())-last.across-advance(strings.TrimRight(last.value, " "), last.face))/2)
+			}
 			for _, each := range row {
 				options := &text.DrawOptions{}
 				// On one line whatever the face.
-				options.GeoM.Translate(float64(rect.Min.X)+each.across, down+metrics.HAscent-(*each.face).Metrics().HAscent)
+				options.GeoM.Translate(float64(rect.Min.X)+aside+each.across, down+metrics.HAscent-(*each.face).Metrics().HAscent)
 				options.ColorScale.ScaleWithColor(each.ink)
 				text.Draw(screen, each.value, *each.face, options)
 			}

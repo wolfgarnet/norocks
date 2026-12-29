@@ -195,12 +195,15 @@ func Proposal(id string) (part.Part, bool) {
 	return part.Part{}, false
 }
 
+// WorkAim is what that work leads to.
+var WorkAim = part.Aim{Goal: "An invoice can be saved as a PDF", Today: "It can only be sent", LeftOut: []string{"The workshop's logo", "Changing how invoices are sent"}}
+
 // Work is the made-up reply to something wanted done: what to decide first,
 // and then what will be done.
 func Work(again bool) (string, string, []part.Part) {
 	steps := []part.Part{
-		{Kind: part.Step, Title: "A button under the invoice saves it as a PDF", Body: "The file is named after the customer and the number."},
-		{Kind: part.Step, Title: "A PDF saved without signal is there when the phone is opened again"},
+		{Kind: part.Step, Title: "A button under the invoice saves it as a PDF", Body: "The file is named after the customer and the number.", Name: "The button", Icon: "save"},
+		{Kind: part.Step, Title: "A PDF saved without signal is there when the phone is opened again", Name: "Without signal", Icon: "document"},
 	}
 	if again {
 		return "Save as PDF", workMeaning, steps

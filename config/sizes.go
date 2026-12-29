@@ -11,11 +11,15 @@ import (
 )
 
 // Sizes are how the user has the window: how large the pages and the dialogs
-// are, 1 being as they come, and whether it keeps still. The app writes them; the settings are the user's to write.
+// are, 1 being as they come, whether it keeps still, and how plans show. The app
+// writes them; the settings are the user's to write.
 type Sizes struct {
 	Pages   float64 `json:"pages"`
 	Dialogs float64 `json:"dialogs"`
 	Still   bool    `json:"still,omitempty"`
+	// Drawn has plans shown as a picture, and Poster is which of the two.
+	Drawn  bool `json:"drawn,omitempty"`
+	Poster bool `json:"poster,omitempty"`
 }
 
 // LoadSizes reads them; 1 for each when there are none, or none that can be

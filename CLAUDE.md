@@ -63,6 +63,9 @@ zoom.go      the sizes of text, the pages and the dialogs resized
 prose.go     text to read, with bold and code within a line
 table.go     a table in a text, its columns wrapped each by itself
 marks.go     the icons beside text, drawn
+picture.go   a plan as a picture: the journey, the poster, naming its steps
+trail.go     the path of the journey, laid out and drawn
+icons.go     the icons of steps, drawn
 motion.go    what is new comes in, the dots beat, what was settled lights up
 theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn

@@ -24,7 +24,7 @@ func (page *sessionPage) makeDividing(answer *question.Answer) {
 	page.say("The plan you have stays as it is until you say.", theme.Dim)
 	page.offers(page.foot,
 		page.main("Its own piece of work", "It gets a session of its own, and the plan here stays as it is", func() {
-			app.divide(answer, prompt.Response{Title: held.Title, Meaning: held.Meaning, Large: held.Large, Work: held.Parts})
+			app.divide(answer, prompt.Response{Title: held.Title, Meaning: held.Meaning, Large: held.Large, Aim: held.Aim, Work: held.Parts})
 			app.refresh()
 		}),
 		page.other("Part of this one", "Claude plans the two as one. The plan before is kept", func() {

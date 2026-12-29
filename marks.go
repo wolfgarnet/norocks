@@ -25,6 +25,7 @@ const (
 	markCode
 	markSearch
 	markChanged
+	markLeftOut
 )
 
 // The marks are drawn on a square of markGrid, in lines of markLine.
@@ -67,6 +68,7 @@ var markLines = map[glyph][][]spot{
 	markSpec:     {sheet(), {{9.5, 11}, {15.5, 11}}, {{9.5, 15.5}, {15.5, 15.5}}},
 	markCode:     {{{8, 6}, {2.5, 12}, {8, 18}}, {{16, 6}, {21.5, 12}, {16, 18}}},
 	markSearch:   {ring(10.5, 10.5, 6.5, 0, 4), {{15.5, 15.5}, {21, 21}}},
+	markLeftOut:  {ring(12, 12, 9, 0, 4), {{6, 6}, {18, 18}}},
 	markChanged:  {{{4, 20}, {5, 15.5}, {16, 4.5}, {19.5, 8}, {8.5, 19}, {4, 20}}},
 }
 
@@ -89,6 +91,10 @@ func away(from spot, line []spot) float64 {
 
 // drawMark is a mark in a colour, size pixels each way, with smooth edges.
 func drawMark(shown glyph, size int, colour color.Color) *stdimage.NRGBA {
+	return drawLines(markLines[shown], size, colour)
+}
+
+func drawLines(lines [][]spot, size int, colour color.Color) *stdimage.NRGBA {
 	made := stdimage.NewNRGBA(stdimage.Rect(0, 0, size, size))
 	ink := color.NRGBAModel.Convert(colour).(color.NRGBA)
 	step := markGrid / float64(size)
@@ -96,7 +102,7 @@ func drawMark(shown glyph, size int, colour color.Color) *stdimage.NRGBA {
 		for across := range size {
 			at := spot{(float64(across) + 0.5) * step, (float64(down) + 0.5) * step}
 			nearest := math.Inf(1)
-			for _, line := range markLines[shown] {
+			for _, line := range lines {
 				nearest = min(nearest, away(at, line))
 			}
 			covered := max(0, min(1, (markLine/2-nearest)/step+0.5))
@@ -111,6 +117,10 @@ type drawn struct {
 	mark   glyph
 	size   int
 	colour color.NRGBA
+	// icon is a step's instead of a mark, and the others are of a disc.
+	icon        string
+	ground, rim color.NRGBA
+	dashed      bool
 }
 
 // icon is a mark beside text, in the middle of its line.
@@ -121,10 +131,5 @@ func (app *app) icon(shown glyph, colour color.Color) *widget.Graphic {
 		made = ebiten.NewImageFromImage(drawMark(shown, key.size, key.colour))
 		app.drawn[key] = made
 	}
-	return widget.NewGraphic(widget.GraphicOpts.Image(made), widget.GraphicOpts.WidgetOpts(
-		widget.WidgetOpts.MinSize(key.size, key.size),
-		widget.WidgetOpts.LayoutData(widget.GridLayoutData{
-			MaxWidth: key.size, MaxHeight: key.size, VerticalPosition: widget.GridLayoutPositionCenter,
-		}),
-	))
+	return graphic(made)
 }

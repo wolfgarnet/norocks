@@ -113,7 +113,7 @@ func (app *app) saveSizes() {
 	if app.sizesPath == "" {
 		return
 	}
-	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor, Still: app.still}).Save(app.sizesPath); err != nil {
+	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor, Still: app.still, Drawn: app.drawnPlans, Poster: app.posters}).Save(app.sizesPath); err != nil {
 		app.window.Notices.SetProblem(sentence(err.Error()))
 	}
 }
@@ -152,7 +152,7 @@ func (app *app) loadSizes(path string) {
 	fit := func(factor float64) float64 { return max(leastZoom, min(mostZoom, factor)) }
 	app.pages.resize(fit(sizes.Pages))
 	app.dialogs.resize(fit(sizes.Dialogs))
-	app.still = sizes.Still
+	app.still, app.drawnPlans, app.posters = sizes.Still, sizes.Drawn, sizes.Poster
 }
 
 // sizeItems are the ways to resize from a menu.

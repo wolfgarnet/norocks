@@ -108,6 +108,12 @@ func (app *app) keys(typing bool) {
 		app.switchTheme()
 	case keys.ControlPressed(ebiten.KeyN) && !app.demo:
 		app.newProject()
+	case app.showsPicture() && !controlHeld() && (inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft) || inpututil.IsKeyJustPressed(ebiten.KeyArrowRight)):
+		by := 1
+		if inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft) {
+			by = -1
+		}
+		app.session.step(by)
 	case controlHeld() || app.page != onSpecify:
 	default:
 		for _, key := range partKeys() {

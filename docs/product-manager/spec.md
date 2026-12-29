@@ -299,10 +299,11 @@ can work on.
   stand now, and listed at the right.
 - [x] **Phase 20: Small movements.** What is new comes in, dots beat, and what was settled
   lights up.
-- [ ] **Phase 21: A plan as a picture.** The way to the goal, or a poster of it all.
-  Proposed below, to be approved before it is built.
+- [x] **Phase 21: A plan as a picture.** The way to the goal, or a poster of it all.
 - [ ] **Phase 22: Fewer questions, and told when needed.** Proposed below, for after
   phase 21.
+- [ ] **Phase 23: Figures.** Charts and pictograms with a choice, a risk or an
+  explanation, where they say more than words. Being built, before phase 22.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -927,8 +928,8 @@ project with something in it is given another folder, the user says whether it i
 another app, which begins a new project, or the same one in a new place. The
 steps at the top wrap in a narrow window.
 
-### Phase 21, proposed: a plan as a picture
-Not approved yet. When a plan is ready to be agreed on, the user can see it instead of
+### Phase 21: a plan as a picture
+When a plan is ready to be agreed on, the user can see it instead of
 reading it: what the goal is, which steps lead there, and what to know. Of four drawn
 for them, the user chose the journey and the poster.
 
@@ -1001,6 +1002,21 @@ when each step is done; saving or sharing the picture; the same for a whole spec
   things; an icon that isn't known; every choice and remark there in all three ways.
 - By the user: "Animation playback", when its choices are made, both ways, light and dark.
 
+**As built** (`picture.go`, `trail.go`, `icons.go`, `part.Aim`)
+- As proposed, with the three questions settled so: words first and then as last seen; in
+  place of the words; what isn't part of the work is agreed to with the plan.
+- The picture takes the room of the list at the right, and is wider than other text:
+  the names of the steps need it.
+- A plan of 5 steps fits one row in a wide window, 6 too. Where a row ends, the path turns
+  back in a margin of its own, so it is never on a name.
+- 33 icons. What a step is called goes when the user changes its words.
+- "Have Claude name the steps" is only there before the work begins: what isn't part of it
+  must be agreed to first.
+- Left and right work while nothing is being written.
+- Added after the first look: the picture is also under More while things are left to
+  decide, in a session and in an iteration's plan. What is open is marked on its step
+  ("1 to decide") and can be decided from there. Nothing is agreed to from that view.
+
 ### Phase 22, proposed: fewer questions, and told when needed
 Not approved yet. The rule stays: what Claude asks *the user* to decide always
 reaches them. This is only about its asking to be let to look.
@@ -1055,11 +1071,39 @@ script run, which Auto mode or "Accept edits" are for.
 **To verify when built:** each line of the table, allowed and refused, as tests; the
 commands from that log; and that no mode asks less than before but by this list.
 
-## Open questions
-Phase 21, with what is proposed: is the plan text the first time, and then as it was last
-seen (yes)? Is it a view of its own in place of the text, rather than a dialog over it
-(in place)? Is what isn't part of the work agreed on with the plan (yes)?
+### Phase 23: figures
+A chart can help someone decide, and it can also mislead them: it
+looks surer than the words beside it. So the rules matter as much as the drawings.
 
+| Figure | Says | Belongs with |
+|---|---|---|
+| **Bars**, with a limit if there is one | how much, next to each other | a risk, a choice, an answer |
+| **Pictograms**: an icon for each of a few things, in rows | how many, and how choices differ in kind | a choice |
+| **How it goes**: up to 6 icons with arrows | what happens, in order | an answer |
+| **Little, some, much** | what can't be counted, for each choice | a choice |
+| **Where the change is**: bars | how the work is spread, counted by the app | "What changed" |
+
+- **Only where it adds something.** One at most with each choice, risk or section, and
+  most have none. The words still say all of it, so nothing is lost without the figure.
+- **Where the numbers are from** is always under it: "Counted", "Worked out from …",
+  "An example" or "Claude's estimate". An estimate is never a number: only little, some
+  or much, with the word beside the dots.
+- **It doesn't push.** All choices are drawn the same way, on one scale from zero, in the
+  order they are listed. What Claude suggests has no colour of its own in it.
+- **The app draws it.** Claude gives a kind, names, values and where they are from; what
+  the app can't draw is left out, and the words remain. No pictures from Claude.
+- **As a table:** a right click shows the numbers. Colour is never the only difference.
+- It fits a narrow window and both themes, and comes in as other new things do.
+- An answer or plan from before has no figures; they are not asked for afterwards.
+- The icons are those of phase 21.
+- Lines, for how something changes over a range, are left for later, if missed.
+
+**To verify when built:** each kind with 1 and with the most values, long names, narrow
+and wide; values that are zero, below zero or not numbers; a figure with no source is
+left out; choices always on one scale; and what the user settles is the same with or
+without it.
+
+## Open questions
 Phase 22: is the list in A right? Should B be there at all, and off from the start?
 Is what C tells of right?
 
@@ -1130,3 +1174,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: work that is kept is told from an answer that was read.
 - 2026-12-29: fewer questions and notifications proposed, as phase 22.
 - 2026-12-29: a plan as a picture proposed, as phase 21.
+- 2026-12-29: phase 21 built.
+- 2026-12-29: the picture of a plan is also there while deciding. Figures proposed, as phase 23.

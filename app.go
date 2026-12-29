@@ -189,6 +189,12 @@ type app struct {
 	now    func() time.Time
 	// still says the user wants nothing to move.
 	still bool
+	// drawnPlans has plans shown as a picture, and posters as a poster instead
+	// of a path. naming has a plan put in short for that, and namingFailure is
+	// why it wasn't.
+	drawnPlans, posters bool
+	naming              *asking
+	namingFailure       string
 
 	// focusing gets the keys once focusWait ticks have gone.
 	focusing  *editor.Editor
@@ -709,6 +715,10 @@ func (app *app) escape() bool {
 		return true
 	}
 	if app.page == onCode && app.browser.stopFinding() {
+		return true
+	}
+	if app.page == onSession && app.session.looksBack {
+		app.session.stopLooking()
 		return true
 	}
 	if app.page == onHome {

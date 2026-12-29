@@ -43,7 +43,7 @@ func systemOf(scope string) string {
 	case part.Listed:
 		return buildSystem + iterationKind + sharedKinds
 	}
-	return buildSystem + stepKind + sharedKinds
+	return buildSystem + stepKind + sharedKinds + drawnRules
 }
 
 // schemaOf is a reply's shape with the kinds a scope has.
@@ -58,7 +58,12 @@ func schemaOf(schema string, scope string) string {
 	case part.Listed:
 		kind = `"iteration"`
 	}
-	return strings.ReplaceAll(schema, `"requirement"`, kind)
+	schema = strings.ReplaceAll(schema, `"requirement"`, kind)
+	if scope != part.Listed {
+		schema = strings.Replace(schema, `"kind": {`, stepProperties+`"kind": {`, 1)
+		schema = strings.Replace(schema, meaningProperty, aimProperties, 1)
+	}
+	return schema
 }
 
 // scope is where a part of the project belongs.

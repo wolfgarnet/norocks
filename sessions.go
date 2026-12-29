@@ -263,7 +263,10 @@ func (app *app) openSession(id string) {
 	if answer == nil {
 		return
 	}
-	app.session.spec = false
+	app.session.spec, app.session.looksBack = false, false
+	if app.session.current != id {
+		app.session.stop = ""
+	}
 	if app.session.current != id || app.page == onHome {
 		app.session.onWork = app.workLast(answer)
 	}
@@ -327,7 +330,7 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 	job := app.openJob(answer)
 	old := app.board.Keep(job) // before what is asked now is added to it
 	if job != "" && made.Separate && !turn.Same {
-		answer.Held = &question.Held{Title: cmp.Or(title, brief(turn.Asked, 60)), Meaning: made.Meaning, Large: made.Large, Parts: made.Work}
+		answer.Held = &question.Held{Title: cmp.Or(title, brief(turn.Asked, 60)), Meaning: made.Meaning, Large: made.Large, Aim: made.Aim, Parts: made.Work}
 		return
 	}
 	if job == "" && app.board.Find(answer.Job()) != nil {
@@ -351,6 +354,7 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 	before := app.idsIn(job)
 	app.board.Replan(job, made.Work)
 	app.board.Understood(job, made.Meaning)
+	app.board.AimAt(job, made.Aim)
 	turn.Work, answer.Large = true, made.Large
 	turn.Plan, turn.Cards = planText(made.Meaning, made.Work), app.cameNew(job, before)
 	// The plan rests on what came before, so there is no going back past it.
@@ -507,7 +511,7 @@ func (app *app) notKept(but string) []string {
 // demoResponse is the made-up reply to something written freely.
 func (app *app) demoResponse(answer *question.Answer) {
 	title, meaning, work := sample.Work(len(answer.Jobs) > 0)
-	app.takeResponse(answer, prompt.Response{Title: title, Meaning: meaning, Work: work})
+	app.takeResponse(answer, prompt.Response{Title: title, Meaning: meaning, Aim: sample.WorkAim, Work: work})
 }
 
 // stopSession stops whatever the agent is at for an answer.

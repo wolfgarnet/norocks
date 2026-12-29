@@ -58,9 +58,11 @@ const partSchema = `{
 // The replies' shapes: a round's, an answer about a part, an answer that
 // may suggest a change, and a part cut up.
 const (
-	roundSchema = `{"type": "object", "additionalProperties": false, "required": ["title", "parts"], "properties": {
+	// meaningProperty has no place in a plan, where its aim is.
+	meaningProperty = `"meaning": {"type": "string", "description": "What you take the application to be"},`
+	roundSchema     = `{"type": "object", "additionalProperties": false, "required": ["title", "parts"], "properties": {
   "title": {"type": "string", "description": "A short name for the application, 2 to 6 words"},
-  "meaning": {"type": "string", "description": "What you take the application to be"},
+  ` + meaningProperty + `
   "parts": {"type": "array", "items": ` + partSchema + `}}}`
 	answerSchema = `{"type": "object", "additionalProperties": false, "required": ["answer"], "properties": {
   "answer": {"type": "string"}}}`
@@ -131,6 +133,7 @@ type told struct {
 	Asked   []part.Exchange `json:"asked,omitempty"`
 	Meaning string          `json:"what_you_take_it_to_mean,omitempty"`
 	Agreed  bool            `json:"the_product_manager_agrees_with_that,omitempty"`
+	Aim     part.Aim        `json:"plan_in_short,omitzero"`
 	// Concluded is what the product manager took back from talking.
 	Concluded []string `json:"concluded_by_the_product_manager,omitempty"`
 	// Unlinked are the parts they said it doesn't relate to.
@@ -158,7 +161,7 @@ func (project Project) write() string {
 		parts = append(parts, told{
 			ID: each.ID, Version: each.Version(), Kind: each.Kind, State: states[each.State], Outcome: each.Outcome,
 			Built:   slices.Contains(project.Built, each.ID),
-			Meaning: each.Meaning, Agreed: each.Agreed,
+			Meaning: each.Meaning, Agreed: each.Agreed, Aim: each.Aim,
 			Belongs: belongs(each.Scope), Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded, Unlinked: each.Unlinked, Proposal: each.Proposal,
 		})
 	}
@@ -279,6 +282,8 @@ type Reply struct {
 	Title string
 	// Meaning is what it takes the application to be, "" for as before.
 	Meaning string
+	// Aim is what a plan leads to.
+	Aim part.Aim
 	// Answer is what it says in words, about one part.
 	Answer string
 	Parts  []part.Part
@@ -303,6 +308,9 @@ type given struct {
 	Choices  []string `json:"choices"`
 	Replaces string   `json:"replaces"`
 
+	Name string `json:"name"`
+	Icon string `json:"icon"`
+
 	Ref   string      `json:"ref"`
 	Links []givenLink `json:"links"`
 }
@@ -321,6 +329,9 @@ func (given given) read() (part.Part, bool) {
 	if made.Title == "" {
 		made.Title, made.Body = made.Body, ""
 	}
+	if made.Kind == part.Step {
+		made.Name, made.Icon = brief(given.Name, nameMost), part.IconNamed(given.Icon)
+	}
 	if made.Kind == part.Question || made.Kind == part.Decision {
 		made.Choices = choices(given.Choices, made.Title)
 	}
@@ -336,6 +347,7 @@ type body struct {
 	Change  *given  `json:"change"`
 
 	Links []givenLink `json:"links"`
+	givenAim
 }
 
 func decode(done agent.Event) (body, error) {
@@ -366,7 +378,7 @@ func ReadRound(done agent.Event, parts []*part.Part) (Reply, error) {
 	if err != nil {
 		return Reply{}, err
 	}
-	reply := Reply{Title: strings.TrimSpace(read.Title), Meaning: strings.TrimSpace(read.Meaning), Changes: map[string]part.Proposal{}}
+	reply := Reply{Title: strings.TrimSpace(read.Title), Meaning: strings.TrimSpace(read.Meaning), Aim: read.aim(), Changes: map[string]part.Proposal{}}
 	known := map[string]*part.Part{}
 	for _, each := range parts {
 		// What is ruled out or replaced has nothing to be a new version of:

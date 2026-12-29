@@ -88,6 +88,7 @@ type Held struct {
 	Title   string      `json:"title"`
 	Meaning string      `json:"meaning,omitempty"`
 	Large   bool        `json:"large,omitempty"`
+	Aim     part.Aim    `json:"aim,omitzero"`
 	Parts   []part.Part `json:"parts"`
 }
 

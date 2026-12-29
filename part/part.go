@@ -128,6 +128,9 @@ type Part struct {
 	// Choices are a question's suggested answers, or a decision's
 	// alternatives to what its title proposes.
 	Choices []string `json:"choices,omitempty"`
+	// Name is a step's in a few words, and Icon one of Icons, "" for none.
+	Name string `json:"name,omitempty"`
+	Icon string `json:"icon,omitempty"`
 
 	State   State      `json:"state"`
 	Outcome string     `json:"outcome,omitempty"`
@@ -149,6 +152,8 @@ type Part struct {
 	// words, and Agreed says the product manager agrees that it does.
 	Meaning string `json:"meaning,omitempty"`
 	Agreed  bool   `json:"agreed,omitempty"`
+	// Aim is what the plan of an iteration, or of work asked for, leads to.
+	Aim Aim `json:"aim,omitzero"`
 	// From is the part of work outside the spec that this one was taken
 	// into the spec from.
 	From string `json:"from,omitempty"`
@@ -172,6 +177,8 @@ type Version struct {
 	Why     string   `json:"why,omitempty"`
 	Affects string   `json:"affects,omitempty"`
 	Choices []string `json:"choices,omitempty"`
+	Name    string   `json:"name,omitempty"`
+	Icon    string   `json:"icon,omitempty"`
 	Links   []Link   `json:"links,omitempty"`
 }
 
@@ -197,7 +204,7 @@ func (part *Part) Stands() bool { return !part.Replaced() && part.State != Dropp
 
 // Version is what the part says now.
 func (part *Part) Version() Version {
-	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices, Links: part.Links}
+	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices, Name: part.Name, Icon: part.Icon, Links: part.Links}
 }
 
 // worded is the version to look back at: its words, without the links.
@@ -212,6 +219,7 @@ func (part *Part) become(version Version) {
 	part.Earlier = append(slices.Clone(part.Earlier), part.worded())
 	part.Title, part.Body, part.Topic = version.Title, version.Body, version.Topic
 	part.Why, part.Affects, part.Choices = version.Why, version.Affects, version.Choices
+	part.Name, part.Icon = version.Name, version.Icon
 }
 
 // Settled says whether nothing more is asked of the product manager or the

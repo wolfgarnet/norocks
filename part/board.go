@@ -269,6 +269,7 @@ func (board *Board) Edit(id string, text string) error {
 	if text != found.Title {
 		version := found.Version()
 		version.Title, version.Body = text, ""
+		version.Name, version.Icon = "", "" // they were of what it said
 		if found.Kind != Requirement {
 			// Their titles name them elsewhere, so they are kept short.
 			title, body, _ := strings.Cut(text, "\n")

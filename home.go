@@ -24,6 +24,8 @@ const (
 	readingWidth = 760
 	// readingLeast is the least they take while there is a list beside them.
 	readingLeast = 600
+	// pictureWidth is the same of a plan as a picture.
+	pictureWidth = 1000
 	// continueShown is how many of what can be continued is listed at first.
 	continueShown = 5
 	// quickShown is how many quick questions show; a menu has the rest.
@@ -40,7 +42,11 @@ type centred struct{ app *app }
 // larger text would otherwise be enough to lose it.
 func (app *app) places(rect stdimage.Rectangle, wanted bool) (stdimage.Rectangle, stdimage.Rectangle) {
 	points := func(size float64) int { return int(size * app.kit.Factor()) }
-	width := min(rect.Dx(), points(readingWidth))
+	most := readingWidth
+	if app.showsPicture() {
+		most, wanted = pictureWidth, false
+	}
+	width := min(rect.Dx(), points(float64(most)))
 	from := rect.Min.X + (rect.Dx()-width)/2
 	middle := stdimage.Rect(from, rect.Min.Y, from+width, rect.Max.Y)
 	gap, least := points(besideGap), points(besideWidth)
@@ -54,8 +60,10 @@ func (app *app) places(rect stdimage.Rectangle, wanted bool) (stdimage.Rectangle
 	return middle, stdimage.Rect(left, rect.Min.Y, min(rect.Max.X, left+points(besideMost)), rect.Max.Y)
 }
 
-// wantsBeside says the user hasn't hidden the list.
-func (app *app) wantsBeside() bool { return !app.project.HideBeside && !app.demo }
+// wantsBeside says the user hasn't hidden the list, and nothing needs its room.
+func (app *app) wantsBeside() bool {
+	return !app.project.HideBeside && !app.demo && !app.showsPicture()
+}
 
 func (layout centred) PreferredSize(children []widget.PreferredSizeLocateableWidget) (int, int) {
 	if len(children) == 0 {
