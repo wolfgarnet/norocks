@@ -682,8 +682,9 @@ a script in the app's place:
   about. Escape goes back; Ctrl+0 goes home.
 - **A session** is something asked and all that came of it. Its title is the
   agent's, until the user gives one. The spec, with its iterations, is one line in
-  the same list. At most five are listed; Show all has the rest, and those that
-  are kept.
+  the same list. At most five are listed; Show all has the rest. Work that
+  is kept has a green check and "done", whatever was asked since; an answer that
+  was read has a grey one.
 - **The box** takes the user's own words, or a quick question's when one is
   picked. Beside Send it says what goes along, as "With: your code, 2 documents":
   a menu that turns each on or off, adds more, and shows the whole prompt. What
@@ -989,3 +990,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: what the agent did is listed for each thing it was asked.
 - 2026-12-29: a change is shown beside what was decided, and can be talked over
   and settled there. Tables are drawn as tables.
+- 2026-12-29: work that is kept is told from an answer that was read.

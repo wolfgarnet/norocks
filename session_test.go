@@ -286,6 +286,23 @@ func TestWorkFromAskingToKeeping(t *testing.T) {
 	assert.Equal(t, onSession, app.page, "back to what it belongs to")
 	tick(t, app, 1280, 820)
 	require.Equal(t, keptIt, current(app))
+	first := app.answer(app.session.current)
+	listsDone(t, app, first.ID)
+	assert.NotEqual(t, app.colourOf(isDone), app.colourOf(isKept), "not as an answer that was read")
+	require.NoError(t, app.close())
+	loaded, err := app.store.Load(app.project.ID)
+	require.NoError(t, err)
+	again := opened(t, options{store: app.store})
+	again.use(loaded, nil)
+	listsDone(t, again, first.ID)
+	again.openSession(first.ID)
+	assert.Equal(t, keptIt, current(again), "after the app was closed too")
+	app.openSession(first.ID)
+	next(t, app, explained)
+	writes(t, app, "Why is it orange?")
+	assert.Equal(t, answeredIt, current(app))
+	listsDone(t, app, first.ID)
+	app.openSession(first.ID)
 	next(t, app, settled)
 	writes(t, app, "Now make it ring")
 	assert.Equal(t, planned, current(app))
@@ -297,7 +314,17 @@ func TestWorkFromAskingToKeeping(t *testing.T) {
 	assert.Equal(t, keptIt, current(app), "the first is as it was")
 }
 
-func TestWhatIsKeptIsOnlyAmongAll(t *testing.T) {
+// listsDone looks for work that is kept in the list on Start.
+func listsDone(t *testing.T, app *app, id string) {
+	t.Helper()
+	app.show(onHome)
+	tick(t, app, 1280, 820)
+	_, state := app.standing(app.answer(id))
+	assert.Equal(t, isKept, state)
+	assert.True(t, shows(app.home.content, "done"))
+}
+
+func TestTheRestIsAmongAll(t *testing.T) {
 	app, _ := atHome(t, explained)
 	for range continueShown + 2 {
 		app.show(onHome)

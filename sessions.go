@@ -99,16 +99,21 @@ func (app *app) onWork(answer *question.Answer) bool {
 	return app.session.onWork
 }
 
-// workLast says something came of a session's work, not kept yet, after what was
+// workLast says something came of a session's work, or it was kept, after what was
 // last asked in it.
 func (app *app) workLast(answer *question.Answer) bool {
 	made := app.build(answer.Job())
-	if made == nil || kept(made) {
+	if made == nil {
 		return false
 	}
 	last := made.Started
 	if count := len(made.Log); count > 0 {
 		last = made.Log[count-1].When
+	}
+	for _, each := range []time.Time{made.Committed, made.Merged} {
+		if each.After(last) {
+			last = each
+		}
 	}
 	return last.After(answer.Last().When)
 }
@@ -146,6 +151,8 @@ const (
 	isWorking
 	toReview
 	isDone
+	// isKept is work done and where it is to be.
+	isKept
 )
 
 func (app *app) standing(answer *question.Answer) (string, standing) {
@@ -170,10 +177,13 @@ func (app *app) standing(answer *question.Answer) (string, standing) {
 		}
 		return "ready to review", toReview
 	case keptIt:
-		return "done", isDone
+		return "done", isKept
 	}
 	if app.unseen[answer.ID] {
 		return "answered", toReview
+	}
+	if kept(app.build(answer.Job())) {
+		return "done", isKept // whatever was asked since
 	}
 	return "answered", isDone
 }
@@ -185,9 +195,6 @@ type entry struct {
 	standing standing
 	when     time.Time
 	open     func()
-	// kept says the work is done and where it is to be, so it is shown only
-	// among all.
-	kept bool
 }
 
 // entries are what can be continued: what wants the user first, and then
@@ -198,7 +205,7 @@ func (app *app) entries() []entry {
 		state, stands := app.standing(each)
 		made = append(made, entry{
 			title: each.Title, state: state, standing: stands, when: each.Touched(),
-			open: func() { app.openSession(each.ID) }, kept: app.stage(each) == keptIt,
+			open: func() { app.openSession(each.ID) },
 		})
 	}
 	if spec, ok := app.specEntry(); ok {

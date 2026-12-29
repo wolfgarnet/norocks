@@ -265,7 +265,6 @@ func (page *homePage) rebuild() {
 	page.beside.rebuild()
 	total := len(page.listed)
 	if !page.all {
-		page.listed = slices.DeleteFunc(page.listed, func(each entry) bool { return each.kept })
 		page.listed = page.listed[:min(len(page.listed), continueShown)]
 	}
 	if total == 0 {
@@ -291,12 +290,12 @@ func (page *homePage) showAll(all bool) {
 // colourOf is how a session's state is marked.
 func (app *app) colourOf(standing standing) color.Color {
 	theme := app.palette
-	return [...]color.Color{theme.Waits, theme.Agent, theme.Done, mix(theme.Dim, theme.Background, 0.4)}[standing]
+	return [...]color.Color{theme.Waits, theme.Agent, theme.Done, mix(theme.Dim, theme.Background, 0.4), theme.Done}[standing]
 }
 
 // markOf is the icon of a session's state.
 func markOf(standing standing) glyph {
-	return [...]glyph{markWaiting, markWorking, markReview, markDone}[standing]
+	return [...]glyph{markWaiting, markWorking, markReview, markDone, markDone}[standing]
 }
 
 // waitingSays is how much waits for the user; "" for nothing.
@@ -357,8 +356,11 @@ func (app *app) markedFill() color.Color {
 func (page *homePage) makeEntry(shown entry) *widget.Container {
 	app, theme := page.app, page.app.palette
 	ink := color.Color(theme.Dim)
-	if shown.standing == wantsYou {
+	switch shown.standing {
+	case wantsYou:
 		ink = theme.Waits
+	case isKept:
+		ink = theme.Done
 	}
 	state := widget.NewText(widget.TextOpts.Text(shown.state, app.small.TextFace(), ink))
 	row := app.ends(app.icon(markOf(shown.standing), app.colourOf(shown.standing)), app.wrapped(app.strong, brief(shown.title, 70), theme.Strong, &page.names), state)
