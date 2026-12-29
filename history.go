@@ -1,6 +1,7 @@
 package main
 
 import (
+	stdimage "image"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +37,8 @@ type said struct {
 	turn int
 	// cards are the parts it brought.
 	cards []string
+	// stint is the work it was said in; nil for none known.
+	stint *stint
 	// about is a turn to tell what became of: it is work of its own now, or
 	// took the place of a plan that is kept.
 	about *question.Turn
@@ -80,14 +83,14 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 		planning := index == planned && app.build(answer.Job()) == nil && !before
 		switch {
 		case len(turn.Sections) > 0:
-			made = append(made, said{turn: index})
+			made = append(made, said{turn: index, stint: ofTurn(turn)})
 		case turn.Work && !planning:
 			plan := turn.Plan
 			if plan == "" && len(turn.Cards) == 0 {
 				plan = "*Said what it would do, for you to settle.*"
 			}
 			last = len(made)
-			made = append(made, said{text: plan, turn: -1, cards: turn.Cards})
+			made = append(made, said{text: plan, turn: -1, cards: turn.Cards, stint: ofTurn(turn)})
 		}
 		if turn.Led != "" || turn.Before != nil && app.build(answer.Job()) == nil {
 			made = append(made, said{turn: -1, about: turn})
@@ -133,8 +136,9 @@ func answeredTurn(answer *question.Answer) int {
 // and what was found in it and settled.
 func (app *app) happenings(answer *question.Answer, stands stage) []happened {
 	var made []happened
+	stints := app.stints(answer)
 	for _, each := range app.logOf(answer, stands) {
-		entry := said{text: each.Text, turn: -1}
+		entry := said{text: each.Text, turn: -1, stint: stintAt(stints, each.When)}
 		if each.Kind == build.You {
 			entry = said{you: each.Text, turn: -1, when: each.When}
 		}
@@ -215,6 +219,7 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 			app.refresh()
 		}))
 	}
+	told := lastSaid(all, stands)
 	for shown := all[from:]; len(shown) > 0; {
 		if shown[0].you != "" {
 			page.addYou(shown[0].you, shown[0].when)
@@ -226,7 +231,7 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 		if until < 0 {
 			until = len(shown)
 		}
-		page.addSaid(answer, shown[:until])
+		page.addSaid(answer, shown[:until], told)
 		shown = shown[until:]
 	}
 	if stands.waits() {
@@ -278,13 +283,19 @@ func (each said) name() string {
 
 // addSaid is a card with all the agent said in a row. What is new in it comes
 // in by itself, and a new one as a whole.
-func (page *sessionPage) addSaid(answer *question.Answer, all []said) {
+func (page *sessionPage) addSaid(answer *question.Answer, all []said, told map[*stint]*said) {
 	app := page.app
 	came := make([]time.Time, len(all))
 	for index, each := range all {
 		came[index] = page.news.came(each.name())
 	}
-	page.addTheirs(came[0], func(theirs *widget.Container) {
+	done, shows := (*stint)(nil), false
+	for index := range all {
+		if each := all[index].stint; each != nil {
+			done, shows = each, told[each] == &all[index]
+		}
+	}
+	page.addTheirs(came[0], done, shows, func(theirs *widget.Container) {
 		for index, each := range all {
 			if came[index].Equal(came[0]) {
 				came[index] = time.Time{}
@@ -315,14 +326,20 @@ func (page *sessionPage) addOne(onto *widget.Container, answer *question.Answer,
 }
 
 // addTheirs is a card for what the agent said until the user spoke again: at
-// the left, with its name in a colour of its own. fill puts it in.
-func (page *sessionPage) addTheirs(came time.Time, fill func(theirs *widget.Container)) {
+// the left, with its name in a colour of its own. fill puts it in. What was done for it is under
+// a right click, and where it shows on a button too.
+func (page *sessionPage) addTheirs(came time.Time, done *stint, shows bool, fill func(theirs *widget.Container)) {
 	app, theme := page.app, page.app.palette
 	card := app.column(8, app.kit.Insets(20, 20, 12, 12))
 	app.kit.Background(card, func(scale float64) *image.NineSlice {
 		return widgets.EdgedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
 	})
-	card.AddChild(app.ends(app.icon(markClaude, theme.Agent), app.wrapped(app.strong, "Claude", theme.Agent, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
+	card.AddChild(app.ends(app.icon(markClaude, theme.Agent), app.wrapped(app.strong, "Claude", theme.Agent, &slot{}), app.deedsButton(done, shows)))
+	if done.some() {
+		onRightPress(card, func(point stdimage.Point) {
+			app.popup.Open(app.deedItems(done), point, app.root.GetWidget().Rect, false)
+		})
+	}
 	fill(card)
 	app.comesIn(page.content, 12, came, func(onto *widget.Container) {
 		holder := app.column(0, app.kit.Insets(0, theirsRest, 0, 0))

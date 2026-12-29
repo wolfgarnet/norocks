@@ -380,7 +380,15 @@ func (app *app) runQuestion(answer *question.Answer) {
 		app.unanswered[answer.ID] = sentence(err.Error())
 	} else {
 		started.id = answer.ID
-		started.keep = func(look agent.Look) { answer.Looked = answer.Looked.Add(lookIn(request.Folder, look)) }
+		turn := len(answer.Turns) - 1
+		answer.Turns[turn].Did = nil // asked again, it begins anew
+		started.keep = func(look agent.Look) {
+			made := lookIn(request.Folder, look)
+			answer.Looked = answer.Looked.Add(made)
+			if turn < len(answer.Turns) && len(answer.Turns[turn].Did) < deedsShown {
+				answer.Turns[turn].Did = append(answer.Turns[turn].Did, made)
+			}
+		}
 		app.answering[answer.ID] = started
 	}
 	app.refresh()

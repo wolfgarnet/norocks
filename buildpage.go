@@ -319,12 +319,15 @@ func (page *buildPage) addLog(made *build.Build) {
 	}
 }
 
-func (page *buildPage) showEntry(entry build.Entry) {
+func (page *buildPage) showEntry(entry build.Entry) { page.app.reader.open(page.app.entryText(entry)) }
+
+// entryText is all of something done, and how it went.
+func (app *app) entryText(entry build.Entry) read {
 	text := entry.Detail
 	if entry.Result != "" {
 		text += "\n\nHOW IT WENT\n\n" + entry.Result
 	}
-	page.app.reader.open(read{title: cut(entry.Text, 120), text: spaced(text)})
+	return read{title: cut(entry.Text, 120), text: spaced(text)}
 }
 
 // spaced is a text with its tabs as spaces, which the reader has no width

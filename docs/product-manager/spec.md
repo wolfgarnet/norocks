@@ -887,6 +887,19 @@ None of it is waited for (`motion.go`):
 Left out: buttons that ease between their colours. Every button would have to be drawn
 in another way, for little.
 
+### What Claude did
+Asked for after phase 20: the commands and files behind each piece of work
+(`deeds.go`).
+- **One list for a stint:** from what the user said until they could say more. What
+  was allowed, refused or answered meanwhile is within it (`build.Entry.Within`).
+- **Where:** a right click on what the agent said, "34 actions" beside its name on the
+  last it said in the stint, at the foot while it works, and under More.
+- **A line for each,** with when it was and whether it failed, without the folder every
+  command begins with. Pressed, it shows all of the command and what came of it, and
+  "Back" leads to the list. The latest 300 are listed.
+- **For an answer or a plan** it is what the agent read and searched for
+  (`question.Turn.Did`), kept from now on.
+
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
 folder. Of two projects on one folder, the list tells the specs' titles too.
@@ -961,3 +974,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: a session opens at its work when that is what came last, also after
   the app was closed.
 - 2026-12-29: phase 20 built.
+- 2026-12-29: what the agent did is listed for each thing it was asked.

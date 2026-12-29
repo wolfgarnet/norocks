@@ -366,7 +366,7 @@ func (page *sessionPage) follow(shown string, offset int, reading bool) {
 // at its end stays.
 func (page *sessionPage) inALine(progress string) string {
 	app := page.app
-	room := int(page.room() - 60*app.kit.Factor()) // its icon, and the gaps
+	room := int(page.room() - 180*app.kit.Factor()) // its icon, what was done, and the gaps
 	at := strings.LastIndex(progress, "… ")
 	if at < 0 {
 		return app.cutTo(progress, room)
@@ -382,7 +382,7 @@ func (page *sessionPage) makeWaiting(answer *question.Answer, stands stage) {
 		page.addYou(answer.Last().Asked, answer.Last().When)
 	}
 	page.progress = widget.NewText(widget.TextOpts.Text(page.inALine(app.sessionProgress(answer)), app.kit.TextFace(), theme.Agent))
-	page.foot.AddChild(app.ends(app.dots(theme.Agent), page.progress, app.column(0, app.kit.InsetsSimple(0))))
+	page.foot.AddChild(app.ends(app.dots(theme.Agent), page.progress, page.deedsNow(answer)))
 	label, tip := "Stop", "What is done stays"
 	if stands == checking {
 		label, tip = "Skip the check", "It compares the work with what you decided. You can check it later"
@@ -542,6 +542,9 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 			made++
 		}
 		page.addSection(page.content, &page.inside, answer, section, path)
+	}
+	if done := ofTurn(&answer.Turns[index]); done.some() {
+		page.offers(page.content, app.deedsButton(done, true))
 	}
 	var next []widget.PreferredSizeLocateableWidget
 	if job := app.board.Find(answer.Job()); job != nil && !kept(app.build(job.ID)) {
@@ -1035,6 +1038,9 @@ func (page *sessionPage) makeResult(answer *question.Answer, stands stage) {
 	if app.seen(made).problem != "" && !made.Removed {
 		page.say(app.seen(made).problem, theme.Risk)
 	}
+	if last := app.lastStint(app.answer(page.current)); last.some() {
+		page.offers(page.content, app.deedsButton(last, true))
+	}
 	changes := len(app.seen(made).changes)
 	see := page.other("See the changes · "+counted(changes, "file"), "Every line", func() { app.showChanges(made) })
 	var buttons []widget.PreferredSizeLocateableWidget
@@ -1176,6 +1182,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	add := func(name string, run func()) { items = append(items, menu.Item{Name: name, Run: run}) }
 	if shown := page.deciding(answer); shown != nil {
 		items = append(page.cardItems(shown), menu.Separator)
+	}
+	if last := app.lastStint(answer); last.some() {
+		items = append(items, app.deedItems(last)...)
 	}
 	if stands == answeredIt {
 		// The same as a right click on a section gives.

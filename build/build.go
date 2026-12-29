@@ -37,6 +37,9 @@ type Entry struct {
 	ID string `json:"id,omitempty"`
 	// Ran is the command, for one that was run.
 	Ran string `json:"ran,omitempty"`
+	// Within says the product manager said it while the agent was at it, as
+	// an answer to what it asked, rather than to set it to work.
+	Within bool `json:"within,omitempty"`
 }
 
 // Build is an iteration being built.

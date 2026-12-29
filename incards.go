@@ -406,7 +406,7 @@ func (page *sessionPage) addSoFar(answer *question.Answer) {
 		return
 	}
 	whole := page.news.came("so far")
-	page.addTheirs(whole, func(theirs *widget.Container) {
+	page.addTheirs(whole, nil, false, func(theirs *widget.Container) {
 		for _, each := range parts {
 			came := page.news.came("settled/" + each.ID)
 			if came.Equal(whole) {

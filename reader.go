@@ -2,6 +2,7 @@ package main
 
 import (
 	stdimage "image"
+	"image/color"
 
 	"github.com/ebitenui/ebitenui"
 	"github.com/ebitenui/ebitenui/image"
@@ -20,9 +21,21 @@ type read struct {
 	// text is shown as it is written, or as Markdown.
 	text     string
 	markdown bool
+	// lines are shown instead of the text, each to be pressed.
+	lines []line
+	// back is what is shown again when this is closed; nil for nothing.
+	back *read
 	// next is a button besides Close; none when it has no label.
 	next    string
 	nextRun func()
+}
+
+// line is one of a list to read: when it was, what it says, and more of it.
+type line struct {
+	when string
+	text string
+	warn string
+	open func()
 }
 
 // reader shows a text over the window: a recap, or a prompt before it is
@@ -31,6 +44,7 @@ type reader struct {
 	app     *app
 	ui      *ebitenui.UI
 	panel   *widget.Container
+	body    *widget.Container
 	shown   *read
 	bounds  stdimage.Rectangle
 	opening bool
@@ -52,7 +66,40 @@ func (reader *reader) open(shown read) {
 	reader.build()
 }
 
-func (reader *reader) close() { reader.shown = nil }
+// close goes back to what this was opened from, where there is that.
+func (reader *reader) close() {
+	back := reader.shown.back
+	if reader.shown = nil; back != nil {
+		reader.open(*back)
+	}
+}
+
+// leave closes it, whatever it was opened from.
+func (reader *reader) leave() { reader.shown = nil }
+
+// addLines lists what can be read more of.
+func (reader *reader) addLines(onto *widget.Container, inside *slot) {
+	app, theme := reader.app, reader.app.palette
+	for _, each := range reader.shown.lines {
+		small := func(text string, ink color.Color) *widget.Text {
+			return widget.NewText(widget.TextOpts.Text(text, app.small.TextFace(), ink), widget.TextOpts.WidgetOpts(
+				widget.WidgetOpts.LayoutData(widget.GridLayoutData{VerticalPosition: widget.GridLayoutPositionCenter})))
+		}
+		text := app.cutTo(each.text, inside.width-int(170*app.kit.Factor()))
+		row := widget.NewContainer(
+			widget.ContainerOpts.Layout(app.kit.GridLayout(8, 0, widget.GridLayoutOpts.Columns(3), widget.GridLayoutOpts.Stretch([]bool{false, false, true}, []bool{false}))),
+			widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
+		)
+		var said widget.PreferredSizeLocateableWidget
+		if each.open != nil {
+			said = app.kit.FlatButton(text, "All of it, and how it went", each.open)
+		} else {
+			said = widget.NewText(widget.TextOpts.Text(text, app.kit.TextFace(), theme.Text))
+		}
+		row.AddChild(small(each.when, theme.Dim), said, small(each.warn, theme.Risk))
+		onto.AddChild(row)
+	}
+}
 
 func (reader *reader) build() { reader.app.inDialog(reader.make) }
 
@@ -83,8 +130,11 @@ func (reader *reader) make() {
 		header.AddChild(app.wrapped(app.kit, shown.lead, theme.Dim, &reader.width))
 	}
 	body := app.column(8, app.kit.Insets(0, 12, 4, 4))
+	reader.body = body
 	inside := &slot{width: reader.width.width - int(12*factor)}
-	if shown.markdown {
+	if len(shown.lines) > 0 {
+		reader.addLines(body, inside)
+	} else if shown.markdown {
 		body.AddChild(app.markdown(shown.text, inside)...)
 	} else {
 		face := app.kit.MonoFace()
@@ -93,13 +143,17 @@ func (reader *reader) make() {
 	var buttons []widget.PreferredSizeLocateableWidget
 	if shown.next != "" {
 		buttons = append(buttons, app.button(shown.next, "", theme.Accent, theme.OnKind, func() {
-			reader.close()
+			reader.leave()
 			shown.nextRun()
 		}))
 	}
+	closes := "Close"
+	if shown.back != nil {
+		closes = "← Back"
+	}
 	buttons = append(buttons,
 		app.button("Copy", "", theme.Button, theme.Text, func() { app.kit.Copy(shown.text, &app.window.Notices) }),
-		app.button("Close", "Escape", theme.Button, theme.Text, reader.close),
+		app.button(closes, "Escape", theme.Button, theme.Text, reader.close),
 	)
 	reader.panel.AddChild(header, app.kit.Scroll(body), app.flow(&reader.width, buttons...))
 	reader.ui = app.kit.WindowModal(reader.panel)

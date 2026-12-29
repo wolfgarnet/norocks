@@ -413,6 +413,9 @@ func (working *working) answered(asked *waiting) bool {
 	return len(working.waiting) < before
 }
 
+// askedInWork is the source of what the agent asked while it built.
+const askedInWork = "Asked while building"
+
 // allow lets the agent do what it asked for, once or for the session.
 func (app *app) allow(asked *waiting, lasting bool) {
 	working := app.askedBy(asked)
@@ -424,7 +427,7 @@ func (app *app) allow(asked *waiting, lasting bool) {
 	if lasting {
 		text = "Allowed from now on in this turn: " + strings.Join(asked.permission.Lasting, ", ")
 	}
-	working.build.Add(build.Entry{Kind: build.You, Text: text, When: app.now()})
+	working.build.Add(build.Entry{Kind: build.You, Text: text, When: app.now(), Within: true})
 	app.refresh()
 }
 
@@ -439,7 +442,7 @@ func (app *app) refuse(asked *waiting, why string) {
 	if why != "" {
 		text += "\n" + why
 	}
-	working.build.Add(build.Entry{Kind: build.You, Text: text, When: app.now()})
+	working.build.Add(build.Entry{Kind: build.You, Text: text, When: app.now(), Within: true})
 	app.refresh()
 }
 
@@ -465,9 +468,9 @@ func (app *app) answerNext(asked *waiting, answer string) {
 		}
 		app.board.AddTo(working.build.Iteration, part.Part{
 			Kind: part.Question, Title: each.Text, Choices: choices, State: part.Answered, Outcome: asked.answers[index],
-			Source: "Asked while building", When: app.now(),
+			Source: askedInWork, When: app.now(),
 		})
-		working.build.Add(build.Entry{Kind: build.You, Text: each.Text + "\n" + asked.answers[index], When: app.now()})
+		working.build.Add(build.Entry{Kind: build.You, Text: each.Text + "\n" + asked.answers[index], When: app.now(), Within: true})
 	}
 	// Undone, it would be gone from the plan while the agent goes by it.
 	app.steps.Clear()

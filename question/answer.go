@@ -70,6 +70,8 @@ type Turn struct {
 	Cards []string  `json:"cards,omitempty"`
 	Plan  string    `json:"plan,omitempty"`
 	When  time.Time `json:"when,omitzero"`
+	// Did is what the agent looked at for it, in order.
+	Did []material.Look `json:"did,omitempty"`
 	// Led is the answer it became, as a piece of work of its own, and Same
 	// says the user wants it as part of the work there was.
 	Led  string `json:"led,omitempty"`

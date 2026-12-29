@@ -25,6 +25,7 @@ app.go       the window: steps, pages, sending, the reply arriving
 home.go      the Start screen, and the frame of the calm screens
 session.go   the screen of something asked: the one thing it has come to
 history.go   all that was said in a session, above that
+deeds.go     what the agent did for each thing said to it, as a list
 dividing.go  one session, one piece of work: asking whose something is, and the
              plan before another took its place
 incards.go   the cards in the conversation, and what was decided at the right
