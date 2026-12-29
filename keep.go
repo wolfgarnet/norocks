@@ -19,6 +19,7 @@ import (
 	"github.com/wolfgarnet/productmanager/codebase"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/project"
+	"github.com/wolfgarnet/productmanager/prompt"
 )
 
 const (
@@ -46,6 +47,9 @@ type keepPage struct {
 	// problem is why that isn't known, and trouble what went wrong last.
 	problem string
 	trouble string
+	// conflict are the files both sides changed, when a merge was refused
+	// for them.
+	conflict []string
 	// left are the files left out of the commit, and noSpec leaves out the
 	// spec.
 	left   map[string]bool
@@ -77,7 +81,7 @@ func newKeepPage(app *app) *keepPage {
 }
 
 func (page *keepPage) reset() {
-	page.iteration, page.stand, page.places, page.problem, page.trouble = "", build.Stand{}, nil, "", ""
+	page.iteration, page.stand, page.places, page.problem, page.trouble, page.conflict = "", build.Stand{}, nil, "", "", nil
 	page.message.SetText("")
 }
 
@@ -124,8 +128,12 @@ func (app *app) showKeep(id string) {
 
 // begin sets out the commit of a build's work, for the user to change.
 func (page *keepPage) begin(made *build.Build) {
-	page.iteration, page.trouble, page.noSpec = made.Iteration, "", page.app.isJob(made.Iteration)
-	page.message.SetText(page.app.defaultMessage(made.Iteration))
+	page.iteration, page.trouble, page.conflict, page.noSpec = made.Iteration, "", nil, page.app.isJob(made.Iteration)
+	message := page.app.defaultMessage(made.Iteration)
+	if made.Settling() {
+		message = "Bring in what changed in " + made.Into + " meanwhile"
+	}
+	page.message.SetText(message)
 	clear(page.left)
 	pending, err := made.Pending()
 	if made.Removed || err != nil {
@@ -185,7 +193,7 @@ func (page *keepPage) look() {
 
 // run has git do something beside the window, and goes on when it is done.
 func (page *keepPage) run(what string, work func() error, then func(err error)) {
-	page.trouble = ""
+	page.trouble, page.conflict = "", nil
 	page.doing = &doing{what: what, done: make(chan error, 1), then: then}
 	done := page.doing.done
 	go func() { done <- work() }()
@@ -388,10 +396,60 @@ func (page *keepPage) merge() {
 				app.specIsWritten(made)
 				app.window.Notices.Notify("Merged into " + into)
 			case errors.As(err, &conflict):
-				page.trouble = into + " has changed since the build began, in the same lines. Nothing was merged or changed. To settle by hand, or with the agent in a terminal:\n" + bulleted(conflict.Files, filesShown)
+				page.conflict = conflict.Files
 			}
 		})
 	})
+}
+
+// settleMerge has the agent bring its work together with what was merged
+// meanwhile, in its copy.
+func (app *app) settleMerge(made *build.Build, into string) {
+	if problem := app.canBuild(made.Iteration); problem != "" {
+		app.window.Notices.Notify(problem)
+		return
+	}
+	files, err := made.Take(into)
+	if err != nil {
+		app.window.Notices.Notify(sentence(err.Error()))
+		return
+	}
+	made.Into = into
+	app.tell(made, prompt.Settle(into, files), "Bring it together with what changed in "+into+" meanwhile")
+	app.showWork(made.Iteration)
+}
+
+// unsettle gives a copy back as it was before that, once the user says so.
+func (app *app) unsettle(made *build.Build) {
+	app.window.Ask(widgets.Question{
+		Title: "Undo bringing them together?", Yes: "Undo it", No: "Keep it", Risky: true,
+		Text: "The copy goes back to this work as you last committed it. What Claude has done since to fit it with " + made.Into + " is lost.",
+	}, func() {
+		if app.building(made.Iteration) || app.checking(made.Iteration) || app.keeping.doing != nil {
+			app.window.Notices.Notify("The agent is at work on it: stop it first")
+			return
+		}
+		if err := made.Untake(); err != nil {
+			app.window.Notices.Notify(sentence(err.Error()))
+			return
+		}
+		made.Checked, made.Approved, made.Kept, made.Ended = "", time.Time{}, "", true
+		app.keeping.reset()
+		app.lookAt(made.Iteration)
+		app.refresh()
+	})
+}
+
+// showWork shows work under way where it belongs: in the session it was
+// asked for in, or as an iteration's build.
+func (app *app) showWork(id string) {
+	for _, each := range app.project.Answers {
+		if each.Job() == id {
+			app.openSession(each.ID)
+			return
+		}
+	}
+	app.showBuild(id)
 }
 
 // removeCopy takes the copy away once its work is merged.
@@ -486,8 +544,14 @@ func (page *keepPage) rebuild() {
 		page.cards.AddChild(app.wrapped(app.kit, page.problem, theme.Risk, &page.width))
 		return
 	}
-	if page.trouble != "" {
+	if page.trouble != "" && len(page.conflict) == 0 {
 		page.say(page.box(theme.Risk, "That didn't work"), page.trouble, theme.Risk)
+	}
+	if len(page.conflict) > 0 {
+		box := page.box(theme.Risk, "Other work changed the same places")
+		page.say(box, "It was merged into "+page.stand.Into+" after this began. Nothing was merged or changed now.\n"+bulleted(page.conflict, filesShown), theme.Text)
+		page.say(box, "Claude can bring the two together in this work's own copy, and asks you where both can't stand. You see the result before it is merged.", theme.Dim)
+		box.AddChild(app.flow(&page.inside, app.button("Have Claude settle it", "Your app's folder isn't touched", theme.Accent, theme.OnKind, func() { app.settleMerge(made, page.stand.Into) })))
 	}
 	if !app.approved(made) {
 		box := page.box(theme.Question, "The work isn't accepted yet")
@@ -516,7 +580,7 @@ func (page *keepPage) addCommit(made *build.Build) {
 	case made.Removed:
 		page.say(box, "√ Committed.", theme.Text)
 		return
-	case len(stand.Pending) == 0:
+	case len(stand.Pending) == 0 && !stand.Settling:
 		page.say(box, "Every change is committed.", theme.Dim)
 		return
 	}
@@ -526,6 +590,9 @@ func (page *keepPage) addCommit(made *build.Build) {
 	}
 	if made.Tree != "" {
 		where = "In the copy, on the branch " + made.Branch
+	}
+	if stand.Settling {
+		page.say(box, "Brings what changed in "+stand.Into+" meanwhile into the copy, settled as you accepted it.", theme.Text)
 	}
 	page.say(box, where+". Press a file to leave it out or take it in.", theme.Dim)
 	box.AddChild(page.message)
@@ -579,7 +646,7 @@ func (page *keepPage) addCommit(made *build.Build) {
 		label += " and the spec"
 	}
 	var buttons []widget.PreferredSizeLocateableWidget
-	if count > 0 || !page.noSpec {
+	if count > 0 || !page.noSpec || stand.Settling {
 		buttons = append(buttons, app.button(label, "Nothing is merged or pushed", theme.Requirement, theme.OnKind, page.commit))
 	}
 	box.AddChild(app.flow(&page.inside, append(buttons,
@@ -610,7 +677,7 @@ func (page *keepPage) addMerge(made *build.Build) {
 	switch {
 	case made.Removed:
 		page.say(box, "√ Merged into "+stand.Into+". The copy is removed.", theme.Text)
-	case len(stand.Commits) == 0:
+	case len(stand.Commits) == 0 || stand.Settling:
 		page.say(box, "Commit first.", theme.Dim)
 	case stand.Merged:
 		page.say(box, "√ Merged into "+stand.Into+".", theme.Text)

@@ -37,7 +37,14 @@ func (conflict *Conflict) Error() string {
 }
 
 // Pending are the changes in the build's folder that aren't committed.
-func (build *Build) Pending() ([]Change, error) { return Pending(build.Folder) }
+// While another branch is taken in, that branch's own aren't among them.
+func (build *Build) Pending() ([]Change, error) {
+	pending, err := Pending(build.Folder)
+	if err != nil || !build.Settling() {
+		return pending, err
+	}
+	return build.ours(pending)
+}
 
 // Pending are the changes in a folder that aren't committed.
 func Pending(folder string) ([]Change, error) {
@@ -69,6 +76,9 @@ func Pending(folder string) ([]Change, error) {
 // Commit commits some of the changes, and nothing else, whatever else is
 // changed or staged. When it fails, all is as it was.
 func (build *Build) Commit(changes []Change, message string) error {
+	if build.ended(); build.Settling() {
+		return build.settle(changes, message)
+	}
 	if len(changes) == 0 {
 		return errors.New("there is nothing to commit")
 	}
@@ -110,6 +120,8 @@ type Stand struct {
 	Into   string
 	On     string
 	Merged bool
+	// Settling says Into is being taken into the copy, which a commit ends.
+	Settling bool
 }
 
 // Stand finds how far the work is kept.
@@ -122,6 +134,7 @@ func (build *Build) Stand() (Stand, error) {
 		stand.Merged = true
 		return stand, nil
 	}
+	build.ended()
 	var err error
 	if stand.Pending, err = build.Pending(); err != nil {
 		return Stand{}, err
@@ -135,6 +148,9 @@ func (build *Build) Stand() (Stand, error) {
 	all, err := Pending(build.Tree)
 	if err != nil {
 		return Stand{}, err
+	}
+	if stand.Settling = build.Settling(); stand.Settling {
+		return stand, nil // what lies outside is mostly the other side's
 	}
 	stand.Outside = len(all) - len(stand.Pending)
 	stand.Merged = len(stand.Commits) > 0 && stand.Into != "" && build.within(stand.Into)

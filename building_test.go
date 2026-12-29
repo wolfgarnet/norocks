@@ -9,6 +9,7 @@ import (
 
 	stdimage "image"
 
+	"github.com/ebitenui/ebitenui/event"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -234,4 +235,11 @@ func TestTheBuildFitsItsPage(t *testing.T) {
 			check("a question")
 		})
 	}
+}
+
+// tickOnce has a press take effect, and nothing more.
+func tickOnce(t *testing.T, app *app) {
+	t.Helper()
+	event.ExecuteDeferred()
+	require.NotEmpty(t, app.working)
 }

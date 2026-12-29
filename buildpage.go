@@ -496,6 +496,9 @@ func (page *buildPage) makeFooter(made *build.Build) {
 	}
 	buttons = append(buttons, app.kit.FlatButton("The plan", "", func() { app.showScope(page.iteration) }),
 		app.kit.FlatButton("Throw it away…", "", func() { page.discard(made) }))
+	if made.Settling() {
+		buttons = append(buttons, app.kit.FlatButton("Undo bringing them together…", "", func() { app.unsettle(made) }))
+	}
 	page.footer.AddChild(app.flow(&page.bar, buttons...))
 }
 

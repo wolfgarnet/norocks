@@ -292,8 +292,7 @@ can work on.
   other questions are; the page with all of them for those who want it.
 - [ ] **Phase 17: The look.** Colour, type, spacing, icons and small movements,
   everywhere.
-- [ ] **Later, if missed:** work in several projects at once; having the agent
-  settle a merge that conflicts; sessions started in a terminal; what a change to a card
+- [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
 ### Phase 1, as built
@@ -728,7 +727,13 @@ a script in the app's place:
 - **Each begins from the app as it is:** the plan names what isn't kept yet, as the
   new work is without it.
 - **Kept one after the other.** Where two changed the same lines, the second merge
-  is refused and nothing is changed, as in phase 12. It has to be settled by hand.
+  is refused and nothing is changed, as in phase 12.
+- **"Have Claude settle it"** then begins the merge the other way, in the work's own
+  copy (`build.Take`). The agent brings both together and asks where both can't
+  stand. The result is work anew: checked, accepted and committed, which ends the
+  merge, before it is merged into the app. What is shown as changed is only this
+  work's own. Marks left in a file refuse the commit. "Undo bringing them
+  together…" gives the copy back as last committed.
 - Another project can't be opened while work goes on in this one.
 - Not tried with the real agent.
 
@@ -805,3 +810,4 @@ rounds and explanations at once; Claude only to begin with.
   cluttered and too much about specs. Impact, the map and clearer cards wait.
 - 2026-12-29: phase 14 built.
 - 2026-12-29: phase 15 built, within one project; several projects left for later.
+- 2026-12-29: a project named by its folder; the agent settles merges that conflict.

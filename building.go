@@ -217,6 +217,18 @@ func (app *app) toldToBuild(id string) prompt.Project { return app.toldIn(part.R
 // goOn goes on with a build, with something said or from where it stopped.
 // False says it wasn't taken.
 func (app *app) goOn(made *build.Build, said string) bool {
+	switch {
+	case said == "" && made.Settling():
+		return app.tell(made, prompt.Settle(made.Into, nil), "Go on")
+	case said == "":
+		return app.tell(made, "", "Go on")
+	}
+	return app.tell(made, said, said)
+}
+
+// tell goes on with a build with something said, shown in the log in its own
+// words.
+func (app *app) tell(made *build.Build, said string, shown string) bool {
 	if problem := app.canBuild(made.Iteration); problem != "" {
 		app.window.Notices.Notify(problem)
 		return false
@@ -236,13 +248,10 @@ func (app *app) goOn(made *build.Build, said string) bool {
 			text = prompt.TakeOver(app.toldToBuild(made.Iteration), made.Iteration, said)
 		}
 	}
-	if said == "" {
-		said = "Go on"
-	}
 	if moved {
-		said += "\n(With the account in " + shortPath(account) + ": it begins a new conversation, told the plan and shown the files.)"
+		shown += "\n(With the account in " + shortPath(account) + ": it begins a new conversation, told the plan and shown the files.)"
 	}
-	made.Add(build.Entry{Kind: build.You, Text: said, When: app.now()})
+	made.Add(build.Entry{Kind: build.You, Text: shown, When: app.now()})
 	return app.work(made, text)
 }
 

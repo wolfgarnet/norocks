@@ -28,6 +28,21 @@ Build the iteration with the id ` + id + `, and only that one. Its plan is the p
 `
 }
 
+// Settle is said to the agent when the branch its work is for has changed
+// the same lines meanwhile. The merge is begun in its folder.
+func Settle(into string, files []string) string {
+	which := "The files with both sides in them are marked by git: see git status."
+	if len(files) > 0 {
+		which = "These have both sides in them, marked by git: " + strings.Join(files, ", ") + "."
+	}
+	return `Other work was merged into ` + into + ` since you began, and it changed some of the same lines. Bring the two together. The merge is begun in this folder, and the rest of that work is in the files already. ` + which + `
+- See what the other work is for before you change anything: git log and git diff show it.
+- Keep what both do. Where they can't both stand, or one makes the other pointless, ask which it should be, in terms of what a user notices.
+- Look for what no longer fits though git didn't mark it, as a name that was changed.
+- Leave no marks in the files. Change nothing else.
+- Don't commit, end or abort the merge. That is done once the work is seen.`
+}
+
 // TakeOver asks for a build to be gone on with by one who wasn't there
 // before.
 func TakeOver(project Project, id string, said string) string {

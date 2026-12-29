@@ -941,6 +941,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	})
 	add("Rename…", func() { app.renameSession(answer) })
 	if made != nil && !made.Removed && !app.building(job) {
+		if made.Settling() {
+			add("Undo bringing them together…", func() { app.unsettle(made) })
+		}
 		add("Throw the work away…", func() {
 			app.lookAt(job)
 			app.works.discard(made)

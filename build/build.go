@@ -49,7 +49,10 @@ type Build struct {
 	Branch string `json:"branch,omitempty"`
 	// Base is the commit it began from.
 	Base string `json:"base"`
-	Mode string `json:"mode"`
+	// Before is the Base there was until another branch began to be taken
+	// into the copy; "" when that isn't under way.
+	Before string `json:"before,omitempty"`
+	Mode   string `json:"mode"`
 	// Session names the agent's conversation; Begun says it knows it.
 	Session string `json:"session"`
 	Begun   bool   `json:"begun,omitempty"`
