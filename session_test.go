@@ -62,7 +62,7 @@ func does(t *testing.T, app *app, label string, reply string) {
 	require.NotNil(t, button)
 	button.Click()
 	event.ExecuteDeferred()
-	require.NotNil(t, app.working)
+	require.NotEmpty(t, app.working)
 	next(t, app, reply)
 	tick(t, app, 1280, 820)
 }
@@ -238,7 +238,7 @@ func TestWorkFromAskingToKeeping(t *testing.T) {
 	made := app.build(job)
 	require.NotNil(t, made)
 	assert.NotEmpty(t, made.Tree, "a copy, unless they say otherwise")
-	until(t, app, "the check", func() bool { return app.working == nil && app.checkDue == "" && app.settling() })
+	until(t, app, "the check", func() bool { return len(app.working) == 0 && len(app.checkDue) == 0 && app.settling() })
 	tick(t, app, 1280, 820)
 	assert.Equal(t, onSession, app.page, "the check takes them nowhere else")
 	assert.Contains(t, contents(t, folder, "said"), "orange digits")
@@ -253,7 +253,7 @@ func TestWorkFromAskingToKeeping(t *testing.T) {
 	require.Equal(t, changing, current(app))
 	app.settings = builder
 	does(t, app, "Have it changed", fine)
-	until(t, app, "the second check", func() bool { return app.working == nil && app.checkDue == "" && app.settling() })
+	until(t, app, "the second check", func() bool { return len(app.working) == 0 && len(app.checkDue) == 0 && app.settling() })
 	tick(t, app, 1280, 820)
 	assert.Contains(t, contents(t, folder, "said"), "No seconds")
 	require.Equal(t, reviewing, current(app), "this builder says it did so again")
@@ -317,7 +317,7 @@ func TestTheAgentAsksInTheMiddleOfTheWork(t *testing.T) {
 	press(t, app, app.session.foot, "Allow all edits")
 	until(t, app, "the agent's own question", asked(app))
 	tick(t, app, 1280, 820)
-	assert.Equal(t, agent.AcceptEdits, app.working.build.Mode)
+	assert.Equal(t, agent.AcceptEdits, app.working[0].build.Mode)
 	writes(t, app, "Both") // in their own words
 	press(t, app, app.session.content, "Weekends")
 	press(t, app, app.session.content, "Answer with these")
@@ -420,7 +420,7 @@ func TestAnotherProjectBeginsAtHome(t *testing.T) {
 func TestTheReviewIsAPartOfTheSession(t *testing.T) {
 	app, _, _ := toPlan(t, works)
 	does(t, app, "Do it", surprise)
-	until(t, app, "the check", func() bool { return app.working == nil && app.checkDue == "" && app.settling() })
+	until(t, app, "the check", func() bool { return len(app.working) == 0 && len(app.checkDue) == 0 && app.settling() })
 	job := app.answer(app.session.current).Job()
 	app.showReview(job)
 	assert.Equal(t, part.Review(job), app.specify.scope)
@@ -478,7 +478,7 @@ sleep 30`)
 	assert.NotNil(t, buttons(app.session.foot)["Effort: medium ▼"], "what runs goes on as it began")
 	press(t, app, app.session.foot, "Stop")
 	press(t, app, app.session.foot, "Go on")
-	until(t, app, "it to begin", func() bool { return app.working != nil && app.working.runs.Model == "claude-opus-5-6" })
+	until(t, app, "it to begin", func() bool { return len(app.working) > 0 && app.working[0].runs.Model == "claude-opus-5-6" })
 	assert.Contains(t, contents(t, folder, "arguments"), "--model\nsonnet\n--effort\nhigh\n")
 }
 

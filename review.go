@@ -45,11 +45,11 @@ type work struct {
 // examine looks at an iteration's work as it is on disk.
 func (app *app) examine(id string) {
 	made := app.build(id)
-	app.examined = work{build: made}
+	found := work{build: made}
+	defer func() { app.examined[id] = found }()
 	if made == nil || made.Removed {
 		return
 	}
-	found := &app.examined
 	var err error
 	if found.print, err = made.Print(); err == nil {
 		found.changes, err = made.Changes()
@@ -62,9 +62,22 @@ func (app *app) examine(id string) {
 	}
 }
 
+// seen is an iteration's work as it was last looked at.
+func (app *app) seen(made *build.Build) work {
+	if found := app.examined[made.Iteration]; found.build == made {
+		return found
+	}
+	return work{}
+}
+
+// checking says an iteration's work is being checked.
+func (app *app) checking(id string) bool {
+	return app.asking != nil && app.asking.scope == part.Review(id)
+}
+
 // checked says the check saw the work as it was when last looked at.
 func (app *app) checked(made *build.Build) bool {
-	return made.Checked != "" && app.examined.build == made && app.examined.print == made.Checked
+	return made.Checked != "" && app.seen(made).print == made.Checked
 }
 
 // approved says the work was accepted, and nothing in its review was opened
@@ -118,7 +131,7 @@ func (app *app) sendReview(id string) {
 
 // building says an iteration's build is under way.
 func (app *app) building(id string) bool {
-	return app.working != nil && app.working.build.Iteration == id
+	return app.at(id) != nil
 }
 
 // startCheck has the work compared with what was approved, by a run that
@@ -138,8 +151,9 @@ func (app *app) startCheck(made *build.Build) {
 		app.failure = reason
 		show()
 	}
-	if app.examined.problem != "" {
-		fail(app.examined.problem)
+	found := app.seen(made)
+	if found.problem != "" {
+		fail(found.problem)
 		return
 	}
 	shown, unseen, err := made.Show(checkLimit, agent.Unread)
@@ -147,11 +161,11 @@ func (app *app) startCheck(made *build.Build) {
 		fail(sentence(err.Error()))
 		return
 	}
-	given := &check{print: app.examined.print, unseen: unseen}
+	given := &check{print: found.print, unseen: unseen}
 	if last := made.LastSaid(); made.Ended && last != "" {
 		given.parts = prompt.Report(last)
 	}
-	fresh := app.unspoken(made.Iteration, app.examined.libraries)
+	fresh := app.unspoken(made.Iteration, found.libraries)
 	for _, name := range fresh {
 		given.parts = append(given.parts, part.Part{Kind: part.Decision, Title: "The app uses the library " + name, Body: "The files name it now, and didn't before.", Source: foundByApp})
 	}
@@ -236,8 +250,7 @@ func (app *app) sendBack(made *build.Build) {
 	if !app.goOn(made, prompt.SendBack(parts)) {
 		return
 	}
-	app.board.Send(scope)
-	app.board.Sent(true)
+	app.board.Told(scope)
 	made.Checked = ""
 	// The agent has it now: it can't be undone.
 	app.steps.Clear()
@@ -262,11 +275,11 @@ func (app *app) approve(made *build.Build, then func()) {
 	case app.building(id):
 		app.window.Notices.Notify("The agent is still building: wait until it ends")
 		return
-	case !app.settling():
+	case app.checking(id):
 		app.window.Notices.Notify("The reply is still on its way")
 		return
-	case app.examined.problem != "":
-		app.window.Notices.Notify(app.examined.problem)
+	case app.seen(made).problem != "":
+		app.window.Notices.Notify(app.seen(made).problem)
 		return
 	case open > 0:
 		app.window.Notices.Notify("Settle the rest first: " + counted(open, "part") + " open")
@@ -291,7 +304,7 @@ func (app *app) approve(made *build.Build, then func()) {
 			against = append(against, "This failed the last time the agent ran it: "+cut(each.Command, 80))
 		}
 	}
-	print := app.examined.print
+	print := app.seen(made).print
 	accept := func() {
 		made.Approved, made.Kept = app.now(), print
 		app.refresh()
@@ -310,7 +323,7 @@ func (app *app) approve(made *build.Build, then func()) {
 func (app *app) reviewLabel(made *build.Build) string {
 	review := app.board.In(part.Review(made.Iteration))
 	switch open := len(review.LeftOpen()); {
-	case app.asking != nil && app.asking.check != nil:
+	case app.checking(made.Iteration):
 		return "The review · checking…"
 	case app.approved(made):
 		return "√ Accepted"
@@ -333,7 +346,7 @@ func (page *specifyPage) makeReviewHeading(id string) {
 	switch {
 	case app.approved(made):
 		page.heading.AddChild(app.wrapped(app.kit, "√ You accepted the work on "+made.Approved.Local().Format(time.DateOnly)+".", theme.Requirement, &page.bar))
-		if app.examined.build == made && app.examined.print != made.Kept && !made.Removed && made.Committed.IsZero() {
+		if app.seen(made).build == made && app.seen(made).print != made.Kept && !made.Removed && made.Committed.IsZero() {
 			page.heading.AddChild(app.wrapped(app.kit, "The files have changed since.", theme.Risk, &page.bar))
 		}
 		buttons = append(buttons, app.button(app.keepLabel(made), "Commit, merge and push, each when you say so (Ctrl+9)", theme.Requirement, theme.OnKind, func() { app.showKeep(id) }))
@@ -346,17 +359,17 @@ func (page *specifyPage) makeReviewHeading(id string) {
 		}))
 	case app.building(id):
 		page.heading.AddChild(app.wrapped(app.kit, "The agent is at work on it.", theme.Note, &page.bar))
-	case app.asking == nil && made.Checked != "" && !app.checked(made):
+	case !app.checking(id) && made.Checked != "" && !app.checked(made):
 		page.heading.AddChild(app.wrapped(app.kit, "The files have changed since the check.", theme.Risk, &page.bar))
 	}
-	if !app.approved(made) && !app.building(id) && app.settling() {
+	if !app.approved(made) && !app.building(id) && !app.checking(id) {
 		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
 		if app.checked(made) && len(app.board.In(page.scope).LeftOpen()) == 0 && len(app.toCarryOut(made)) == 0 {
 			fill, ink = theme.Requirement, theme.OnKind
 		}
 		buttons = append(buttons, app.button("Accept the work", "Once all found in it is settled", fill, ink, func() { app.approve(made, nil) }))
 	}
-	if count := len(app.examined.changes); count > 0 {
+	if count := len(app.seen(made).changes); count > 0 {
 		buttons = append(buttons, app.button("What changed · "+counted(count, "file"), "Every line", theme.Button, theme.Text, func() { app.showChanges(made) }))
 	}
 	buttons = append(buttons, app.kit.FlatButton(app.buildLabel(id), "What the agent did (Ctrl+7)", func() { app.showBuild(id) }))
@@ -411,7 +424,7 @@ func (page *specifyPage) reviewSend(id string) widget.PreferredSizeLocateableWid
 // reviewText is what is known of the work, beside what was found in it. The
 // agent's word isn't taken for any of it.
 func (app *app) reviewText(id string) string {
-	made, found := app.build(id), app.examined
+	made, found := app.build(id), app.examined[id]
 	var out strings.Builder
 	out.WriteString("# The work\n\n")
 	if made == nil || found.build != made {

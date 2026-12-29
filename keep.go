@@ -250,11 +250,12 @@ func (page *keepPage) commit() {
 		return
 	}
 	app.examine(made.Iteration)
-	if app.examined.problem != "" {
-		app.window.Notices.Notify(app.examined.problem)
+	found := app.seen(made)
+	if found.problem != "" {
+		app.window.Notices.Notify(found.problem)
 		return
 	}
-	if app.examined.print != made.Kept {
+	if found.print != made.Kept {
 		app.window.Ask(widgets.Question{
 			Title: "Commit it as it is now?", Yes: "Commit it", No: "Not yet", Risky: true,
 			Text: "The files aren't as they were when you accepted the work. What was changed since hasn't been reviewed.",
@@ -274,8 +275,10 @@ func (page *keepPage) free(made *build.Build) bool {
 		problem = "The demo keeps nothing"
 	case app.building(made.Iteration):
 		problem = "The agent is still building: wait until it ends"
-	case app.asking != nil && app.asking.check != nil:
+	case app.checking(made.Iteration):
 		problem = "The work is being checked: wait for it"
+	case made.Tree == "" && app.inPlace(made.Iteration):
+		problem = workingInPlace
 	case !app.approved(made):
 		problem = "Accept the work first, in its review"
 	default:
@@ -312,10 +315,10 @@ func (page *keepPage) writeAndCommit(made *build.Build, message string, replace 
 		}
 		// The app's own file is no change to the work accepted.
 		if print, err := made.Print(); err == nil {
-			if app.examined.print == made.Kept {
+			if app.seen(made).print == made.Kept {
 				made.Kept = print
 			}
-			if app.examined.print == made.Checked {
+			if app.seen(made).print == made.Checked {
 				made.Checked = print
 			}
 		}
@@ -360,6 +363,10 @@ func (page *keepPage) merge() {
 	app, into := page.app, page.stand.Into
 	made := app.build(page.iteration)
 	if made == nil || page.doing != nil || !page.free(made) {
+		return
+	}
+	if app.inPlace("") {
+		app.window.Notices.Notify(workingInPlace) // its files would change under it
 		return
 	}
 	app.window.Ask(widgets.Question{

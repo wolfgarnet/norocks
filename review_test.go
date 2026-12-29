@@ -116,7 +116,7 @@ func TestReviewingTheWork(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(filepath.Join(made.Folder, "clock.go"), []byte("package other\n"), 0o600))
 	app.showReview("one")
-	assert.NotEqual(t, made.Kept, app.examined.print, "a change after the yes is seen")
+	assert.NotEqual(t, made.Kept, app.examined["one"].print, "a change after the yes is seen")
 	require.NoError(t, app.close())
 	again := opened(t, options{store: app.store})
 	assert.True(t, again.approved(again.build("one")))

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"slices"
@@ -12,6 +13,40 @@ import (
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/prompt"
 )
+
+// workLimit is how many pieces of work go on at once: each is an agent of its
+// own, and asks for the user's attention.
+const workLimit = 4
+
+// at is the work under way on an iteration or a job; nil for none.
+func (app *app) at(id string) *working {
+	for _, each := range app.working {
+		if each.build.Iteration == id {
+			return each
+		}
+	}
+	return nil
+}
+
+// askedBy is the work under way that asked something; nil when it no longer
+// waits.
+func (app *app) askedBy(asked *waiting) *working {
+	for _, each := range app.working {
+		if slices.Contains(each.waiting, asked) {
+			return each
+		}
+	}
+	return nil
+}
+
+// inPlace says work goes on in the application's own folder, but for that on
+// an iteration or a job. Two there would write in each other's files.
+func (app *app) inPlace(but string) bool {
+	return slices.ContainsFunc(app.working, func(each *working) bool { return each.build.Tree == "" && each.build.Iteration != but })
+}
+
+// workingInPlace is why something else can't be done in that folder.
+const workingInPlace = "Claude is at work on something else in your app's own folder: wait for it, or stop it"
 
 // working is a build under way.
 type working struct {
@@ -74,11 +109,11 @@ func (app *app) mode() string {
 
 // buildLabel says how far an iteration's build is.
 func (app *app) buildLabel(id string) string {
-	made := app.build(id)
+	made, working := app.build(id), app.at(id)
 	switch {
 	case made == nil:
 		return "Build it…"
-	case app.working == nil || app.working.build != made:
+	case working == nil:
 		if made.Ended {
 			if app.approved(made) {
 				return "√ Built"
@@ -86,7 +121,7 @@ func (app *app) buildLabel(id string) string {
 			return "The build"
 		}
 		return "The build · stopped"
-	case len(app.working.waiting) > 0:
+	case len(working.waiting) > 0:
 		return "The build · needs you"
 	}
 	return "The build · working"
@@ -97,11 +132,15 @@ func (app *app) canBuild(id string) string {
 	switch {
 	case app.demo:
 		return "The demo builds nothing"
-	case app.working != nil:
-		return "The agent is building already: one at a time"
+	case app.building(id):
+		return "The agent is at work on this already"
+	case len(app.working) >= workLimit:
+		return fmt.Sprintf("Claude is at work on %d things: wait for one, or stop one", workLimit)
+	case app.build(id) != nil && app.build(id).Tree == "" && app.inPlace(id):
+		return workingInPlace
 	case app.asking != nil && app.asking.scope == id:
 		return "A round on the plan is on its way: wait for it"
-	case app.asking != nil && app.asking.check != nil:
+	case app.checking(id):
 		return "The work is being checked: wait for it"
 	case app.keeping.doing != nil:
 		return "Wait: " + app.keeping.doing.what
@@ -118,6 +157,10 @@ func (app *app) canBuild(id string) string {
 func (app *app) startBuild(id string, copied bool) {
 	if problem := app.canBuild(id); problem != "" {
 		app.window.Notices.Notify(problem)
+		return
+	}
+	if !copied && app.inPlace(id) {
+		app.window.Notices.Notify(workingInPlace)
 		return
 	}
 	state := build.Look(app.project.Folder)
@@ -219,46 +262,58 @@ func (app *app) work(made *build.Build, said string) bool {
 		app.refresh()
 		return false
 	}
-	app.working = &working{build: made, session: session, started: app.now(), runs: agent.Running{Model: settings.Model, Effort: settings.Effort}}
+	app.working = append(app.working, &working{build: made, session: session, started: app.now(), runs: agent.Running{Model: settings.Model, Effort: settings.Effort}})
 	app.works.toEnd()
 	app.refresh()
 	return true
 }
 
-// pollBuild takes what the agent has reported.
+// pollBuild takes what the agents at work have reported.
 func (app *app) pollBuild() {
-	if app.working == nil {
-		return
-	}
 	changed := false
-	for app.working != nil {
+	for _, each := range slices.Clone(app.working) {
+		changed = app.takeSteps(each) || changed
+	}
+	if changed {
+		app.refresh()
+	} else {
+		app.works.showProgress()
+	}
+}
+
+// takeSteps takes what one has reported; true when that shows.
+func (app *app) takeSteps(working *working) bool {
+	shows := false
+	for slices.Contains(app.working, working) {
 		select {
-		case step, open := <-app.working.session.Steps:
+		case step, open := <-working.session.Steps:
 			if !open {
 				step = agent.Step{Err: fmt.Errorf("the agent stopped without ending its work")}
 			}
-			app.takeStep(step)
-			changed = true
+			app.takeStep(working, step)
+			// What it says and does shows only where it is watched.
+			said := step.Says != "" || step.Did != nil || step.Ended != nil
+			shows = shows || !said || app.watching(working.build.Iteration)
 			continue
 		default:
 		}
 		break
 	}
-	if changed {
-		app.refresh()
-	} else if app.working != nil {
-		app.works.showProgress()
-	}
+	return shows
 }
 
-func (app *app) takeStep(step agent.Step) {
-	working := app.working
+func (app *app) takeStep(working *working, step agent.Step) {
 	made, now := working.build, app.now()
+	toEnd := func() {
+		if app.works.iteration == made.Iteration {
+			app.works.toEnd()
+		}
+	}
 	needs := func(what string) {
 		if !app.watching(made.Iteration) {
-			app.window.Notices.Notify("Claude needs you: " + what)
+			app.window.Notices.Notify("Claude needs you, on " + cut(app.board.ScopeName(made.Iteration), 40) + ": " + what)
 		}
-		app.works.toEnd()
+		toEnd()
 	}
 	switch {
 	case step.Mode != "":
@@ -270,11 +325,11 @@ func (app *app) takeStep(step agent.Step) {
 		app.window.Notices.Notify("The mode stays as it was: " + step.Refused)
 	case step.Says != "":
 		made.Add(build.Entry{Kind: build.Says, Text: step.Says, When: now})
-		app.works.toEnd()
+		toEnd()
 	case step.Did != nil:
 		working.doing = step.Did.Short
 		made.Add(build.Entry{Kind: build.Did, ID: step.Did.ID, Ran: step.Did.Ran, Text: step.Did.Short, Detail: step.Did.Detail, When: now})
-		app.works.toEnd()
+		toEnd()
 	case step.Ended != nil:
 		made.End(step.Ended.ID, step.Ended.Failed, step.Ended.Text)
 		working.doing = ""
@@ -287,20 +342,27 @@ func (app *app) takeStep(step agent.Step) {
 	case step.Withdrawn != "":
 		working.waiting = slices.DeleteFunc(working.waiting, func(each *waiting) bool { return each.id() == step.Withdrawn })
 	case step.Done, step.Err != nil:
-		app.working = nil
+		app.dropWork(working)
 		made.Ended = step.Done
 		if step.Err != nil {
 			working.session.Stop()
 			made.Add(build.Entry{Kind: build.Problem, Text: app.explain(step.Err), When: now})
 		}
-		app.works.toEnd()
-		app.works.look()
+		toEnd()
+		if app.works.iteration == made.Iteration {
+			app.works.look()
+		}
 		app.examine(made.Iteration)
 		if !app.watching(made.Iteration) {
 			app.window.Notices.Notify("The work ended: " + app.board.ScopeName(made.Iteration))
 		}
 		app.workEnded(made)
 	}
+}
+
+// dropWork takes work off the list of what is under way.
+func (app *app) dropWork(ended *working) {
+	app.working = slices.DeleteFunc(slices.Clone(app.working), func(each *working) bool { return each == ended })
 }
 
 // answered takes what was asked first off the list.
@@ -312,7 +374,7 @@ func (working *working) answered(asked *waiting) bool {
 
 // allow lets the agent do what it asked for, once or for the session.
 func (app *app) allow(asked *waiting, lasting bool) {
-	working := app.working
+	working := app.askedBy(asked)
 	if working == nil || !working.answered(asked) {
 		return
 	}
@@ -327,7 +389,7 @@ func (app *app) allow(asked *waiting, lasting bool) {
 
 // refuse says no to it, with the reason if there is one.
 func (app *app) refuse(asked *waiting, why string) {
-	working := app.working
+	working := app.askedBy(asked)
 	if working == nil || !working.answered(asked) {
 		return
 	}
@@ -343,8 +405,8 @@ func (app *app) refuse(asked *waiting, why string) {
 // answerNext answers the first question not answered yet. Once all are, the
 // agent gets them, and they are in the plan as what the user decided.
 func (app *app) answerNext(asked *waiting, answer string) {
-	working := app.working
-	if answer = strings.TrimSpace(answer); working == nil || answer == "" || !slices.Contains(working.waiting, asked) {
+	working := app.askedBy(asked)
+	if answer = strings.TrimSpace(answer); working == nil || answer == "" {
 		return
 	}
 	asked.answers = append(asked.answers, answer)
@@ -377,31 +439,49 @@ func (app *app) setMode(made *build.Build, mode string) {
 	app.project.Mode = mode
 	switch {
 	case made == nil:
-	case app.working != nil && app.working.build == made:
-		app.working.session.SetMode(mode) // told once it has
+	case app.building(made.Iteration):
+		app.at(made.Iteration).session.SetMode(mode) // told once it has
 	default:
 		made.Mode = mode
 	}
 	app.refresh()
 }
 
-// stopBuild stops the build under way. What is done stays.
-func (app *app) stopBuild(why string) {
-	working := app.working
-	if working == nil {
-		return
+// stopBuild stops the work on an iteration or a job. What is done stays.
+func (app *app) stopBuild(id string, why string) {
+	if found := app.at(id); found != nil {
+		app.stopWork([]*working{found}, why)
 	}
-	app.working = nil
-	working.session.Stop()
-	// Its program must be gone before the files are looked at, or the app
+}
+
+// stopAll stops all work under way.
+func (app *app) stopAll(why string) { app.stopWork(app.working, why) }
+
+func (app *app) stopWork(stopped []*working, why string) {
+	for _, each := range stopped {
+		app.dropWork(each)
+		each.session.Stop()
+	}
+	// Their programs must be gone before the files are looked at, or the app
 	// ends.
-	timeout := time.After(closeWait)
-	for open := true; open; {
+	timeout, cancel := context.WithTimeout(context.Background(), closeWait)
+	defer cancel()
+	for _, each := range stopped {
+		each.build.Add(build.Entry{Kind: build.Problem, Text: why, When: app.now()})
+		each.wait(timeout.Done())
+	}
+}
+
+// wait takes what is still reported until the program is gone.
+func (working *working) wait(timeout <-chan struct{}) {
+	for {
 		select {
-		case _, open = <-working.session.Steps:
+		case _, open := <-working.session.Steps:
+			if !open {
+				return
+			}
 		case <-timeout:
-			open = false
+			return
 		}
 	}
-	working.build.Add(build.Entry{Kind: build.Problem, Text: why, When: app.now()})
 }

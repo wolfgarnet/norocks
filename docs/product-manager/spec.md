@@ -1,6 +1,6 @@
 # Product manager: Living Spec
 
-Status: **version 1 built; version 2, phase 14 built, to be tried**. Phases wait for
+Status: **version 1 built; version 2, phase 15 built, to be tried**. Phases wait for
 confirmation.
 
 ## Goal
@@ -286,13 +286,14 @@ can work on.
 - [x] **Phase 14: Three screens.** Start, working, response. Anything can be asked
   or asked for in the user's own words, and be planned, done, checked and kept
   without a spec.
-- [ ] **Phase 15: Several at once.** More than one piece of work under way in a
-  project, each in its copy; then in several projects.
+- [x] **Phase 15: Several at once.** More than one piece of work under way in a
+  project, each in its copy.
 - [ ] **Phase 16: The spec in the same way.** Its cards one at a time as the
   other questions are; the page with all of them for those who want it.
 - [ ] **Phase 17: The look.** Colour, type, spacing, icons and small movements,
   everywhere.
-- [ ] **Later, if missed:** sessions started in a terminal; what a change to a card
+- [ ] **Later, if missed:** work in several projects at once; having the agent
+  settle a merge that conflicts; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
 ### Phase 1, as built
@@ -706,13 +707,30 @@ a script in the app's place:
 - **"Keep it"** leads to the page of phase 12, without the spec.
 - **After work is kept,** or while its result is shown, one can go on writing. Once
   kept, something more asked for is new work in the same session.
-- One piece of work at a time still; another waits with its plan.
 - A session with work not kept can't be removed before the work is.
 - Tried with the real agent on the example, planning only: 10 to 13 seconds. A
   question was answered; a small wish came back as a choice, a step and a risk; a
   vague one as three questions and no steps.
 - Not tried with the real agent: doing the work from these screens.
 - The project's file is version 14.
+
+### Phase 15, as built
+- **Up to four pieces of work** go on at once in a project, each an agent of its
+  own, in a copy of its own. A fifth waits with its plan.
+- **In the app's own folder** only one goes on at a time, and nothing is committed
+  there or merged into it meanwhile: two would write in each other's files.
+- **What the user answers** goes to the one that asked. Stopping one leaves the
+  others.
+- **Seeing the others:** Start lists each with how it stands, those that need the
+  user first. In a session, Back says how many of the others need them.
+- **The check** after each is done one at a time, the rest waiting their turn. Work
+  in others goes on meanwhile, and one can be kept while another is checked.
+- **Each begins from the app as it is:** the plan names what isn't kept yet, as the
+  new work is without it.
+- **Kept one after the other.** Where two changed the same lines, the second merge
+  is refused and nothing is changed, as in phase 12. It has to be settled by hand.
+- Another project can't be opened while work goes on in this one.
+- Not tried with the real agent.
 
 ### Settings for a project, as built
 Asked for before phase 12.
@@ -782,3 +800,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: version 2 planned again around three screens, as the window was
   cluttered and too much about specs. Impact, the map and clearer cards wait.
 - 2026-12-29: phase 14 built.
+- 2026-12-29: phase 15 built, within one project; several projects left for later.

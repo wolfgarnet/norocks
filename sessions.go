@@ -63,13 +63,13 @@ func (app *app) stage(answer *question.Answer) stage {
 	review := part.Review(job)
 	switch {
 	case app.building(job):
-		if len(app.working.waiting) > 0 {
+		if len(app.at(job).waiting) > 0 {
 			return needsYou
 		}
 		return atWork
 	case kept(made):
 		return keptIt
-	case app.checkDue == job || app.asking != nil && app.asking.scope == review:
+	case slices.Contains(app.checkDue, job) || app.checking(job):
 		return checking
 	case !made.Ended:
 		return stopped
@@ -181,10 +181,12 @@ func (app *app) specEntry() (entry, bool) {
 	made := entry{title: "The spec: " + app.project.Name(), state: "settled", standing: isDone, when: app.project.Changed}
 	made.open = func() { app.showScope("") }
 	open := len(spec.LeftOpen()) + len(iterations.LeftOpen())
+	built := slices.IndexFunc(app.working, func(each *working) bool { return !app.isJob(each.build.Iteration) })
 	switch {
-	case app.working != nil && !app.isJob(app.working.build.Iteration):
-		made.state, made.standing, made.open = "working", isWorking, func() { app.showBuild(app.working.build.Iteration) }
-		if len(app.working.waiting) > 0 {
+	case built >= 0:
+		id := app.working[built].build.Iteration
+		made.state, made.standing, made.open = "working", isWorking, func() { app.showBuild(id) }
+		if len(app.working[built].waiting) > 0 {
 			made.state, made.standing = "has a question for you", wantsYou
 		}
 	case app.asking != nil && !app.isJob(strings.TrimPrefix(app.asking.scope, part.Review(""))):
@@ -368,33 +370,65 @@ func (app *app) workEnded(made *build.Build) {
 			each.Changed = app.now()
 		}
 	}
-	if made.Ended && app.examined.build == made && app.examined.problem == "" && len(app.examined.changes) > 0 && !app.checked(made) {
-		app.checkDue = made.Iteration
+	if made.Ended && app.seen(made).problem == "" && len(app.seen(made).changes) > 0 && !app.checked(made) {
+		app.checkSoon(made.Iteration)
 	}
 }
 
-// pollCheck begins the check that is due, once no other reply is on its way.
+// checkSoon has work checked once the checks before it are done.
+func (app *app) checkSoon(job string) {
+	if !slices.Contains(app.checkDue, job) && !app.checking(job) {
+		app.checkDue = append(app.checkDue, job)
+	}
+}
+
+// pollCheck begins the first check that is due, once no other reply is on
+// its way.
 func (app *app) pollCheck() {
-	if app.checkDue == "" || !app.settling() || app.working != nil {
+	if len(app.checkDue) == 0 || !app.settling() {
 		return
 	}
-	made := app.build(app.checkDue)
-	app.checkDue = ""
-	if made != nil && !made.Removed {
+	job := app.checkDue[0]
+	app.checkDue = slices.Clone(app.checkDue[1:])
+	if made := app.build(job); made != nil && !made.Removed && !app.building(job) {
 		app.startCheck(made)
 	}
 	app.refresh()
 }
 
-// skipCheck leaves the work unchecked; that is told when it is accepted.
-func (app *app) skipCheck() {
-	app.checkDue = ""
-	if app.asking != nil && app.asking.check != nil {
+// skipCheck leaves work unchecked; that is told when it is accepted.
+func (app *app) skipCheck(job string) {
+	app.checkDue = slices.DeleteFunc(slices.Clone(app.checkDue), func(each string) bool { return each == job })
+	if app.checking(job) {
 		app.asking.cancel()
 		app.asking = nil
 		app.board.Sent(false)
 	}
 	app.refresh()
+}
+
+// needYou is how many pieces of work wait for the user, but for that on a
+// job.
+func (app *app) needYou(but string) int {
+	count := 0
+	for _, each := range app.working {
+		if len(each.waiting) > 0 && each.build.Iteration != but {
+			count++
+		}
+	}
+	return count
+}
+
+// notKept are the titles of the work in copies that isn't in the application
+// yet, but for that on a job.
+func (app *app) notKept(but string) []string {
+	var titles []string
+	for _, each := range app.project.Builds {
+		if each.Iteration != but && each.Tree != "" && !kept(each) {
+			titles = append(titles, brief(strings.TrimSpace(app.board.ScopeName(each.Iteration)), 50))
+		}
+	}
+	return titles
 }
 
 // demoResponse is the made-up reply to something written freely.
@@ -409,11 +443,11 @@ func (app *app) stopSession(answer *question.Answer) {
 	case thinking:
 		app.stopAnswer(answer.ID)
 	case atWork, needsYou:
-		app.stopBuild("You stopped it")
+		app.stopBuild(answer.Job(), "You stopped it")
 		app.lookAt(answer.Job())
 		app.refresh()
 	case checking:
-		app.skipCheck()
+		app.skipCheck(answer.Job())
 	}
 }
 
@@ -423,12 +457,12 @@ func (app *app) sessionProgress(answer *question.Answer) string {
 	case thinking:
 		return app.answerProgress(app.answering[answer.ID])
 	case atWork, needsYou:
-		return app.works.doing()
+		return app.doing(app.at(answer.Job()))
 	case checking:
-		if app.asking != nil && app.asking.check != nil {
+		if app.checking(answer.Job()) {
 			return fmt.Sprintf("Checking that nothing was decided without you… %d s", app.seconds(app.asking))
 		}
-		return "Checking that nothing was decided without you…"
+		return "Waiting to be checked for decisions made without you…"
 	}
 	return ""
 }

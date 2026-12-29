@@ -112,7 +112,7 @@ func TestKeepingTheWork(t *testing.T) {
 		show()
 		tick(t, app, 1280, 820)
 	}
-	assert.Empty(t, app.examined.problem)
+	assert.Empty(t, app.examined["one"].problem)
 	press(t, app, app.keeping.cards, "Plan it…")
 	assert.Equal(t, "two", app.specify.scope)
 }

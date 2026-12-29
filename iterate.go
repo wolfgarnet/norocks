@@ -23,7 +23,7 @@ func (app *app) scope() string {
 // showScope shows the parts of a scope.
 func (app *app) showScope(scope string) {
 	page := app.specify
-	if id, reviewed := part.Reviewed(scope); reviewed && (app.examined.build == nil || app.examined.build != app.build(id)) {
+	if id, reviewed := part.Reviewed(scope); reviewed && (app.examined[id].build == nil || app.examined[id].build != app.build(id)) {
 		app.examine(id)
 	}
 	if page.scope != scope {

@@ -141,7 +141,16 @@ func (page *sessionPage) rebuild() {
 	page.clear()
 	page.progress = nil
 	answer := app.answer(page.current)
-	back := app.kit.FlatButton("‹ Back", "Escape. Everything here is kept", func() { app.show(onHome) })
+	label := "‹ Back"
+	if answer != nil {
+		if count := app.needYou(answer.Job()); count > 0 {
+			label = fmt.Sprintf("‹ Back · %d need you", count)
+			if count == 1 {
+				label = "‹ Back · 1 needs you"
+			}
+		}
+	}
+	back := app.kit.FlatButton(label, "Escape. Everything here is kept, and what is under way goes on", func() { app.show(onHome) })
 	if answer == nil {
 		page.head.AddChild(app.flow(&page.bar, back))
 		page.say("This is gone.", theme.Dim)
@@ -165,7 +174,7 @@ func (page *sessionPage) rebuild() {
 	case planned:
 		page.makePlan(answer)
 	case needsYou:
-		about = page.makeAsked(app.working.waiting[0])
+		about = page.makeAsked(app.at(answer.Job()).waiting[0])
 	case stopped, finished, keptIt:
 		page.makeResult(answer, stands)
 	}
@@ -215,8 +224,9 @@ func (page *sessionPage) runsWith(answer *question.Answer, stands stage) []widge
 	var made []widget.PreferredSizeLocateableWidget
 	var runs agent.Running
 	if stands == atWork {
-		under := app.working.build
-		runs = app.working.runs
+		working := app.at(answer.Job())
+		under := working.build
+		runs = working.runs
 		made = append(made, app.menuButton("Mode: "+modeName(under.Mode)+" ▼", "How much Claude does without asking. Changes at once", func() []menu.Item { return app.modeItems(under) }))
 	} else {
 		made = append(made, app.kit.FlatButton("Mode: only reads", "It can't change anything while it does this", nil))
@@ -268,6 +278,9 @@ func (app *app) willRunWith() []widget.PreferredSizeLocateableWidget {
 // askingOf is the run under way for an answer; nil before its check begins.
 func (app *app) askingOf(answer *question.Answer, stands stage) *asking {
 	if stands == checking {
+		if !app.checking(answer.Job()) {
+			return nil // others are checked first
+		}
 		return app.asking
 	}
 	return app.answering[answer.ID]
@@ -595,8 +608,10 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 	case state.Head == "" && !app.demo:
 		page.say("Your app's folder has no git history yet. One is needed, so that what is changed can be seen and taken back.", theme.Note)
 		buttons = append(buttons, page.main("Begin a git history…", shortPath(app.project.Folder), app.works.found))
-	case app.working != nil:
-		page.say("Claude is at work on something else. One at a time, for now: this waits here.", theme.Note)
+	case len(app.working) >= workLimit:
+		page.say(sentence(app.canBuild(job))+". This waits here.", theme.Note)
+	case page.inFolder && app.inPlace(job):
+		page.say(workingInPlace+". Or have it done in a copy, under More.", theme.Note)
 	default:
 		if answer.Large {
 			page.say("This is a lot for one go. With a spec, you settle it piece by piece and have it built in parts you can try.", theme.Note)
@@ -610,6 +625,11 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 				text = sentence(counted(count, "file")) + " in your app's folder not committed: what Claude changes in them can't be told from your own."
 			}
 			page.say(text, theme.Note)
+		}
+		if copied {
+			if others := app.notKept(job); len(others) > 0 {
+				page.say("It begins from your app as it is, without what isn't kept yet: "+strings.Join(others, ", ")+". If it builds on that, keep that first.", theme.Dim)
+			}
 		}
 		buttons = append(buttons, app.menuButton("Mode: "+modeName(app.mode())+" ▼", "How much Claude does without asking. It never decides for you, whatever the mode", func() []menu.Item { return app.modeItems(nil) }))
 	}
@@ -698,10 +718,11 @@ func (page *sessionPage) makePermission(asked *waiting) {
 	}
 	buttons := []widget.PreferredSizeLocateableWidget{page.main("Allow", "This once", func() { app.allow(asked, false) })}
 	switch {
-	case permission.Edits && app.working.build.Mode == agent.Manual:
+	case permission.Edits && app.askedBy(asked).build.Mode == agent.Manual:
+		made := app.askedBy(asked).build
 		buttons = append(buttons, page.other("Allow all edits", "Changes the mode to Accept edits: other things are still asked", func() {
 			app.allow(asked, false)
-			app.setMode(app.working.build, agent.AcceptEdits)
+			app.setMode(made, agent.AcceptEdits)
 		}))
 	case len(permission.Lasting) > 0:
 		buttons = append(buttons, page.other("Allow from now on", "Until this turn ends: "+strings.Join(permission.Lasting, " · "), func() { app.allow(asked, true) }))
@@ -743,10 +764,10 @@ func (page *sessionPage) makeResult(answer *question.Answer, stands stage) {
 	} else if count := len(made.Log); count > 0 && made.Log[count-1].Kind == build.Problem {
 		page.say(made.Log[count-1].Text, theme.Text)
 	}
-	if app.examined.problem != "" && !made.Removed {
-		page.say(app.examined.problem, theme.Risk)
+	if app.seen(made).problem != "" && !made.Removed {
+		page.say(app.seen(made).problem, theme.Risk)
 	}
-	changes := len(app.examined.changes)
+	changes := len(app.seen(made).changes)
 	see := page.other("See the changes · "+counted(changes, "file"), "Every line", func() { app.showChanges(made) })
 	var buttons []widget.PreferredSizeLocateableWidget
 	hint := "Say what should be different"
@@ -830,7 +851,7 @@ func (page *sessionPage) submit() {
 		})
 		return
 	case needsYou:
-		first := app.working.waiting[0]
+		first := app.at(answer.Job()).waiting[0]
 		if first.permission != nil {
 			page.refuse(first)
 			return
@@ -904,9 +925,8 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 		add("What changed", func() { app.showChanges(made) })
 		if !made.Removed && made.Ended && !app.building(job) {
 			add("Check it for decisions made without you", func() {
-				if app.settling() {
-					app.startCheck(made)
-				}
+				app.checkSoon(job)
+				app.refresh()
 			})
 		}
 		add("Its review", func() { app.showReview(job) })

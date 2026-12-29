@@ -65,15 +65,15 @@ func buildable(t *testing.T, script string) (*app, string, string) {
 	app.board.AddTo(part.Listed, part.Part{ID: "one", Kind: part.Iteration, Title: "Show the time", State: part.Accepted})
 	app.board.AddTo("one", part.Part{ID: "step", Kind: part.Step, Title: "A window with digits", State: part.Accepted})
 	require.True(t, app.board.Planned("one"))
-	t.Cleanup(func() { app.stopBuild("The test ended") })
+	t.Cleanup(func() { app.stopAll("The test ended") })
 	return app, source, folder
 }
 
 func asked(app *app) func() bool {
-	return func() bool { return app.working == nil || len(app.working.waiting) > 0 }
+	return func() bool { return len(app.working) == 0 || len(app.working[0].waiting) > 0 }
 }
 
-func ended(app *app) func() bool { return func() bool { return app.working == nil } }
+func ended(app *app) func() bool { return func() bool { return len(app.working) == 0 } }
 
 func contents(t *testing.T, folder string, name string) string {
 	t.Helper()
@@ -96,7 +96,7 @@ func TestBuildingAnIteration(t *testing.T) {
 
 	until(t, app, "the first question", asked(app))
 	tick(t, app, 1280, 820)
-	require.NotNil(t, app.working)
+	require.NotEmpty(t, app.working)
 	assert.NoFileExists(t, filepath.Join(made.Folder, "clock.go"), "not before a yes")
 	assert.Equal(t, "The build · needs you", app.buildLabel("one"))
 	assert.Nil(t, buttons(app.works.cards)["Allow from now on"], "there is no such yes here")
@@ -150,7 +150,7 @@ func TestABuildIsStoppedAndGoneOnWith(t *testing.T) {
 	tick(t, app, 1280, 820)
 	assert.False(t, app.leave(), "it works in this project")
 	press(t, app, app.works.footer, "Stop")
-	assert.Nil(t, app.working)
+	assert.Empty(t, app.working)
 	assert.Equal(t, "The build · stopped", app.buildLabel("one"))
 	assert.FileExists(t, filepath.Join(made.Folder, "half.txt"))
 
@@ -228,7 +228,7 @@ func TestTheBuildFitsItsPage(t *testing.T) {
 			until(t, app, "the permission", asked(app))
 			check("a permission")
 			assert.NotNil(t, buttons(app.works.cards)["Show all of it"])
-			app.allow(app.working.waiting[0], false)
+			app.allow(app.working[0].waiting[0], false)
 			app.setMode(app.build("one"), agent.AcceptEdits)
 			until(t, app, "the question", asked(app))
 			check("a question")

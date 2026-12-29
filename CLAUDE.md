@@ -42,7 +42,7 @@ browse.go    the Code page: the files, the one picked, asking about it
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
 iterate.go   the same page on the iterations and their plans
-building.go  a build under way: starting, answering, stopping, going on
+building.go  the work under way, several at once: starting, answering, stopping, going on
 buildpage.go the Build page
 keep.go      the Keep it page: commit, merge, push, and what comes next
 settings.go  the Settings page: account, program and model of the project
@@ -129,6 +129,8 @@ docs/        living specs
 - Read pixframe's `GUIDE.md` (its "Pitfalls" too) before UI work.
 - Start and a session (`app.calm`) show one thing at a time. Anything else that
   can be done goes under More, not on the screen.
+- Several pieces of work go on at once (`app.working`): find one with `app.at(id)`,
+  or by what it asked with `app.askedBy`. Only one may be in the app's own folder.
 - What a session shows follows from `app.stage`; keep no other state of it.
 - Theme colours in rounded images are read when made: a theme switch makes
   the cards, strip and buttons again.

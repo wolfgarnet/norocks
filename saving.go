@@ -120,7 +120,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.home.reset()
 	app.session.reset()
 	clear(app.unseen)
-	app.checkDue = ""
+	app.checkDue = nil
 	app.linkFailure, app.linksSought = "", false
 	app.talk.reset()
 	for key, conclusion := range opened.Conclusions {
@@ -131,7 +131,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.browser.reset()
 	app.works.reset()
 	app.keeping.reset()
-	app.examined = work{}
+	clear(app.examined)
 	for _, answer := range opened.Answers {
 		for _, turn := range answer.Turns {
 			for index := range turn.Sections {
@@ -154,8 +154,8 @@ func (app *app) use(opened *project.Project, saved []byte) {
 // leave makes sure the project on show can be left: saved, and no agent
 // writing to it.
 func (app *app) leave() bool {
-	if app.working != nil {
-		app.window.Notices.Notify("The agent is building in this project: stop it first")
+	if len(app.working) > 0 {
+		app.window.Notices.Notify("Claude is at work in this project: stop it first, or wait")
 		return false
 	}
 	if app.keeping.doing != nil {

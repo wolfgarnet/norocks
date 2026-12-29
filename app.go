@@ -114,10 +114,10 @@ type app struct {
 	setup  *settingsPage
 	// keeping is the page where accepted work is kept.
 	keeping *keepPage
-	// working is the build under way; nil for none.
-	working *working
-	// examined is the work last looked at in a review.
-	examined work
+	// working is the work under way, each an agent of its own.
+	working []*working
+	// examined is work as it was last looked at, by what it is on.
+	examined map[string]work
 	// stripWidth is the width of the steps at the top.
 	stripWidth slot
 	// library is what documents are picked from.
@@ -165,9 +165,9 @@ type app struct {
 	unseen map[string]bool
 	// models is the model the agent said it runs with, by its settings.
 	models map[string]string
-	// checkDue is the job whose work is to be checked, once the agent is
+	// checkDue are the jobs whose work is to be checked, once the agent is
 	// free; "" for none.
-	checkDue string
+	checkDue []string
 	// linking is the search for how the cards relate, linksSought that one
 	// has been made, and linkFailure why the last one failed.
 	linking     *asking
@@ -214,6 +214,7 @@ func newApp(given options) (*app, error) {
 	result.asides, result.failures = map[string]*asking{}, map[string]failed{}
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
 	result.unseen, result.models = map[string]bool{}, map[string]string{}
+	result.examined = map[string]work{}
 	result.steps.OnChange = func() { result.setMenus() }
 	if result.demo {
 		result.rounds = sample.Rounds()
@@ -756,10 +757,10 @@ func (app *app) makeStrip() *widget.Container {
 		name = "√ Iterations"
 	}
 	step(name, "What is built, and in which order, each planned before it is built (Ctrl+6)", app.page == onSpecify && scope == part.Listed, func() { app.showScope(part.Listed) })
-	if app.working != nil && app.page != onBuild {
+	if len(app.working) > 0 && app.page != onBuild {
 		arrow()
-		id := app.working.build.Iteration
-		step(app.buildLabel(id), "The iteration being built (Ctrl+7)", len(app.working.waiting) > 0, func() { app.showBuild(id) })
+		id := app.working[0].build.Iteration
+		step(app.buildLabel(id), "What is being built (Ctrl+7)", len(app.working[0].waiting) > 0, func() { app.showBuild(id) })
 	}
 	app.addWorkSteps(func(label string, tip string, lit bool, run func()) {
 		arrow()

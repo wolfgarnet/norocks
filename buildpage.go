@@ -92,8 +92,8 @@ func (page *buildPage) reset() {
 func (app *app) showBuild(id string) {
 	switch builds := app.project.Builds; {
 	case id != "":
-	case app.working != nil:
-		id = app.working.build.Iteration
+	case len(app.working) > 0:
+		id = app.working[0].build.Iteration
 	case app.build(app.works.iteration) != nil:
 		id = app.works.iteration
 	case len(builds) > 0:
@@ -145,9 +145,8 @@ func (page *buildPage) poll() {
 }
 
 // doing says what the agent is at.
-func (page *buildPage) doing() string {
-	working := page.app.working
-	seconds := int(page.app.now().Sub(working.started).Seconds())
+func (app *app) doing(working *working) string {
+	seconds := int(app.now().Sub(working.started).Seconds())
 	if len(working.waiting) > 0 {
 		return fmt.Sprintf("Waiting for you… %d s", seconds)
 	}
@@ -158,10 +157,10 @@ func (page *buildPage) doing() string {
 }
 
 func (page *buildPage) showProgress() {
-	if page.app.page != onBuild || page.progress == nil {
+	if page.app.page != onBuild || page.progress == nil || !page.running() {
 		return
 	}
-	if now := page.doing(); page.progress.Label != now {
+	if now := page.app.doing(page.app.at(page.iteration)); page.progress.Label != now {
 		page.progress.Label = now
 		page.app.relayout()
 	}
@@ -169,7 +168,7 @@ func (page *buildPage) showProgress() {
 
 // running says the build on show is under way.
 func (page *buildPage) running() bool {
-	return page.app.working != nil && page.app.working.build.Iteration == page.iteration
+	return page.app.building(page.iteration)
 }
 
 func (page *buildPage) rebuild() {
@@ -206,8 +205,8 @@ func (page *buildPage) rebuild() {
 	}
 	page.header.AddChild(app.wrapped(app.kit, where, theme.Dim, &page.bar))
 	page.addLog(made)
-	if page.running() {
-		if waiting := app.working.waiting; len(waiting) > 0 {
+	if working := app.at(page.iteration); working != nil {
+		if waiting := working.waiting; len(waiting) > 0 {
 			page.addAsked(waiting[0], len(waiting)-1)
 		}
 	}
@@ -400,10 +399,10 @@ func (page *buildPage) addPermission(box *widget.Container, asked *waiting) {
 		say("Allow from now on covers, until this turn ends: "+strings.Join(permission.Lasting, " · "), theme.Dim)
 		buttons = append(buttons, app.button("Allow from now on", "Until the agent ends this turn", theme.Button, theme.Text, func() { app.allow(asked, true) }))
 	}
-	if permission.Edits && app.working.build.Mode == agent.Manual {
+	if made := app.build(page.iteration); permission.Edits && made.Mode == agent.Manual {
 		buttons = append(buttons, app.button("Allow, and accept edits", "Changes the mode to Accept edits", theme.Button, theme.Text, func() {
 			app.allow(asked, false)
-			app.setMode(app.working.build, agent.AcceptEdits)
+			app.setMode(made, agent.AcceptEdits)
 		}))
 	}
 	buttons = append(buttons, app.button("No", "With what is written below as the reason, if anything is", theme.Button, theme.Text, func() { page.refuse(asked) }))
@@ -430,17 +429,18 @@ func (page *buildPage) submit() {
 	if text == "" || made == nil {
 		return
 	}
-	if !page.running() {
+	working := app.at(page.iteration)
+	if working == nil {
 		if app.goOn(made, text) {
 			page.editor.SetText("")
 		}
 		return
 	}
-	if len(app.working.waiting) == 0 {
+	if len(working.waiting) == 0 {
 		app.window.Notices.Notify("The agent is working: stop it to say something, or wait until it ends")
 		return
 	}
-	first := app.working.waiting[0]
+	first := working.waiting[0]
 	if first.permission != nil {
 		page.refuse(first)
 		return
@@ -453,11 +453,11 @@ func (page *buildPage) submit() {
 func (page *buildPage) makeFooter(made *build.Build) {
 	app, theme := page.app, page.app.palette
 	var buttons []widget.PreferredSizeLocateableWidget
-	if page.running() {
-		holder := app.wrapped(app.kit, page.doing(), theme.Dim, &page.bar)
+	if working := app.at(page.iteration); working != nil {
+		holder := app.wrapped(app.kit, app.doing(working), theme.Dim, &page.bar)
 		page.progress, _ = holder.Children()[0].(*widget.Text)
 		page.footer.AddChild(holder)
-		if waiting := app.working.waiting; len(waiting) > 0 {
+		if waiting := working.waiting; len(waiting) > 0 {
 			page.footer.AddChild(page.editor)
 			label := "Answer with this"
 			if waiting[0].permission != nil {
@@ -466,7 +466,7 @@ func (page *buildPage) makeFooter(made *build.Build) {
 			buttons = append(buttons, app.button(label, "Enter", theme.Accent, theme.OnKind, page.submit))
 		}
 		buttons = append(buttons, app.button("Stop", "What is done stays, to go on from", theme.Button, theme.Text, func() {
-			app.stopBuild("You stopped it")
+			app.stopBuild(made.Iteration, "You stopped it")
 			page.look()
 			app.refresh()
 		}))
@@ -510,7 +510,7 @@ func (page *buildPage) discard(made *build.Build) {
 		text = "Only the log goes. What was changed in " + shortPath(made.Folder) + " stays there: take it back with git if you don't want it."
 	}
 	app.window.Ask(widgets.Question{Title: "Throw this build away?", Text: text + "\n\nWhat you answered on the way stays in the plan. The review goes.", Yes: "Throw it away", No: "Keep it", Risky: true}, func() {
-		if page.running() || app.keeping.doing != nil || app.asking != nil && app.asking.scope == part.Review(made.Iteration) {
+		if page.running() || app.keeping.doing != nil || app.checking(made.Iteration) {
 			app.window.Notices.Notify("The agent is at work on it: stop it first")
 			return
 		}

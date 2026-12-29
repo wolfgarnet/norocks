@@ -414,17 +414,18 @@ func (app *app) explain(err error) string {
 // one, and changes wait on the parts they are for. Undo reaches back to
 // here: what came before is what the reply rests on.
 func (app *app) receive(reply prompt.Reply, scope string) {
+	id, _ := part.Reviewed(scope)
 	if scope == "" && reply.Title != "" && !app.project.Named {
 		app.project.Title = reply.Title
 	}
 	named := app.board.AddTo(scope, reply.Parts...)
 	elsewhere := ""
-	for id, change := range reply.Changes {
+	for changed, change := range reply.Changes {
 		change.Name(named)
-		if found := app.board.Find(id); found != nil && found.Scope != scope {
+		if found := app.board.Find(changed); found != nil && found.Scope != scope {
 			elsewhere = app.board.ScopeName(found.Scope)
 		}
-		if err := app.board.Propose(id, change); err != nil {
+		if err := app.board.Propose(changed, change); err != nil {
 			// The part went while the round ran; what was to take its
 			// place is still worth seeing.
 			app.window.Notices.Notify("A change was for a part that is gone")
@@ -438,13 +439,13 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 		if _, reviewed := part.Reviewed(scope); reviewed {
 			nothing = "The check found nothing beyond what you approved"
 		}
-		if app.page != onSession {
+		if app.page != onSession && !app.isJob(id) {
 			app.window.Notices.Notify(nothing)
 		}
 	}
 	app.steps.Clear()
 	app.hidden, app.wait = len(reply.Parts), 0
-	if app.page == onSession {
+	if app.page == onSession || app.isJob(id) {
 		app.hidden = 0 // they are taken one at a time there
 	}
 	for _, each := range app.board.In(app.specify.scope).Parts {
@@ -589,7 +590,7 @@ func (app *app) cancelAside(id string) {
 
 // close stops the agent and saves, when the window has closed.
 func (app *app) close() error {
-	app.stopBuild("The app was closed")
+	app.stopAll("The app was closed")
 	app.keeping.close()
 	var running []*asking
 	if app.asking != nil {
