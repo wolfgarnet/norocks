@@ -7,6 +7,7 @@ import (
 	"maps"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ebitenui/ebitenui"
 	"github.com/ebitenui/ebitenui/image"
@@ -271,6 +272,65 @@ func onRightPress(target *widget.Container, run func(point stdimage.Point)) {
 			run(target.GetWidget().Rect.Min.Add(stdimage.Pt(pressed.OffsetX, pressed.OffsetY)))
 		}
 	})
+}
+
+// doubleSoon is how soon after a press another makes it a double one.
+const doubleSoon = 400 * time.Millisecond
+
+// pressed is what was last pressed, by what a conversation about it is called:
+// a card can be made again between two presses.
+type pressed struct {
+	key  string
+	when time.Time
+}
+
+// talksOnDouble opens the conversation about something when it is pressed
+// twice. What it holds to press or write in keeps its own presses, as do the
+// widgets in below.
+func (app *app) talksOnDouble(target *widget.Container, key string, below func() []*widget.Container) {
+	target.GetWidget().MouseButtonPressedEvent.AddHandler(func(event any) {
+		press, ok := event.(*widget.WidgetMouseButtonPressedEventArgs)
+		if !ok || press.Button != ebiten.MouseButtonLeft {
+			return
+		}
+		point := target.GetWidget().Rect.Min.Add(stdimage.Pt(press.OffsetX, press.OffsetY))
+		if takesPress(target, point) {
+			app.lastPress = pressed{}
+			return
+		}
+		if below != nil {
+			for _, each := range below() {
+				if point.In(each.GetWidget().Rect) {
+					return
+				}
+			}
+		}
+		last := app.lastPress
+		app.lastPress = pressed{key: key, when: app.now()}
+		if last.key == key && app.now().Sub(last.when) < doubleSoon {
+			app.lastPress = pressed{}
+			app.talk.open(key)
+		}
+	})
+}
+
+// takesPress says something in a container that is pressed or written in is at
+// a point.
+func takesPress(within *widget.Container, point stdimage.Point) bool {
+	for _, each := range within.Children() {
+		if !point.In(each.GetWidget().Rect) {
+			continue
+		}
+		switch each := each.(type) {
+		case *widget.Button, *editor.Editor:
+			return true
+		case *widget.Container:
+			if takesPress(each, point) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // close keeps the conversation as it is; nothing comes of it.

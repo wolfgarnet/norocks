@@ -838,6 +838,7 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 		return widgets.RoundedImage(theme.Raised, colour, int(cardRadius*scale), int(5*scale))
 	})
 	var below []*widget.Container
+	app.talksOnDouble(box, sectionTopic(answer.ID, path), func() []*widget.Container { return below })
 	onRightPress(box, func(point stdimage.Point) {
 		for _, each := range below {
 			if point.In(each.GetWidget().Rect) {

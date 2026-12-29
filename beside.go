@@ -83,27 +83,16 @@ func newBesideList(app *app, by func() goesBy) *besideList {
 	return list
 }
 
-// besideRoom is where the list goes, right of the middle; false for no
-// room.
-func besideRoom(rect stdimage.Rectangle, middle stdimage.Rectangle, factor float64) (stdimage.Rectangle, bool) {
-	left := middle.Max.X + int(besideGap*factor)
-	width := min(rect.Max.X-left, int(besideMost*factor))
-	if width < int(besideWidth*factor) {
-		return stdimage.Rectangle{}, false
-	}
-	return stdimage.Rect(left, rect.Min.Y, left+width, rect.Max.Y), true
-}
-
 // shows says the list is on the screen.
 func (list *besideList) shows() bool {
-	return list.wide && !list.app.project.HideBeside && !list.app.demo
+	return list.wide && list.app.wantsBeside()
 }
 
 // poll follows the window's width, and what the agent looks at. True says
 // the screen has to be made again, as the list came or went.
 func (list *besideList) poll(rect stdimage.Rectangle) bool {
-	factor := list.app.kit.Factor()
-	_, wide := besideRoom(rect, middleOf(rect, factor), factor)
+	_, beside := list.app.places(rect, true)
+	wide := !beside.Empty()
 	if rect.Dx() > 0 && wide != list.wide {
 		list.wide = wide
 		return true

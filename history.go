@@ -224,7 +224,8 @@ func (page *sessionPage) room() float64 {
 	factor := page.app.kit.Factor()
 	width := readingWidth * factor
 	if rect := page.container.GetWidget().Rect; rect.Dx() > 0 {
-		width = float64(middleOf(rect, factor).Dx())
+		middle, _ := page.app.places(rect, page.app.wantsBeside())
+		width = float64(middle.Dx())
 	}
 	// The content's sides, and the room its scrollbar takes.
 	return width - (2*20+12)*factor

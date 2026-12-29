@@ -95,7 +95,7 @@ func (app *app) kitsOf(dialogs bool) *kits {
 
 // zoomTo resizes the pages or the dialogs, says so, and remembers it.
 func (app *app) zoomTo(dialogs bool, factor float64) {
-	factor = max(leastZoom, min(mostZoom, math.Round(factor/zoomStep)*zoomStep))
+	factor = max(leastZoom, min(mostZoom, math.Round(factor*10)/10))
 	name := "Pages"
 	if dialogs {
 		name = "Dialogs"

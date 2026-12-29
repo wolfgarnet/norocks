@@ -480,6 +480,7 @@ func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer
 	box.AddChild(app.markdown(section.Body, inside)...)
 	key := sectionTopic(answer.ID, path)
 	app.addWaiting(box, key, inside)
+	app.talksOnDouble(box, key, nil)
 	onRightPress(box, func(point stdimage.Point) {
 		app.popup.Open(app.asked.sectionItems(section, key), point, app.root.GetWidget().Rect, false)
 	})
@@ -546,8 +547,22 @@ type posed struct {
 	beside widget.PreferredSizeLocateableWidget
 }
 
+// talksFrom has what was put on the screen about a card since it held so many
+// widgets open the conversation about it.
+func (page *sessionPage) talksFrom(from int, shown *part.Part) {
+	if !shown.Allows(part.Ask) {
+		return
+	}
+	for _, each := range page.content.Children()[from:] {
+		if holder, ok := each.(*widget.Container); ok {
+			page.app.talksOnDouble(holder, partTopic(shown.ID), nil)
+		}
+	}
+}
+
 func (page *sessionPage) makeAsking(asks posed) {
 	app, theme, shown := page.app, page.app.palette, asks.shown
+	defer page.talksFrom(len(page.content.Children()), shown)
 	page.lead(asks.lead, shown.Kind == part.Risk)
 	page.large(shown.Title)
 	if shown.Body != "" {
@@ -604,6 +619,7 @@ func (page *sessionPage) addNotes(job string) {
 // makeProposal asks about a change to something settled or said before.
 func (page *sessionPage) makeProposal(shown *part.Part, stands stage) {
 	app, theme := page.app, page.app.palette
+	defer page.talksFrom(len(page.content.Children()), shown)
 	lead, yes := "Claude suggests a change to: ", "Use it"
 	if stands == reviewing {
 		lead, yes = "Changed in the work, from: ", "Good"

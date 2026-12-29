@@ -177,6 +177,8 @@ type app struct {
 	// talks are the conversations the agent is replying in, by what they
 	// are about.
 	talks map[string]*asking
+	// lastPress is what was last pressed, to know a double press by.
+	lastPress pressed
 	// steps are what the user did since the last round, to undo.
 	steps history.History
 	// rounds are the made-up replies not shown yet, in a demo.

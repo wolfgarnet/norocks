@@ -780,7 +780,7 @@ Asked for before phase 12.
 
 ### Phase 17, as built
 - **At the right only,** and only where there is room for it beside the middle
-  (`beside.go`). Elsewhere, or when hidden, Start has its "With: …" button and a
+  (`beside.go`), which moves over and narrows for it first (`app.places`). Elsewhere, or when hidden, Start has its "With: …" button and a
   session has the same under More.
 - **"Claude goes by"** are the description, the spec, the code and the documents. A
   mark leaves one out or takes it along, from the next thing sent; the name shows
@@ -899,4 +899,6 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: the look proposed, with its movements as a phase of their own.
 - 2026-12-29: a conversation says how it ends: what becomes of a conclusion is asked
   over the choices, and closing is "Close, change nothing" or "Decide later".
+- 2026-12-29: a double click on a card, or a part of an answer, opens its
+  conversation.
 - 2026-12-29: phase 18 built, with zooming, which was asked for with it.

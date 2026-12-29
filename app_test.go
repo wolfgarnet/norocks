@@ -277,6 +277,7 @@ func TestColoursRead(t *testing.T) {
 		assert.GreaterOrEqual(t, contrast(theme.Dim, theme.Background), 4.5, name)
 		assert.GreaterOrEqual(t, contrast(theme.OnKind, theme.Accent), 4.5, name)
 		assert.GreaterOrEqual(t, contrast(theme.Text, mix(theme.Accent, theme.Background, 0.16)), 4.5, "%s: long words", name)
+		assert.GreaterOrEqual(t, contrast(theme.Waits, mix(theme.Accent, theme.Raised, 0.10)), 4.5, "%s: a session under the mouse", name)
 		for _, ink := range []color.Color{theme.Agent, theme.Waits, theme.Done, theme.Risk} {
 			assert.GreaterOrEqual(t, contrast(ink, theme.Background), 4.5, name)
 			assert.GreaterOrEqual(t, contrast(ink, theme.Raised), 4.5, name)

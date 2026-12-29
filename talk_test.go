@@ -5,10 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	stdimage "image"
 
+	"github.com/ebitenui/ebitenui/event"
 	"github.com/ebitenui/ebitenui/widget"
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -293,4 +296,59 @@ func TestTheConversationSaysHowItEnds(t *testing.T) {
 	assert.False(t, app.talk.isOpen())
 	assert.True(t, shows(app.specify.cards, "Conclusion waiting"))
 	assert.Equal(t, 1, len(app.talk.drafts))
+}
+
+// presses presses something with the left button, in its middle or on a widget
+// in it.
+func presses(target *widget.Container, on widget.PreferredSizeLocateableWidget) {
+	rect := on.GetWidget().Rect
+	within := rect.Min.Add(stdimage.Pt(rect.Dx()/2, rect.Dy()/2)).Sub(target.GetWidget().Rect.Min)
+	target.GetWidget().MouseButtonPressedEvent.Fire(&widget.WidgetMouseButtonPressedEventArgs{
+		Widget: target.GetWidget(), Button: ebiten.MouseButtonLeft, OffsetX: within.X, OffsetY: within.Y,
+	})
+	event.ExecuteDeferred()
+}
+
+func TestADoublePressOpensTheConversation(t *testing.T) {
+	app := begun(t)
+	at := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	app.now = func() time.Time { return at }
+	card := func(id string) *widget.Container {
+		tick(t, app, 1280, 820)
+		return app.specify.shown[id].container
+	}
+	twice := func(first string, second string, after time.Duration) {
+		presses(card(first), card(first).Children()[0])
+		at = at.Add(after)
+		presses(card(second), card(second).Children()[0])
+	}
+	twice("part-1", "part-1", time.Second)
+	assert.False(t, app.talk.isOpen(), "too slow")
+	at = at.Add(time.Second)
+	twice("part-1", "part-2", 100*time.Millisecond)
+	assert.False(t, app.talk.isOpen(), "two cards")
+	at = at.Add(time.Second)
+	accept := buttons(card("part-1"))["Discuss…"]
+	presses(card("part-1"), accept)
+	presses(card("part-1"), accept)
+	assert.False(t, app.talk.isOpen(), "a button keeps its presses")
+	twice("part-1", "part-1", 100*time.Millisecond)
+	assert.True(t, app.talk.isOpen())
+	assert.Equal(t, partTopic("part-1"), app.talk.key)
+}
+
+func TestADoublePressInASession(t *testing.T) {
+	app, _ := atHome(t, unclear)
+	writes(t, app, "Make it digital")
+	require.Equal(t, deciding, current(app))
+	tick(t, app, 1280, 820)
+	shown := app.session.deciding(app.answer(app.session.current))
+	for _, each := range app.session.content.Children() {
+		if holder, ok := each.(*widget.Container); ok && shows(holder, shown.Title) {
+			presses(holder, holder)
+			presses(holder, holder)
+		}
+	}
+	assert.True(t, app.talk.isOpen())
+	assert.Equal(t, partTopic(shown.ID), app.talk.key)
 }

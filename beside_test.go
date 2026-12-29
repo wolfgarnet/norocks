@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ebitenui/ebitenui/event"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -43,7 +44,7 @@ func TestTheListComesAndGoesWithTheRoom(t *testing.T) {
 	assert.True(t, shows(list.content, "Claude goes by"))
 	assert.Nil(t, buttons(app.home.head)["With: your code ▼"], "it is told once")
 	for range 4 {
-		tick(t, app, 900, 700)
+		tick(t, app, 800, 700)
 	}
 	assert.Empty(t, list.content.Children())
 	assert.NotNil(t, buttons(app.home.head)["With: your code ▼"])
@@ -155,4 +156,45 @@ func TestTheListFitsBesideTheRest(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestTheListStaysWhenTextIsLarger(t *testing.T) {
+	app, _ := atHome(t, explained)
+	writes(t, app, "Why?")
+	for _, factor := range []float64{1, 1.1, 1.3, 1.5} {
+		app.zoomTo(false, factor)
+		app.show(onHome)
+		wide(t, app)
+		assert.True(t, app.home.beside.shows(), "%v", factor)
+		app.home.listed[0].open()
+		wide(t, app)
+		assert.True(t, shows(app.session.beside.content, "Claude goes by"), "%v", factor)
+		area, middle := app.session.beside.container.GetWidget().Rect, app.session.content.GetWidget().Rect
+		assert.GreaterOrEqual(t, area.Min.X, middle.Max.X, "%v", factor)
+		assert.LessOrEqual(t, area.Max.X, 1280, "%v", factor)
+		assert.GreaterOrEqual(t, middle.Dx(), int(500*factor), "%v: room to read", factor)
+	}
+	app.hideBeside(true)
+	wide(t, app)
+	rows := app.session.head.GetWidget().Rect
+	assert.InDelta(t, 640, (rows.Min.X+rows.Max.X)/2, 2, "in the middle again")
+}
+
+func TestASessionLightsUpUnderTheMouse(t *testing.T) {
+	app, _ := atHome(t, explained)
+	writes(t, app, "Why?")
+	app.show(onHome)
+	tick(t, app, 1280, 820)
+	lines := app.home.content.Children()
+	line := lines[len(lines)-1].(*widget.Container)
+	assert.NotEmpty(t, line.GetWidget().CursorHovered)
+	for _, each := range []*event.Event{line.GetWidget().CursorEnterEvent, line.GetWidget().CursorExitEvent} {
+		each.Fire(nil)
+		event.ExecuteDeferred()
+		tick(t, app, 1280, 820)
+	}
+	fill, edge := app.lineColours(true)
+	plain, none := app.lineColours(false)
+	assert.NotEqual(t, plain, fill)
+	assert.NotEqual(t, none, edge)
 }

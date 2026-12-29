@@ -33,6 +33,10 @@ var keySections = []help.Section{
 		{Key: "Enter, k", Does: "on a change proposed: use it, or keep the part as it is"},
 		{Key: "Ctrl+Z, Ctrl+Y", Does: "undo and redo, back to the last reply"},
 	}},
+	{Name: "Mouse", Keys: []help.Key{
+		{Key: "Double click", Does: "on a card, or a part of an answer: talk about it"},
+		{Key: "Right click", Does: "what else can be done with it"},
+	}},
 	{Name: "Code", Keys: []help.Key{
 		{Key: "Click, drag", Does: "pick lines to ask about; Shift goes on from where they began"},
 		{Key: "Right click", Does: "what can be asked about them"},

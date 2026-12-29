@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/ebitenui/ebitenui/image"
+	"github.com/ebitenui/ebitenui/input"
 	"github.com/ebitenui/ebitenui/widget"
 
 	"github.com/wolfgarnet/pixframe/menu"
@@ -22,6 +23,8 @@ const (
 	// readingWidth is the most the calm screens take of the window's width,
 	// before scaling: a longer line is hard to read.
 	readingWidth = 760
+	// readingLeast is the least they take while there is a list beside them.
+	readingLeast = 600
 	// continueShown is how many of what can be continued is listed at first.
 	continueShown = 5
 	// quickShown is how many quick questions show; a menu has the rest.
@@ -29,18 +32,31 @@ const (
 )
 
 // centred gives its first child the middle of the room, no wider than reads
-// well, and one more what is right of it.
-type centred struct {
-	factor func() float64
+// well, and the other what is right of it.
+type centred struct{ app *app }
+
+// places are where what is read goes on a calm screen, and, where it is wanted,
+// the list right of it, which is empty when there is no room for it. The middle
+// moves over for the list, and gives it some of its width, before the list goes:
+// larger text would otherwise be enough to lose it.
+func (app *app) places(rect stdimage.Rectangle, wanted bool) (stdimage.Rectangle, stdimage.Rectangle) {
+	points := func(size float64) int { return int(size * app.kit.Factor()) }
+	width := min(rect.Dx(), points(readingWidth))
+	from := rect.Min.X + (rect.Dx()-width)/2
+	middle := stdimage.Rect(from, rect.Min.Y, from+width, rect.Max.Y)
+	gap, least := points(besideGap), points(besideWidth)
+	if room := rect.Dx() - gap - least; !wanted || room < min(width, points(readingLeast)) {
+		return middle, stdimage.Rectangle{}
+	}
+	if over := middle.Max.X + gap + least - rect.Max.X; over > 0 {
+		middle.Min.X, middle.Max.X = max(rect.Min.X, middle.Min.X-over), middle.Max.X-over
+	}
+	left := middle.Max.X + gap
+	return middle, stdimage.Rect(left, rect.Min.Y, min(rect.Max.X, left+points(besideMost)), rect.Max.Y)
 }
 
-// middleOf is the room a calm screen takes of what there is.
-func middleOf(rect stdimage.Rectangle, factor float64) stdimage.Rectangle {
-	width := min(rect.Dx(), int(readingWidth*factor))
-	rect.Min.X += (rect.Dx() - width) / 2
-	rect.Max.X = rect.Min.X + width
-	return rect
-}
+// wantsBeside says the user hasn't hidden the list.
+func (app *app) wantsBeside() bool { return !app.project.HideBeside && !app.demo }
 
 func (layout centred) PreferredSize(children []widget.PreferredSizeLocateableWidget) (int, int) {
 	if len(children) == 0 {
@@ -51,13 +67,9 @@ func (layout centred) PreferredSize(children []widget.PreferredSizeLocateableWid
 }
 
 func (layout centred) Layout(children []widget.PreferredSizeLocateableWidget, rect stdimage.Rectangle) {
-	middle := middleOf(rect, layout.factor())
+	middle, beside := layout.app.places(rect, layout.app.wantsBeside())
 	children[0].SetLocation(middle)
-	if len(children) > 1 {
-		// Empty when there is no room, and then nothing is in it.
-		beside, _ := besideRoom(rect, middle, layout.factor())
-		children[1].SetLocation(beside)
-	}
+	children[1].SetLocation(beside)
 }
 
 // calm is a screen with one thing on it: a head, what is read, and what can
@@ -86,7 +98,7 @@ func newCalm(app *app, by func() goesBy) calm {
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
 	)))
 	rows.AddChild(made.head, made.scroll, made.foot)
-	made.container = widget.NewContainer(widget.ContainerOpts.Layout(centred{factor: app.kit.Factor}))
+	made.container = widget.NewContainer(widget.ContainerOpts.Layout(centred{app: app}))
 	made.container.AddChild(rows, made.beside.container)
 	return made
 }
@@ -323,6 +335,15 @@ func (app *app) writing(editor *editor.Editor, send func(), spare int) *widget.C
 	return box
 }
 
+// lineColours are a line's own and its edge's: lit under the mouse.
+func (app *app) lineColours(over bool) (color.Color, color.Color) {
+	theme := app.palette
+	if over {
+		return mix(theme.Accent, theme.Raised, 0.10), theme.Accent
+	}
+	return theme.Raised, theme.Raised
+}
+
 // makeEntry is a line to continue from: pressed anywhere, it opens.
 func (page *homePage) makeEntry(shown entry) *widget.Container {
 	app, theme := page.app, page.app.palette
@@ -333,10 +354,18 @@ func (page *homePage) makeEntry(shown entry) *widget.Container {
 	state := widget.NewText(widget.TextOpts.Text(shown.state, app.small.TextFace(), ink))
 	row := app.ends(app.icon(markOf(shown.standing), app.colourOf(shown.standing)), app.wrapped(app.strong, brief(shown.title, 70), theme.Strong, &page.names), state)
 	line := app.column(0, app.kit.Insets(12, 12, 8, 8))
+	line.GetWidget().CursorHovered = input.CURSOR_POINTER
 	line.AddChild(row)
-	app.kit.Background(line, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, nil, int(pieceRadius*scale), 0)
-	})
+	background := func(over bool) func(scale float64) *image.NineSlice {
+		return func(scale float64) *image.NineSlice {
+			fill, edge := app.lineColours(over)
+			return widgets.RoundedImage(fill, edge, int(pieceRadius*scale), max(1, int(scale)))
+		}
+	}
+	app.kit.Background(line, background(false))
+	factor := app.kit.Factor()
+	line.GetWidget().CursorEnterEvent.AddHandler(func(any) { line.SetBackgroundImage(background(true)(factor)) })
+	line.GetWidget().CursorExitEvent.AddHandler(func(any) { line.SetBackgroundImage(background(false)(factor)) })
 	line.GetWidget().MouseButtonClickedEvent.AddHandler(func(any) { shown.open() })
 	return line
 }

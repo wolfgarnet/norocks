@@ -73,6 +73,9 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 	app.kit.Background(made.container, background)
 	made.paint = func() { made.container.SetBackgroundImage(background(app.kit.Factor())) }
 	made.container.GetWidget().MouseButtonPressedEvent.AddHandler(func(any) { page.pick(shown.ID) })
+	if shown.Allows(part.Ask) {
+		app.talksOnDouble(made.container, partTopic(shown.ID), nil)
+	}
 	onRightPress(made.container, func(point stdimage.Point) {
 		app.popup.Open(page.cardItems(shown.ID), point, app.root.GetWidget().Rect, false)
 	})
