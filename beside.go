@@ -34,6 +34,7 @@ const (
 
 // goesLine is a thing the agent goes by.
 type goesLine struct {
+	mark glyph
 	name string
 	tip  string
 	on   bool
@@ -73,7 +74,7 @@ type besideList struct {
 
 func newBesideList(app *app, by func() goesBy) *besideList {
 	list := &besideList{app: app, by: by}
-	list.content = app.column(2, app.kit.Insets(0, 8, 22, 12))
+	list.content = app.column(4, app.kit.Insets(0, 8, 20, 12))
 	list.scroll = app.kit.Scroll(list.content)
 	list.container = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
@@ -125,14 +126,14 @@ func (list *besideList) rebuild() {
 	hide := app.kit.FlatButton("×", "Hide this. More ▼ brings it back", func() { app.hideBeside(true) })
 	list.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, "Claude goes by", app.palette.Dim, &slot{}), hide))
 	for _, each := range by.lines {
-		mark, tip := "√", "Always goes along"
+		mark, tip := "✓", "Always goes along"
 		if each.toggle != nil {
 			tip = "Leave it out, from the next thing you send"
 			if !each.on {
 				mark, tip = "+", "Take it along, from the next thing you send"
 			}
 		}
-		list.addLine(mark, tip, each.toggle, each.name, each.tip, each.open)
+		list.addLine(app.kit.FlatButton(mark, tip, each.toggle), each.mark, each.name, each.tip, each.open)
 	}
 	if len(by.lines) == 0 {
 		list.content.AddChild(app.wrapped(app.kit, "Only your words", app.palette.Text, &list.inside))
@@ -147,20 +148,27 @@ func (list *besideList) rebuild() {
 
 // addLine is a line: a mark to press, and a name to read what it stands
 // for.
-func (list *besideList) addLine(mark string, markTip string, toggle func(), name string, tip string, open func()) {
+func (list *besideList) addLine(pressed *widget.Button, mark glyph, name string, tip string, open func()) {
 	app := list.app
-	pressed := app.kit.FlatButton(mark, markTip, toggle)
 	size := int(24 * app.kit.Factor())
-	pressed.GetWidget().MinWidth = size
-	room := cmp.Or(list.inside.width, int(besideWidth*app.kit.Factor())) - size - int(24*app.kit.Factor())
+	room := cmp.Or(list.inside.width, int(besideWidth*app.kit.Factor())) - 2*size - int(24*app.kit.Factor())
+	ink := app.palette.Dim
+	if mark == markChanged {
+		ink = app.palette.Agent
+	}
+	line := []widget.PreferredSizeLocateableWidget{app.icon(mark, ink)}
+	if pressed != nil {
+		pressed.GetWidget().MinWidth = size
+		line = append([]widget.PreferredSizeLocateableWidget{pressed}, line...)
+	}
 	shown := app.cutTo(name, room)
 	if shown != name {
 		tip = strings.TrimSpace(name + "\n" + tip)
 	}
-	row := widget.NewContainer(widget.ContainerOpts.Layout(app.kit.GridLayout(2, 0,
-		widget.GridLayoutOpts.Columns(2), widget.GridLayoutOpts.Stretch([]bool{false, false}, []bool{false}),
+	row := widget.NewContainer(widget.ContainerOpts.Layout(app.kit.GridLayout(4, 0,
+		widget.GridLayoutOpts.Columns(len(line)+1), widget.GridLayoutOpts.Stretch(make([]bool, len(line)+1), []bool{false}),
 	)))
-	row.AddChild(pressed, app.kit.FlatButton(shown, tip, open))
+	row.AddChild(append(line, app.kit.FlatButton(shown, tip, open))...)
 	list.content.AddChild(row)
 }
 
@@ -190,11 +198,11 @@ func (list *besideList) addLooked(by goesBy) {
 	for _, each := range by.looked[:min(len(by.looked), looksShown)] {
 		switch {
 		case each.Search != "":
-			list.addLine("·", "", nil, "Searched for "+each.Search, "", nil)
+			list.addLine(nil, markSearch, "Searched for "+each.Search, "", nil)
 		case each.Changed:
-			list.addLine("±", "Changed in this work", nil, filepath.Base(each.Path), each.Path+"\nChanged: shows what", func() { app.showChanges(by.made) })
+			list.addLine(nil, markChanged, filepath.Base(each.Path), each.Path+"\nChanged: shows what", func() { app.showChanges(by.made) })
 		default:
-			list.addLine("·", "", nil, filepath.Base(each.Path), each.Path, app.openerOf(each.Path))
+			list.addLine(nil, markDocument, filepath.Base(each.Path), each.Path, app.openerOf(each.Path))
 		}
 	}
 	if more := len(by.looked) - looksShown; more > 0 {
@@ -245,7 +253,7 @@ func (app *app) besideItems(list *besideList) []menu.Item {
 	for _, each := range by.lines {
 		name := cut(each.name, 60)
 		if each.on {
-			name = "√ " + name
+			name = "✓ " + name
 		}
 		items = append(items, menu.Item{Name: name, Off: each.toggle == nil, Run: each.toggle})
 	}
@@ -260,7 +268,7 @@ func (app *app) besideItems(list *besideList) []menu.Item {
 
 // lineOf is an offer as a line. flip is what pressing its mark does.
 func (app *app) lineOf(each *offer, flip func()) goesLine {
-	line := goesLine{name: each.label, tip: each.tip, on: each.on, toggle: flip}
+	line := goesLine{mark: markDocument, name: each.label, tip: each.tip, on: each.on, toggle: flip}
 	switch {
 	case each.material != nil:
 		if each.picked {
@@ -276,13 +284,16 @@ func (app *app) lineOf(each *offer, flip func()) goesLine {
 			app.reader.open(read{title: shown.Name, lead: shown.Path, text: text})
 		}
 	case each.short == "the description":
+		line.mark = markWords
 		line.open = func() {
 			app.reader.open(read{title: "The description", lead: "What the app is, in your words", text: app.describe.editor.GetText()})
 		}
 	case each.short == "the spec":
+		line.mark = markSpec
 		line.name = fmt.Sprintf("The spec · %s", counted(len(app.board.In("").Parts), "card"))
 		line.open = func() { app.session.readSpec() }
 	default:
+		line.mark = markCode
 		line.name = "The code · " + filepath.Base(app.project.Folder)
 		line.tip = app.project.Folder + "\nClaude looks up what it needs in it"
 		line.open = func() { app.lookInto(func() { app.show(onCode) }) }

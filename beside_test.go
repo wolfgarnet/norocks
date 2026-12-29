@@ -112,7 +112,7 @@ echo '{"type":"result","subtype":"success"}'
 	assert.Contains(t, contents(t, folder, "said"), "Orange only")
 	made := app.build(answer.Job())
 	assert.Equal(t, material.Looks{{Path: "digits.go", Changed: true}}, app.lookedIn(made))
-	assert.NotNil(t, buttons(app.session.beside.content)["±"])
+	assert.NotNil(t, buttons(app.session.beside.content)["digits.go"])
 	assert.Empty(t, app.due(made.Iteration, made.Given), "it has them already")
 	for _, each := range app.session.goesBy().lines {
 		assert.Nil(t, each.toggle, "it can't be made to forget: "+each.name)

@@ -151,7 +151,7 @@ func TestChangesProposedAreSettledInTheSpec(t *testing.T) {
 	require.Len(t, sections, 2)
 	assert.Equal(t, app.board.Parts[0].ID, sections[0].Part)
 	assert.Contains(t, sections[0].Body, "It says what is added")
-	press(t, app, app.asked.cards, "√ In the spec")
+	press(t, app, app.asked.cards, "✓ In the spec")
 	assert.Equal(t, onSpecify, app.page)
 	app.steps.Undo()
 	assert.Empty(t, app.board.Parts)

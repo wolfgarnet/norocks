@@ -327,7 +327,7 @@ func (app *app) reviewLabel(made *build.Build) string {
 	case app.checking(made.Iteration):
 		return "The review · checking…"
 	case app.approved(made):
-		return "√ Accepted"
+		return "✓ Accepted"
 	case open > 0:
 		return "The review · " + counted(open, "part") + " open"
 	case made.Checked == "":
@@ -346,7 +346,7 @@ func (page *specifyPage) makeReviewHeading(id string) {
 	buttons := []widget.PreferredSizeLocateableWidget{}
 	switch {
 	case app.approved(made):
-		page.heading.AddChild(app.wrapped(app.kit, "√ You accepted the work on "+made.Approved.Local().Format(time.DateOnly)+".", theme.Requirement, &page.bar))
+		page.heading.AddChild(app.wrapped(app.kit, "✓ You accepted the work on "+made.Approved.Local().Format(time.DateOnly)+".", theme.Requirement, &page.bar))
 		if app.seen(made).build == made && app.seen(made).print != made.Kept && !made.Removed && made.Committed.IsZero() {
 			page.heading.AddChild(app.wrapped(app.kit, "The files have changed since.", theme.Risk, &page.bar))
 		}
@@ -380,9 +380,9 @@ func (page *specifyPage) makeReviewHeading(id string) {
 // makeReviewBeginning is what a review with no parts shows.
 func (page *specifyPage) makeReviewBeginning(id string) *widget.Container {
 	app, theme := page.app, page.app.palette
-	box := app.column(8, app.kit.InsetsSimple(16))
+	box := app.column(8, app.kit.InsetsSimple(20))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, theme.Accent, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Raised, theme.Accent, int(cardRadius*scale), int(5*scale))
 	})
 	made := app.build(id)
 	say := func(text string, ink color.Color) { box.AddChild(app.wrapped(app.kit, text, ink, &page.inside)) }

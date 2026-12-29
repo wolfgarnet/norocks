@@ -79,12 +79,12 @@ func newSpecifyPage(app *app) *specifyPage {
 	page.filter = kit.Segmented([]widgets.Choice{
 		{Label: "All", Value: showAll}, {Label: "Open", Value: showOpen}, {Label: "Settled", Value: showSettled},
 	}, showAll, func(string) { page.rebuild() })
-	page.header = app.column(8, kit.Insets(16, 16, 10, 6))
-	page.heading = app.column(6, kit.InsetsSimple(0))
+	page.header = app.column(8, kit.Insets(20, 20, 12, 8))
+	page.heading = app.column(8, kit.InsetsSimple(0))
 	page.header.AddChild(page.heading, page.filter.Container())
-	page.cards = app.column(10, kit.Insets(16, 10, 4, 16))
+	page.cards = app.column(12, kit.Insets(20, 12, 4, 20))
 	page.scroll = kit.Scroll(page.cards)
-	page.footer = app.column(8, kit.Insets(16, 16, 8, 10))
+	page.footer = app.column(8, kit.Insets(20, 20, 8, 12))
 
 	left := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1),
@@ -184,9 +184,9 @@ func (page *specifyPage) rebuild() {
 // makeProgress is a card on how the agent's run goes.
 func (page *specifyPage) makeProgress(slot *slot) *widget.Container {
 	app := page.app
-	box := app.column(0, app.kit.InsetsSimple(16))
+	box := app.column(0, app.kit.InsetsSimple(20))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(app.palette.Raised, app.palette.Accent, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(app.palette.Raised, app.palette.Accent, int(cardRadius*scale), int(5*scale))
 	})
 	holder := app.wrapped(app.kit, app.progress(), app.palette.Text, slot)
 	page.progress[""], _ = holder.Children()[0].(*widget.Text)
@@ -206,12 +206,12 @@ func (page *specifyPage) showProgress(id string, text string) {
 // makeFailure says what went wrong, and offers to try again.
 func (page *specifyPage) makeFailure(slot *slot) *widget.Container {
 	app, theme := page.app, page.app.palette
-	box := app.column(8, app.kit.InsetsSimple(16))
+	box := app.column(8, app.kit.InsetsSimple(20))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, theme.Risk, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Raised, theme.Risk, int(cardRadius*scale), int(5*scale))
 	})
 	box.AddChild(
-		app.wrapped(app.kit, "No reply this time. All you wrote and settled is safe.", theme.Strong, slot),
+		app.wrapped(app.strong, "No reply this time. All you wrote and settled is safe.", theme.Strong, slot),
 		app.wrapped(app.kit, app.failure, theme.Text, slot),
 		app.flow(slot,
 			app.button("Try again", "Ctrl+Enter", theme.Accent, theme.OnKind, app.send),

@@ -202,7 +202,7 @@ func (box *askBox) makeAlong() []widget.PreferredSizeLocateableWidget {
 		}
 		label, fill, ink, tip := name, theme.Button, theme.Dim, "Click to take it along"
 		if each.on {
-			label, fill, ink, tip = "√ "+name, theme.Accent, theme.OnKind, "Click to leave it out"
+			label, fill, ink, tip = "✓ "+name, theme.Accent, theme.OnKind, "Click to leave it out"
 		}
 		if each.tip != "" {
 			tip = each.tip + "\n" + tip
@@ -214,7 +214,7 @@ func (box *askBox) makeAlong() []widget.PreferredSizeLocateableWidget {
 	if box.finding != nil {
 		chips = append(chips, app.pill("Looking for uses and reasons…", theme.Raised, theme.Dim))
 	}
-	picks := "√ Picks documents for me"
+	picks := "✓ Picks documents for me"
 	if app.project.NoPicking {
 		picks = "Pick documents for me"
 	}
@@ -315,7 +315,7 @@ func (app *app) documentButtons() []widget.PreferredSizeLocateableWidget {
 	theme := app.palette
 	var buttons []widget.PreferredSizeLocateableWidget
 	for _, each := range app.project.Materials {
-		buttons = append(buttons, app.button("√ "+cut(each.Name, 50), each.Path+"\nClick to take it away", theme.Button, theme.Text, func() {
+		buttons = append(buttons, app.button("✓ "+cut(each.Name, 50), each.Path+"\nClick to take it away", theme.Button, theme.Text, func() {
 			app.dropDocument(each)
 		}))
 	}

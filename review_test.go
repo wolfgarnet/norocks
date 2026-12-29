@@ -111,7 +111,7 @@ func TestReviewingTheWork(t *testing.T) {
 	require.NotNil(t, app.window.Asking(), "the check wasn't given all")
 	app.window.Answer(true)
 	assert.True(t, app.approved(made))
-	assert.Equal(t, "√ Accepted", app.reviewLabel(made))
+	assert.Equal(t, "✓ Accepted", app.reviewLabel(made))
 	assert.Contains(t, app.specText(), "| Iteration 1: Show the time · the work | It shows 24 hours |")
 
 	require.NoError(t, os.WriteFile(filepath.Join(made.Folder, "clock.go"), []byte("package other\n"), 0o600))

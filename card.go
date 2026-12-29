@@ -62,7 +62,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 	}
 
 	made := &card{}
-	made.container = app.column(8, app.kit.Insets(16, 14, 10, 10))
+	made.container = app.column(8, app.kit.Insets(20, 12, 12, 12))
 	background := func(scale float64) *image.NineSlice {
 		radius := int(10 * scale)
 		if page.picked == shown.ID {
@@ -192,13 +192,13 @@ func (page *specifyPage) addProposal(onto *widget.Container, shown *part.Part) {
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
 	)
 	side := func(heading string, ink color.Color, versions ...part.Version) {
-		box := app.column(6, app.kit.InsetsSimple(10))
+		box := app.column(8, app.kit.InsetsSimple(12))
 		app.kit.Background(box, func(scale float64) *image.NineSlice {
 			return widgets.RoundedImage(theme.Raised, ink, int(pieceRadius*scale), int(3*scale))
 		})
 		box.AddChild(app.wrapped(app.kit, heading, ink, &page.half))
 		for _, version := range versions {
-			box.AddChild(app.wrapped(app.kit, version.Title, theme.Strong, &page.half))
+			box.AddChild(app.wrapped(app.strong, version.Title, theme.Strong, &page.half))
 			for _, more := range versionLines(version) {
 				box.AddChild(app.wrapped(app.kit, more, theme.Text, &page.half))
 			}

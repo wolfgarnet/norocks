@@ -55,6 +55,9 @@ links.go     how cards relate: shown, followed, added, removed, found
 card.go      a part's card, its actions, what can be asked about it
 keys.go      keys, menus and the help page's text
 pieces.go    wrapped text, flows, buttons, pills, editors
+zoom.go      the sizes of text, the pages and the dialogs resized
+prose.go     text to read, with bold and code within a line
+marks.go     the icons beside text, drawn
 theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
@@ -67,7 +70,8 @@ codebase/    lists and reads the application's files, writes the spec; no UI
 material/    documents and other texts for the agent to go by; no UI
 prompt/      what the agent is asked, and its reply read into parts
 project/     projects on disk
-config/      the user's settings file
+config/      the user's settings file, and the sizes they zoomed to
+lettering/   the font, Inter, and its licence
 sample/      an example description, and the made-up replies of -demo
 docs/        living specs
 ```
@@ -139,6 +143,10 @@ docs/        living specs
   `app.specStage`; keep no other state of them.
 - Tests of the window keep all they draw in memory: run the whole suite in small
   groups, a few at a time.
+- A dialog is made in `app.inDialog`, for its own size. `app.kit` is then the
+  dialogs'; keep the kit in a closure that outlives that.
+- Names are in `app.strong`, titles in `app.large`, details in `app.small`.
+- Gaps are 0, 4, 8, 12, 20 or 32 (a test keeps them).
 - Theme colours in rounded images are read when made: a theme switch makes
   the cards, strip and buttons again.
 

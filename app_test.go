@@ -2,6 +2,7 @@ package main
 
 import (
 	stdimage "image"
+	"image/color"
 	"slices"
 	"testing"
 
@@ -10,10 +11,10 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/wolfgarnet/pixframe/fonts"
 
+	"github.com/wolfgarnet/productmanager/lettering"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/question"
 	"github.com/wolfgarnet/productmanager/sample"
@@ -275,6 +276,11 @@ func TestColoursRead(t *testing.T) {
 		assert.GreaterOrEqual(t, contrast(theme.Text, theme.Background), 4.5, name)
 		assert.GreaterOrEqual(t, contrast(theme.Dim, theme.Background), 4.5, name)
 		assert.GreaterOrEqual(t, contrast(theme.OnKind, theme.Accent), 4.5, name)
+		assert.GreaterOrEqual(t, contrast(theme.Text, mix(theme.Accent, theme.Background, 0.16)), 4.5, "%s: long words", name)
+		for _, ink := range []color.Color{theme.Agent, theme.Waits, theme.Done, theme.Risk} {
+			assert.GreaterOrEqual(t, contrast(ink, theme.Background), 4.5, name)
+			assert.GreaterOrEqual(t, contrast(ink, theme.Raised), 4.5, name)
+		}
 		for _, kind := range append(slices.Clone(part.Kinds), part.Iteration, part.Step) {
 			fill := mix(theme.kind(kind), theme.Raised, 0.10)
 			assert.GreaterOrEqual(t, contrast(theme.OnKind, theme.kind(kind)), 4.5, "%s: on %s", name, kind)
@@ -285,7 +291,7 @@ func TestColoursRead(t *testing.T) {
 }
 
 func TestTheFontHasEveryCharacter(t *testing.T) {
-	missing, err := fonts.MissingFrom(goregular.TTF, "√→▼·…’")
+	missing, err := fonts.MissingFrom(lettering.Inter, "✓→←▼·…’×≤•")
 	require.NoError(t, err)
 	assert.Empty(t, string(missing))
 }

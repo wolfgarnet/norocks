@@ -173,7 +173,7 @@ func TestEditingTheQuestions(t *testing.T) {
 	tick(t, app, 1280, 820)
 	app.editing.title.SetText("Explain a crash")
 	app.editing.followUps.SetText("How bad?\n\n Who? ")
-	press(t, app, app.editing.fields, "√ Starred")
+	press(t, app, app.editing.fields, "✓ Starred")
 	assert.Len(t, app.questions.Starred(), starred-1)
 	press(t, app, app.editing.fields, "Starred")
 	assert.Len(t, app.questions.Starred(), starred)
@@ -181,7 +181,7 @@ func TestEditingTheQuestions(t *testing.T) {
 	app.editing.again(func() { app.editing.picked = app.questions.Add(question.OnPart).ID })()
 	app.editing.title.SetText("Who pays?")
 	app.editing.instructions.SetText("Name one person")
-	for _, kind := range []string{"√ Questions", "√ Risks", "√ Notes", "√ Requirements"} {
+	for _, kind := range []string{"✓ Questions", "✓ Risks", "✓ Notes", "✓ Requirements"} {
 		press(t, app, app.editing.fields, kind)
 	}
 	app.show(onSpecify)

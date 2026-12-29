@@ -44,7 +44,7 @@ func newDescribePage(app *app) *describePage {
 	page.container = widget.NewContainer(widget.ContainerOpts.Layout(app.kit.GridLayout(0, 12,
 		widget.GridLayoutOpts.Columns(1),
 		widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, false, true, false}),
-		widget.GridLayoutOpts.Padding(app.kit.Insets(48, 48, 28, 24)),
+		widget.GridLayoutOpts.Padding(app.kit.Insets(32, 32, 32, 20)),
 	)))
 	page.rebuild()
 	return page
@@ -55,9 +55,9 @@ func (page *describePage) rebuild() {
 	app := page.app
 	page.container.RemoveChildren()
 
-	title := app.column(6, app.kit.InsetsSimple(0))
+	title := app.column(8, app.kit.InsetsSimple(0))
 	title.AddChild(
-		app.wrapped(app.large.Kit(), "What shall we build?", app.palette.Strong, &page.width),
+		app.wrapped(app.large, "What shall we build?", app.palette.Strong, &page.width),
 		app.wrapped(app.kit, "Describe it in your own words. The reply comes back in parts, and nothing goes into the spec before you say so.", app.palette.Dim, &page.width),
 	)
 

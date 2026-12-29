@@ -141,7 +141,7 @@ func (page *sessionPage) makeSpecWaiting() {
 		title = "Working on the plan"
 	}
 	page.large(title)
-	holder := app.wrapped(app.kit, app.progress(), app.palette.Accent, &page.inside)
+	holder := app.wrapped(app.kit, app.progress(), app.palette.Agent, &page.inside)
 	page.progress, _ = holder.Children()[0].(*widget.Text)
 	page.content.AddChild(holder)
 	buttons := []widget.PreferredSizeLocateableWidget{page.other("Stop", "Nothing is changed", app.cancelAsking)}
@@ -248,7 +248,7 @@ func (page *sessionPage) makeSpecDone() {
 			run := func() { app.openSpec(each.ID) }
 			switch {
 			case kept(made):
-				label, run = "√ Done", func() { app.showBuild(each.ID) }
+				label, run = "✓ Done", func() { app.showBuild(each.ID) }
 			case made != nil:
 				label, run = "Its work", func() { app.showBuild(each.ID) }
 			}
@@ -256,7 +256,7 @@ func (page *sessionPage) makeSpecDone() {
 				next = each
 			}
 			page.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)),
-				app.wrapped(app.kit, fmt.Sprintf("%d.  %s", index+1, each.Title), theme.Strong, &slot{}), app.kit.FlatButton(label, "", run)))
+				app.wrapped(app.strong, fmt.Sprintf("%d.  %s", index+1, each.Title), theme.Strong, &slot{}), app.kit.FlatButton(label, "", run)))
 		}
 		if next != nil {
 			run := func() { app.openSpec(next.ID) }

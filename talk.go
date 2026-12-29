@@ -31,8 +31,8 @@ import (
 const (
 	talkWidth  = 780
 	talkHeight = 640
-	talkInset  = 18
-	bubbleRoom = 28
+	talkInset  = 20
+	bubbleRoom = 24
 )
 
 // bubbleShare is the most of the width a bubble takes.
@@ -220,10 +220,11 @@ func (talk *talkWindow) open(key string) {
 	}
 	app.leaveEditors()
 	talk.key, talk.draft, talk.problem, talk.opening = key, nil, "", true
-	options := app.editorOptions("Write to the agent. Enter sends, Shift+Enter adds a line.")
+	var options editor.Options
+	app.inDialog(func() { options = app.editorOptions("Write to the agent. Enter sends, Shift+Enter adds a line.") })
 	options.Submit = func(string) { talk.send() }
 	options.MaxLines = 5
-	talk.editor = app.editor(options)
+	app.inDialog(func() { talk.editor = app.editor(options) })
 	talk.build()
 	app.focusSoon(talk.editor)
 }
@@ -283,7 +284,9 @@ func (talk *talkWindow) close() {
 }
 
 // build makes the frame, as large as the window lets it be.
-func (talk *talkWindow) build() {
+func (talk *talkWindow) build() { talk.app.inDialog(talk.make) }
+
+func (talk *talkWindow) make() {
 	app, theme := talk.app, talk.app.palette
 	factor := app.kit.Factor()
 	talk.bounds = app.window.Bounds()
@@ -294,7 +297,7 @@ func (talk *talkWindow) build() {
 	}
 	talk.width.width = width - int(2*talkInset*factor)
 	panel := widget.NewContainer(
-		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 10,
+		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 8,
 			widget.GridLayoutOpts.Columns(1),
 			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
 			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(talkInset)),
@@ -302,7 +305,7 @@ func (talk *talkWindow) build() {
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, height)),
 	)
 	app.kit.Background(panel, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Background, theme.Accent, int(12*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Background, theme.Accent, int(cardRadius*scale), int(5*scale))
 	})
 	talk.header = app.column(8, app.kit.InsetsSimple(0))
 	talk.bubbles = app.column(8, app.kit.Insets(0, 12, 4, 4))
@@ -353,7 +356,9 @@ func (talk *talkWindow) thinking(run *asking) string {
 }
 
 // rebuild shows the conversation as it is.
-func (talk *talkWindow) rebuild() {
+func (talk *talkWindow) rebuild() { talk.app.inDialog(talk.renew) }
+
+func (talk *talkWindow) renew() {
 	if !talk.isOpen() {
 		return
 	}
@@ -375,7 +380,7 @@ func (talk *talkWindow) rebuild() {
 	}
 	talk.header.AddChild(
 		app.flow(&talk.width, app.pill(name, colour, theme.OnKind)),
-		app.wrapped(app.kit, about.title(), theme.Strong, &talk.width),
+		app.wrapped(app.strong, about.title(), theme.Strong, &talk.width),
 	)
 
 	if about.body() != "" {
@@ -423,7 +428,8 @@ func (talk *talkWindow) rebuild() {
 
 // said is a bubble of the user's own.
 func (talk *talkWindow) said(value string) {
-	talk.bubble(value, talk.app.palette.Accent, talk.app.palette.OnKind, true)
+	fill, ink := talk.app.yours(value)
+	talk.bubble(value, fill, ink, true)
 }
 
 // bubble adds a message to the conversation.
@@ -447,14 +453,27 @@ func (talk *talkWindow) makeFooter(about topic, running bool) {
 	if talk.problem != "" {
 		talk.footer.AddChild(app.wrapped(app.kit, talk.problem, theme.Risk, &talk.width))
 	}
+	concludes := false
 	buttons := []widget.PreferredSizeLocateableWidget{app.button("Send", "Enter", theme.Accent, theme.OnKind, talk.send)}
 	if running {
 		buttons = []widget.PreferredSizeLocateableWidget{app.button("Stop", "", theme.Button, theme.Text, talk.stop)}
 	} else if len(about.thread()) > 0 && about.stands() {
-		buttons = append(buttons, app.button("Conclude…", "The agent writes what you came to, for you to edit and take back", theme.Requirement, theme.OnKind, talk.conclude))
+		concludes = true
+		buttons = append(buttons, app.button("Write a conclusion…", "Claude writes what you came to, for you to edit", theme.Requirement, theme.OnKind, talk.conclude))
 	}
-	buttons = append(buttons, app.button("Close", "Escape. The conversation is kept, and changes nothing", theme.Button, theme.Text, talk.close))
+	buttons = append(buttons, app.button("Close, change nothing", "Escape. The conversation is kept", theme.Button, theme.Text, talk.close))
 	talk.footer.AddChild(app.flow(&talk.width, buttons...))
+	if concludes {
+		talk.footer.AddChild(app.wrapped(app.small, "With a conclusion, you choose what happens to the "+about.noun()+" afterwards.", theme.Dim, &talk.width))
+	}
+}
+
+// noun is what the user knows it as.
+func (about topic) noun() string {
+	if about.part != nil {
+		return "card"
+	}
+	return "section"
 }
 
 // makeConclusion shows what the thing says now beside the conclusion, to
@@ -468,18 +487,18 @@ func (talk *talkWindow) makeConclusion(about topic, conclusion string) {
 		talk.draft.SetText(conclusion)
 		app.focusSoon(talk.draft)
 	}
-	now := app.column(6, app.kit.InsetsSimple(10))
+	now := app.column(8, app.kit.InsetsSimple(12))
 	app.kit.Background(now, func(scale float64) *image.NineSlice {
 		return widgets.RoundedImage(theme.Raised, theme.Dim, int(pieceRadius*scale), int(3*scale))
 	})
 	now.AddChild(
 		app.wrapped(app.kit, "Now", theme.Dim, &talk.half),
-		app.wrapped(app.kit, cut(about.title(), 160), theme.Strong, &talk.half),
+		app.wrapped(app.strong, cut(about.title(), 160), theme.Strong, &talk.half),
 	)
 	if about.body() != "" {
 		now.AddChild(app.wrapped(app.kit, cut(about.body(), 240), theme.Text, &talk.half))
 	}
-	instead := app.column(6, app.kit.InsetsSimple(10))
+	instead := app.column(8, app.kit.InsetsSimple(12))
 	instead.AddChild(app.wrapped(app.kit, "What you came to: edit it freely", theme.Requirement, &talk.half), talk.draft)
 	sides := widget.NewContainer(
 		widget.ContainerOpts.Layout(app.kit.GridLayout(8, 0,
@@ -493,10 +512,12 @@ func (talk *talkWindow) makeConclusion(about topic, conclusion string) {
 		talk.footer.AddChild(app.wrapped(app.kit, talk.problem, theme.Risk, &talk.width))
 	}
 
-	noun := "section"
-	if about.part != nil {
-		noun = "card"
+	noun := about.noun()
+	asks := "What should happen to the " + noun + "?"
+	if about.part != nil && about.part.Allows(part.Answer) {
+		asks += " Only “Use it as my answer” settles it."
 	}
+	talk.footer.AddChild(app.wrapped(app.strong, asks, theme.Strong, &talk.width))
 	var buttons []widget.PreferredSizeLocateableWidget
 	take := func(label string, tip string, how func(title string, body string) error) {
 		fill, ink := theme.Button, theme.Text
@@ -536,15 +557,8 @@ func (talk *talkWindow) makeConclusion(about topic, conclusion string) {
 		talk.draft, talk.problem = nil, ""
 		talk.rebuild()
 		app.focusSoon(talk.editor)
-	}))
+	}), app.button("Decide later", "Escape. The conclusion waits on the "+noun, theme.Button, theme.Text, talk.close))
 	talk.footer.AddChild(app.flow(&talk.width, buttons...))
-	if about.part != nil && about.part.Allows(part.Answer) {
-		note := "“Change the card to this” and “Put it under the card” leave the question open."
-		if about.part.Proposal != nil {
-			note = "“Put it under the card” leaves the question open."
-		}
-		talk.footer.AddChild(app.wrapped(app.kit, note, theme.Dim, &talk.width))
-	}
 }
 
 // takeBack takes the conclusion to what the conversation is about, and

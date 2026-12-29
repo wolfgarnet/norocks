@@ -40,12 +40,12 @@ func TestChoosingWhatGoesAlong(t *testing.T) {
 	app.project.Materials = []material.Material{written(t, "rules.md", "Kilos only"), written(t, "brief.md", "The brief")}
 	goTo(t, app, "farm/", "harvest.go", "func Total:4")
 	press(t, app, app.browser.header, "What can go wrong?…")
-	for _, label := range []string{"√ The description", "√ rules.md", "√ brief.md"} {
+	for _, label := range []string{"✓ The description", "✓ rules.md", "✓ brief.md"} {
 		assert.NotNil(t, buttons(app.box.beside)[label], label)
 	}
 	app.box.editor.SetText("Think of rain")
-	press(t, app, app.box.beside, "√ brief.md")
-	press(t, app, app.box.beside, "√ The description")
+	press(t, app, app.box.beside, "✓ brief.md")
+	press(t, app, app.box.beside, "✓ The description")
 	assert.Equal(t, "Think of rain", app.box.editor.GetText(), "what is written stays")
 	app.box.add(written(t, "secrets.pem", "x"))
 	assert.Contains(t, app.box.problem, "secrets")
@@ -130,7 +130,7 @@ func TestDocumentsOfTheProjectGoWithARound(t *testing.T) {
 	assert.Contains(t, strings.ToLower(app.failure), "rules.md", "not sent without it unsaid")
 	assert.Equal(t, 1, app.changes(""), "still to send")
 	app.show(onDescribe)
-	press(t, app, app.describe.container, "√ rules.md")
+	press(t, app, app.describe.container, "✓ rules.md")
 	assert.Empty(t, app.project.Materials)
 }
 

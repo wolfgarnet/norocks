@@ -584,7 +584,7 @@ type questionsPage struct {
 func newQuestionsPage(app *app) *questionsPage {
 	page := &questionsPage{app: app, unfolded: map[string]bool{}, depths: map[int]*slot{}}
 	kit := app.kit
-	page.list = app.column(6, kit.Insets(16, 8, 14, 16))
+	page.list = app.column(8, kit.Insets(20, 8, 12, 20))
 	factor := kit.Factor()
 	left := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
@@ -593,10 +593,10 @@ func newQuestionsPage(app *app) *questionsPage {
 	side := widgets.NewSideWidth(left, int(answersWidth*factor), int(8*factor), factor, kit.Theme)
 	widgets.Keep(kit, side, func(target *widgets.SideWidth, scale float64) { target.Rescale(scale) })
 
-	page.header = app.column(8, kit.Insets(12, 16, 14, 8))
-	page.cards = app.column(10, kit.Insets(12, 10, 4, 16))
+	page.header = app.column(8, kit.Insets(12, 20, 12, 8))
+	page.cards = app.column(12, kit.Insets(12, 12, 4, 20))
 	page.scroll = kit.Scroll(page.cards)
-	page.footer = app.column(8, kit.Insets(12, 16, 8, 10))
+	page.footer = app.column(8, kit.Insets(12, 20, 8, 12))
 	right := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
 	)))
@@ -678,7 +678,7 @@ func (page *questionsPage) rebuild() {
 // makeName is an answer in the list: a click shows it.
 func (page *questionsPage) makeName(answer *question.Answer, lit bool) *widget.Container {
 	app, theme := page.app, page.app.palette
-	box := app.column(2, app.kit.Insets(12, 8, 6, 6))
+	box := app.column(4, app.kit.Insets(12, 8, 8, 8))
 	edge := color.Color(theme.Raised)
 	if lit {
 		edge = theme.Accent
@@ -698,7 +698,7 @@ func (page *questionsPage) makeName(answer *question.Answer, lit bool) *widget.C
 		line = answer.About.String()
 	}
 	box.AddChild(
-		app.wrapped(app.kit, answer.Title, theme.Strong, &page.names),
+		app.wrapped(app.strong, answer.Title, theme.Strong, &page.names),
 		app.wrapped(app.kit, cut(line, 60), theme.Text, &page.names),
 		app.wrapped(app.kit, state, theme.Dim, &page.names),
 	)
@@ -723,7 +723,7 @@ func (page *questionsPage) makeHeader(answer *question.Answer) {
 	if answer != nil {
 		title = answer.Title
 	}
-	page.header.AddChild(app.wrapped(app.large.Kit(), title, theme.Strong, &page.bar))
+	page.header.AddChild(app.wrapped(app.large, title, theme.Strong, &page.bar))
 	if app.demo {
 		return
 	}
@@ -747,9 +747,9 @@ func (page *questionsPage) makeHeader(answer *question.Answer) {
 func (page *questionsPage) addTurn(answer *question.Answer, index int) {
 	app, theme := page.app, page.app.palette
 	turn := &answer.Turns[index]
-	asked := app.column(6, app.kit.Insets(14, 14, 8, 8))
+	asked := app.column(8, app.kit.Insets(12, 12, 8, 8))
 	app.kit.Background(asked, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(mix(theme.Accent, theme.Background, 0.14), nil, int(10*scale), 0)
+		return widgets.RoundedImage(mix(theme.Accent, theme.Background, 0.14), nil, int(cardRadius*scale), 0)
 	})
 	key := fmt.Sprintf("%s/%d", answer.ID, index)
 	text := turn.Asked
@@ -775,7 +775,7 @@ func (page *questionsPage) addTurn(answer *question.Answer, index int) {
 		return
 	}
 
-	box := app.column(8, app.kit.InsetsSimple(14))
+	box := app.column(8, app.kit.InsetsSimple(12))
 	page.cards.AddChild(box)
 	edge := theme.Accent
 	if run := app.answering[answer.ID]; run != nil {
@@ -803,7 +803,7 @@ func (page *questionsPage) addTurn(answer *question.Answer, index int) {
 		box.AddChild(app.wrapped(app.kit, "No reply: "+reason, theme.Text, &page.inside), app.flow(&page.inside, buttons...))
 	}
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, edge, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Raised, edge, int(cardRadius*scale), int(5*scale))
 	})
 }
 
@@ -833,9 +833,9 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	section, place := answer.Section(path...), path[len(path)-1]
 	inside := page.depth(len(path))
 	colour := theme.kind(part.Kinds[place%len(part.Kinds)])
-	box := app.column(8, app.kit.Insets(16, 14, 10, 10))
+	box := app.column(8, app.kit.Insets(20, 12, 12, 12))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, colour, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Raised, colour, int(cardRadius*scale), int(5*scale))
 	})
 	var below []*widget.Container
 	onRightPress(box, func(point stdimage.Point) {
@@ -854,7 +854,7 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	app.addWaiting(box, key, inside)
 	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(app.talkLabel(key, section.Thread), "A conversation about this section alone", func() { app.talk.open(key) })}
 	if app.board.Find(section.Part) != nil {
-		buttons = append(buttons, app.kit.FlatButton("√ In the spec", "Shows the part made of it", func() {
+		buttons = append(buttons, app.kit.FlatButton("✓ In the spec", "Shows the part made of it", func() {
 			app.goToPart(section.Part)
 		}))
 	} else {

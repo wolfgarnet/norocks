@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	stdimage "image"
 	"image/color"
 	"slices"
@@ -77,10 +78,10 @@ type calm struct {
 
 func newCalm(app *app, by func() goesBy) calm {
 	made := calm{app: app, beside: newBesideList(app, by)}
-	made.head = app.column(12, app.kit.Insets(20, 20, 18, 10))
-	made.content = app.column(12, app.kit.Insets(20, 20, 6, 12))
+	made.head = app.column(12, app.kit.Insets(20, 20, 20, 12))
+	made.content = app.column(12, app.kit.Insets(20, 20, 8, 12))
 	made.scroll = app.kit.Scroll(made.content)
-	made.foot = app.column(10, app.kit.Insets(20, 20, 8, 20))
+	made.foot = app.column(12, app.kit.Insets(20, 20, 8, 20))
 	rows := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
 	)))
@@ -100,7 +101,7 @@ func (calm *calm) clear() {
 // something at its right.
 func (app *app) ends(left widget.PreferredSizeLocateableWidget, middle widget.PreferredSizeLocateableWidget, right widget.PreferredSizeLocateableWidget) *widget.Container {
 	row := widget.NewContainer(
-		widget.ContainerOpts.Layout(app.kit.GridLayout(10, 0,
+		widget.ContainerOpts.Layout(app.kit.GridLayout(12, 0,
 			widget.GridLayoutOpts.Columns(3), widget.GridLayoutOpts.Stretch([]bool{false, true, false}, []bool{false}),
 		)),
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
@@ -111,8 +112,17 @@ func (app *app) ends(left widget.PreferredSizeLocateableWidget, middle widget.Pr
 
 // menuButton is a quiet button that opens a menu under it.
 func (app *app) menuButton(label string, tip string, items func() []menu.Item) *widget.Button {
+	return app.menuIn(app.kit, label, tip, items)
+}
+
+// smallMenu is the same in small, for what is seldom changed.
+func (app *app) smallMenu(label string, tip string, items func() []menu.Item) *widget.Button {
+	return app.menuIn(app.small, label, tip, items)
+}
+
+func (app *app) menuIn(kit widgets.Kit, label string, tip string, items func() []menu.Item) *widget.Button {
 	var button *widget.Button
-	button = app.kit.FlatButton(label, tip, func() {
+	button = kit.FlatButton(label, tip, func() {
 		rect := button.GetWidget().Rect
 		app.popup.Open(items(), stdimage.Pt(rect.Min.X, rect.Max.Y), app.root.GetWidget().Rect, false)
 	})
@@ -205,6 +215,11 @@ func (page *homePage) rebuild() {
 		app.menuButton("More ▼", "The spec, the code, settings and the rest", app.moreItems),
 	))
 
+	page.listed = app.entries()
+	if says := waitingSays(page.listed); says != "" {
+		page.head.AddChild(app.ends(app.icon(markWaiting, theme.Waits), app.wrapped(app.strong, says, theme.Waits, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
+	}
+
 	var quick []widget.PreferredSizeLocateableWidget
 	starred := app.questions.Starred()
 	shown := starred[:min(len(starred), quickShown)]
@@ -219,24 +234,24 @@ func (page *homePage) rebuild() {
 		quick = append(quick, app.button(each.Name(), each.Input, fill, ink, func() { page.pick(each) }))
 	}
 	quick = append(quick, app.menuButton("▼", "Every quick question, and where to change them", app.questionItems))
-	page.head.AddChild(app.flow(&page.bar, quick...), page.editor)
+	page.head.AddChild(app.flow(&page.bar, quick...), app.writing(page.editor, page.submit, startRoom))
 
-	actions := []widget.PreferredSizeLocateableWidget{app.button("Send", "Enter. Shift+Enter adds a line", theme.Accent, theme.OnKind, page.submit)}
+	var actions []widget.PreferredSizeLocateableWidget
 	if !app.demo {
 		page.goes.button = nil
 		if !page.beside.shows() {
-			page.goes.button = app.menuButton(page.goes.label(), "What Claude gets to go by besides your words", page.goes.items)
+			page.goes.button = app.smallMenu(page.goes.label(), "What Claude gets to go by besides your words", page.goes.items)
 			actions = append(actions, page.goes.button)
 		}
 		actions = append(actions, app.willRunWith()...)
 	}
 	if app.project.Folder == "" && !app.demo {
-		actions = append(actions, app.menuButton("Connect your app's code ▼", "Claude goes only by what you write until then", app.connectItems))
+		actions = append(actions, app.smallMenu("Connect your app's code ▼", "Claude goes only by what you write until then", app.connectItems))
 	}
-	page.head.AddChild(app.flow(&page.bar, actions...))
+	if len(actions) > 0 {
+		page.head.AddChild(app.flow(&page.bar, actions...))
+	}
 	page.beside.rebuild()
-
-	page.listed = app.entries()
 	total := len(page.listed)
 	if !page.all {
 		page.listed = slices.DeleteFunc(page.listed, func(each entry) bool { return each.kept })
@@ -265,30 +280,62 @@ func (page *homePage) showAll(all bool) {
 // colourOf is how a session's state is marked.
 func (app *app) colourOf(standing standing) color.Color {
 	theme := app.palette
-	return [...]color.Color{theme.Accent, theme.Note, theme.Requirement, mix(theme.Dim, theme.Background, 0.4)}[standing]
+	return [...]color.Color{theme.Waits, theme.Agent, theme.Done, mix(theme.Dim, theme.Background, 0.4)}[standing]
+}
+
+// markOf is the icon of a session's state.
+func markOf(standing standing) glyph {
+	return [...]glyph{markWaiting, markWorking, markReview, markDone}[standing]
+}
+
+// waitingSays is how much waits for the user; "" for nothing.
+func waitingSays(entries []entry) string {
+	count := 0
+	for _, each := range entries {
+		if each.standing == wantsYou {
+			count++
+		}
+	}
+	switch count {
+	case 0:
+		return ""
+	case 1:
+		return "1 thing needs you"
+	}
+	return fmt.Sprintf("%d things need you", count)
+}
+
+// startRoom is the room under what is written on Start, before scaling.
+const startRoom = 32
+
+// writing is a place to write in with the way to send it inside. spare is room
+// under the text.
+func (app *app) writing(editor *editor.Editor, send func(), spare int) *widget.Container {
+	theme := app.palette
+	box := app.column(4, app.kit.Insets(4, 8, 4, 8))
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.RoundedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
+	})
+	box.AddChild(editor)
+	nothing := func() *widget.Container { return app.column(0, app.kit.InsetsSimple(0)) }
+	room := widget.NewContainer(widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(1, int(float64(spare)*app.kit.Factor()))))
+	box.AddChild(app.ends(room, nothing(), app.button("Send", "Enter. Shift+Enter adds a line", theme.Accent, theme.OnKind, send)))
+	return box
 }
 
 // makeEntry is a line to continue from: pressed anywhere, it opens.
 func (page *homePage) makeEntry(shown entry) *widget.Container {
 	app, theme := page.app, page.app.palette
-	size := int(10 * app.kit.Factor())
-	middle := func(width int) widget.WidgetOpt {
-		return widget.WidgetOpts.LayoutData(widget.GridLayoutData{MaxWidth: width, MaxHeight: width, VerticalPosition: widget.GridLayoutPositionCenter})
-	}
-	dot := widget.NewContainer(widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(size, size), middle(size)))
-	app.kit.Background(dot, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(app.colourOf(shown.standing), nil, int(5*scale), 0)
-	})
 	ink := color.Color(theme.Dim)
 	if shown.standing == wantsYou {
-		ink = theme.Accent
+		ink = theme.Waits
 	}
-	state := widget.NewText(widget.TextOpts.Text(shown.state, app.kit.TextFace(), ink))
-	row := app.ends(dot, app.wrapped(app.kit, brief(shown.title, 70), theme.Strong, &page.names), state)
-	line := app.column(0, app.kit.Insets(14, 14, 9, 9))
+	state := widget.NewText(widget.TextOpts.Text(shown.state, app.small.TextFace(), ink))
+	row := app.ends(app.icon(markOf(shown.standing), app.colourOf(shown.standing)), app.wrapped(app.strong, brief(shown.title, 70), theme.Strong, &page.names), state)
+	line := app.column(0, app.kit.Insets(12, 12, 8, 8))
 	line.AddChild(row)
 	app.kit.Background(line, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, nil, int(8*scale), 0)
+		return widgets.RoundedImage(theme.Raised, nil, int(pieceRadius*scale), 0)
 	})
 	line.GetWidget().MouseButtonClickedEvent.AddHandler(func(any) { shown.open() })
 	return line
@@ -324,6 +371,7 @@ func (app *app) moreItems() []menu.Item {
 		items = append(items, menu.Item{Name: "Settings…", Key: "Ctrl+,", Run: func() { app.show(onSettings) }})
 	}
 	return append(items,
+		menu.Item{Name: "Size", Items: app.sizeItems()},
 		menu.Item{Name: "Light or dark", Key: "Ctrl+T", Run: app.switchTheme},
 		menu.Item{Name: "Keys", Key: "?", Run: app.help.Open},
 		menu.Separator, menu.Item{Name: "Quit", Key: "Ctrl+Q", Run: app.window.Quit})

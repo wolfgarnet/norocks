@@ -60,10 +60,10 @@ const (
 func newBuildPage(app *app) *buildPage {
 	page := &buildPage{app: app}
 	kit := app.kit
-	page.header = app.column(8, kit.Insets(24, 24, 14, 8))
-	page.cards = app.column(8, kit.Insets(24, 20, 4, 16))
+	page.header = app.column(8, kit.Insets(20, 20, 12, 8))
+	page.cards = app.column(8, kit.Insets(20, 20, 4, 20))
 	page.scroll = kit.Scroll(page.cards)
-	page.footer = app.column(8, kit.Insets(24, 24, 8, 12))
+	page.footer = app.column(8, kit.Insets(20, 20, 8, 12))
 	options := app.editorOptions("Say something to the agent about the build. Enter sends, Shift+Enter adds a line.")
 	options.MaxLines = 5
 	options.Submit = func(string) { page.submit() }
@@ -187,7 +187,7 @@ func (page *buildPage) rebuild() {
 		mode = made.Mode
 	}
 	page.modes.Show(mode)
-	page.header.AddChild(app.wrapped(app.large.Kit(), app.board.ScopeName(page.iteration), theme.Strong, &page.bar), page.modes.Container())
+	page.header.AddChild(app.wrapped(app.large, app.board.ScopeName(page.iteration), theme.Strong, &page.bar), page.modes.Container())
 	for _, each := range agent.Modes {
 		if each.ID == mode {
 			page.header.AddChild(app.wrapped(app.kit, each.Name+": "+each.Says, theme.Dim, &page.bar))
@@ -217,9 +217,9 @@ func (page *buildPage) rebuild() {
 // box is a card with an edge in a colour.
 func (page *buildPage) box(edge color.Color) *widget.Container {
 	app := page.app
-	made := app.column(8, app.kit.Insets(16, 14, 10, 10))
+	made := app.column(8, app.kit.Insets(20, 12, 12, 12))
 	app.kit.Background(made, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(app.palette.Raised, edge, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(app.palette.Raised, edge, int(cardRadius*scale), int(5*scale))
 	})
 	page.cards.AddChild(made)
 	return made
@@ -363,7 +363,7 @@ func (page *buildPage) addAsked(asked *waiting, more int) {
 		run := func() { app.answerNext(asked, option.Label) }
 		if question.Several {
 			if asked.picked[option.Label] {
-				label, fill, ink = "√ "+label, theme.Question, theme.OnKind
+				label, fill, ink = "✓ "+label, theme.Question, theme.OnKind
 			}
 			run = func() {
 				asked.picked[option.Label] = !asked.picked[option.Label]

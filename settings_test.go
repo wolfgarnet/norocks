@@ -43,7 +43,7 @@ func TestChoosingTheAccountAndTheProgram(t *testing.T) {
 	app.show(onSettings)
 	until(t, app, "the answers", allKnown(app))
 	tick(t, app, 1280, 820)
-	assert.NotNil(t, buttons(app.setup.cards)["√ As the app has it"])
+	assert.NotNil(t, buttons(app.setup.cards)["✓ As the app has it"])
 
 	app.setup.useProgram(program)
 	until(t, app, "the answers", allKnown(app))

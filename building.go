@@ -120,7 +120,7 @@ func (app *app) buildLabel(id string) string {
 	case working == nil:
 		if made.Ended {
 			if app.approved(made) {
-				return "√ Built"
+				return "✓ Built"
 			}
 			return "The build"
 		}

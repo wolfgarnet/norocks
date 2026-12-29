@@ -70,7 +70,7 @@ type doing struct {
 
 func newKeepPage(app *app) *keepPage {
 	page := &keepPage{app: app, left: map[string]bool{}}
-	page.cards = app.column(10, app.kit.Insets(48, 40, 20, 24))
+	page.cards = app.column(12, app.kit.Insets(32, 32, 20, 20))
 	page.scroll = app.kit.Scroll(page.cards)
 	page.message = app.editor(app.editorOptions("What the commit says: a line on what it does, then more if needed"))
 	page.container = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
@@ -94,7 +94,7 @@ func kept(made *build.Build) bool {
 // keepLabel says how far that is.
 func (app *app) keepLabel(made *build.Build) string {
 	if kept(made) {
-		return "√ Kept"
+		return "✓ Kept"
 	}
 	return "Keep it"
 }
@@ -510,11 +510,11 @@ func bulleted(lines []string, most int) string {
 
 func (page *keepPage) box(edge color.Color, title string) *widget.Container {
 	app := page.app
-	made := app.column(8, app.kit.Insets(16, 14, 12, 12))
+	made := app.column(8, app.kit.Insets(20, 12, 12, 12))
 	app.kit.Background(made, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(app.palette.Raised, edge, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(app.palette.Raised, edge, int(cardRadius*scale), int(5*scale))
 	})
-	made.AddChild(app.wrapped(app.kit, title, app.palette.Strong, &page.inside))
+	made.AddChild(app.wrapped(app.strong, title, app.palette.Strong, &page.inside))
 	page.cards.AddChild(made)
 	return made
 }
@@ -532,7 +532,7 @@ func (page *keepPage) rebuild() {
 	offset := page.scroll.Offset()
 	page.cards.RemoveChildren()
 	made := app.build(page.iteration)
-	page.cards.AddChild(app.wrapped(app.large.Kit(), app.board.ScopeName(page.iteration), theme.Strong, &page.width))
+	page.cards.AddChild(app.wrapped(app.large, app.board.ScopeName(page.iteration), theme.Strong, &page.width))
 	switch {
 	case made == nil:
 		page.cards.AddChild(app.wrapped(app.kit, "The build is gone.", theme.Dim, &page.width))
@@ -574,11 +574,11 @@ func (page *keepPage) addCommit(made *build.Build) {
 	app, theme, stand := page.app, page.app.palette, page.stand
 	box := page.box(theme.Requirement, "1. Commit")
 	if len(stand.Commits) > 0 {
-		page.say(box, "√ Committed since the build began:\n"+bulleted(stand.Commits, commitsShown), theme.Text)
+		page.say(box, "✓ Committed since the build began:\n"+bulleted(stand.Commits, commitsShown), theme.Text)
 	}
 	switch {
 	case made.Removed:
-		page.say(box, "√ Committed.", theme.Text)
+		page.say(box, "✓ Committed.", theme.Text)
 		return
 	case len(stand.Pending) == 0 && !stand.Settling:
 		page.say(box, "Every change is committed.", theme.Dim)
@@ -600,7 +600,7 @@ func (page *keepPage) addCommit(made *build.Build) {
 	spec, count := app.specPath(), len(page.chosen(stand.Pending))
 	toggle := func(label string, tip string, in bool, run func()) *widget.Button {
 		if in {
-			return app.button("√ "+label, tip, mix(theme.Requirement, theme.Raised, 0.22), theme.Text, run)
+			return app.button("✓ "+label, tip, mix(theme.Requirement, theme.Raised, 0.22), theme.Text, run)
 		}
 		return app.button(label, tip, theme.Button, theme.Dim, run)
 	}
@@ -676,11 +676,11 @@ func (page *keepPage) addMerge(made *build.Build) {
 	box := page.box(theme.Iteration, "2. Merge")
 	switch {
 	case made.Removed:
-		page.say(box, "√ Merged into "+stand.Into+". The copy is removed.", theme.Text)
+		page.say(box, "✓ Merged into "+stand.Into+". The copy is removed.", theme.Text)
 	case len(stand.Commits) == 0 || stand.Settling:
 		page.say(box, "Commit first.", theme.Dim)
 	case stand.Merged:
-		page.say(box, "√ Merged into "+stand.Into+".", theme.Text)
+		page.say(box, "✓ Merged into "+stand.Into+".", theme.Text)
 		box.AddChild(app.flow(&page.inside, app.button("Remove the copy…", shortPath(made.Tree), theme.Button, theme.Text, page.removeCopy)))
 	case stand.Into == "":
 		page.say(box, "The app's folder is on no branch, so there is none to merge into. Switch to one in a terminal, then look again.", theme.Risk)
@@ -718,7 +718,7 @@ func (page *keepPage) addPush() {
 	}
 	for _, each := range page.places {
 		if len(each.Commits) == 0 && !each.New {
-			page.say(box, "√ "+each.Remote+" has "+each.Branch+" as it is, as far as is known here.", theme.Text)
+			page.say(box, "✓ "+each.Remote+" has "+each.Branch+" as it is, as far as is known here.", theme.Text)
 			continue
 		}
 		page.say(box, sentence(counted(len(each.Commits), "commit"))+" of "+each.Branch+" not at "+each.Remote+", "+each.Address, theme.Text)

@@ -101,7 +101,7 @@ func TestAQuestionInTheUsersOwnWords(t *testing.T) {
 	tick(t, app, 1280, 820)
 	assert.Len(t, app.project.Answers[0].Turns, 2)
 
-	press(t, app, app.session.head, "‹ Back")
+	press(t, app, app.session.head, "← Back")
 	require.Len(t, app.home.listed, 1)
 	assert.Equal(t, "Why it is slow", app.home.listed[0].title)
 	assert.Equal(t, "answered", app.home.listed[0].state)
@@ -428,7 +428,7 @@ func TestTheReviewIsAPartOfTheSession(t *testing.T) {
 	app.showReview(job)
 	assert.Equal(t, part.Review(job), app.specify.scope)
 	tick(t, app, 1280, 820)
-	press(t, app, app.strip, "‹ Digital clock")
+	press(t, app, app.strip, "← Digital clock")
 	assert.Equal(t, onSession, app.page)
 }
 
@@ -552,8 +552,8 @@ func TestWhatGoesAlongIsBesideSend(t *testing.T) {
 		}
 		require.Fail(t, "no item "+name)
 	}
-	toggle("√ weather.md · picked for you")
-	toggle("√ " + app.home.goes.offers[0].label)
+	toggle("✓ weather.md · picked for you")
+	toggle("✓ " + app.home.goes.offers[0].label)
 	assert.NotNil(t, buttons(app.home.head)["With: only your words ▼"])
 	app.show(onSettings)
 	app.show(onHome)

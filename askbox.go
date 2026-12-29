@@ -79,12 +79,13 @@ func (box *askBox) isOpen() bool { return box.editor != nil }
 func (box *askBox) open(asks boxed, take func(text string, choice material.Choice)) {
 	app := box.app
 	app.leaveEditors()
-	options := app.editorOptions(asks.text)
+	var options editor.Options
+	app.inDialog(func() { options = app.editorOptions(asks.text) })
 	options.Fill = true
 	options.Submit = func(string) { box.submit() }
 	box.asks, box.taken, box.problem, box.opening = asks, take, "", true
 	box.offers = app.offers(asks.along)
-	box.editor = app.editor(options)
+	app.inDialog(func() { box.editor = app.editor(options) })
 	box.pickedFor, box.pickSoon = "", 1
 	app.readLibrary()
 	box.find()
@@ -94,7 +95,9 @@ func (box *askBox) open(asks boxed, take func(text string, choice material.Choic
 
 // build makes the box around its editor. What is written and what goes with
 // it share the room, each scrolled on its own.
-func (box *askBox) build() {
+func (box *askBox) build() { box.app.inDialog(box.make) }
+
+func (box *askBox) make() {
 	app, theme := box.app, box.app.palette
 	factor := app.kit.Factor()
 	box.bounds = app.window.Bounds()
@@ -103,20 +106,20 @@ func (box *askBox) build() {
 		width = min(width, int(float64(box.bounds.Dx())*modalRoom))
 		height = min(height, int(float64(box.bounds.Dy())*modalRoom))
 	}
-	box.width.width = width - int(36*factor)
+	box.width.width = width - int(40*factor)
 	box.panel = widget.NewContainer(
-		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 10,
+		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 12,
 			widget.GridLayoutOpts.Columns(1),
 			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, true, false}),
-			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(18)),
+			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(20)),
 		)),
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, height)),
 	)
 	app.kit.Background(box.panel, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Background, theme.Accent, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Background, theme.Accent, int(cardRadius*scale), int(5*scale))
 	})
-	header := app.column(6, app.kit.InsetsSimple(0))
-	header.AddChild(app.wrapped(app.kit, cut(box.asks.title, 160), theme.Strong, &box.width))
+	header := app.column(8, app.kit.InsetsSimple(0))
+	header.AddChild(app.wrapped(app.strong, cut(box.asks.title, 160), theme.Strong, &box.width))
 	if box.asks.text != "" {
 		header.AddChild(app.wrapped(app.kit, cut(box.asks.text, boxLetters), theme.Dim, &box.width))
 	}

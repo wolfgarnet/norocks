@@ -34,7 +34,7 @@ func says(t *testing.T, app *app, text string, reply string) string {
 func concludes(t *testing.T, app *app, reply string) {
 	t.Helper()
 	next(t, app, reply)
-	press(t, app, app.talk.footer, "Conclude…")
+	press(t, app, app.talk.footer, "Write a conclusion…")
 	until(t, app, "the conclusion", quiet(app))
 	tick(t, app, 1280, 820)
 	require.NotNil(t, app.talk.draft)
@@ -46,7 +46,7 @@ func TestTalkingAboutACardAndChangingIt(t *testing.T) {
 	before := app.board.Spec("")
 	click(t, app, "part-2", "Discuss…")
 	require.True(t, app.talk.isOpen())
-	assert.Nil(t, buttons(app.talk.footer)["Conclude…"], "nothing said yet")
+	assert.Nil(t, buttons(app.talk.footer)["Write a conclusion…"], "nothing said yet")
 	says(t, app, "Why not codes?", `{"answer":"Codes are for **pilots**.","suggestions":["Both?"]}`)
 	assert.Empty(t, app.talk.editor.GetText())
 	folder := next(t, app, `{"answer":"Then both."}`)
@@ -92,7 +92,7 @@ func TestAConclusionUnderACardAndAsAnAnswer(t *testing.T) {
 	app.talk.open(partTopic("part-1"))
 	tick(t, app, 1280, 820)
 	require.NotNil(t, app.talk.draft, "the conclusion is kept")
-	assert.True(t, shows(app.talk.footer, "leave the question open"))
+	assert.True(t, shows(app.talk.footer, "Only “Use it as my answer” settles it"))
 	press(t, app, app.talk.footer, "Use it as my answer")
 	assert.Equal(t, "Fixed ones", app.board.Find("part-1").Outcome)
 }
@@ -102,6 +102,9 @@ func shows(under *widget.Container, words string) bool {
 	found := false
 	walk(under, func(child widget.PreferredSizeLocateableWidget, _ stdimage.Rectangle) {
 		if text, ok := child.(*widget.Text); ok && strings.Contains(text.Label, words) {
+			found = true
+		}
+		if text, ok := child.(*prose); ok && strings.Contains(text.words, words) {
 			found = true
 		}
 	})
@@ -276,4 +279,18 @@ func TestSectionsUnderSections(t *testing.T) {
 	for _, path := range [][]int{nil, {0}, {1, 0}, {0, 1}, {0, 0, 1}, {0, -1}} {
 		assert.Nil(t, answer.Section(path...), "%v", path)
 	}
+}
+
+func TestTheConversationSaysHowItEnds(t *testing.T) {
+	app := begun(t)
+	click(t, app, "part-1", "Discuss…")
+	assert.NotNil(t, buttons(app.talk.footer)["Close, change nothing"])
+	says(t, app, "Two are enough", `{"answer":"Fixed, then?"}`)
+	assert.True(t, shows(app.talk.footer, "you choose what happens to the card"))
+	concludes(t, app, `{"title":"Fixed ones"}`)
+	assert.True(t, shows(app.talk.footer, "What should happen to the card?"))
+	press(t, app, app.talk.footer, "Decide later")
+	assert.False(t, app.talk.isOpen())
+	assert.True(t, shows(app.specify.cards, "Conclusion waiting"))
+	assert.Equal(t, 1, len(app.talk.drafts))
 }

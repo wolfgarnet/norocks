@@ -111,7 +111,7 @@ func (goes *goesAlong) label() string {
 
 func mark(name string, on bool) string {
 	if on {
-		return "√ " + name
+		return "✓ " + name
 	}
 	return name
 }

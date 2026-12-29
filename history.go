@@ -190,7 +190,9 @@ func (page *sessionPage) addHistory(answer *question.Answer, stands stage) {
 // colour, and when.
 func (page *sessionPage) addYou(text string, when time.Time) {
 	app, theme := page.app, page.app.palette
-	app.bubble(page.content, page.room(), shorten(text), theme.Accent, theme.OnKind, true)
+	text = shorten(text)
+	fill, ink := app.yours(text)
+	app.bubble(page.content, page.room(), text, fill, ink, true)
 	if when.IsZero() {
 		return
 	}
@@ -198,7 +200,7 @@ func (page *sessionPage) addYou(text string, when time.Time) {
 	if now := app.now(); now.Local().YearDay() != when.Local().YearDay() || now.Year() != when.Year() {
 		shown = when.Local().Format("2 Jan 15:04")
 	}
-	small := widget.NewText(widget.TextOpts.Text(shown, app.kit.TextFace(), theme.Dim))
+	small := widget.NewText(widget.TextOpts.Text(shown, app.small.TextFace(), theme.Dim))
 	page.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.column(0, app.kit.InsetsSimple(0)), small))
 }
 
@@ -206,18 +208,11 @@ func (page *sessionPage) addYou(text string, when time.Time) {
 // the left, with its name in a colour of its own.
 func (page *sessionPage) addTheirs() *widget.Container {
 	app, theme := page.app, page.app.palette
-	card := app.column(8, app.kit.Insets(16, 16, 10, 12))
+	card := app.column(8, app.kit.Insets(20, 20, 12, 12))
 	app.kit.Background(card, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, theme.Border, int(14*scale), max(1, int(scale)))
+		return widgets.RoundedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
 	})
-	size := int(10 * app.kit.Factor())
-	dot := widget.NewContainer(widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(size, size), widget.WidgetOpts.LayoutData(widget.GridLayoutData{
-		MaxWidth: size, MaxHeight: size, VerticalPosition: widget.GridLayoutPositionCenter,
-	})))
-	app.kit.Background(dot, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Iteration, nil, int(5*scale), 0)
-	})
-	card.AddChild(app.ends(dot, app.wrapped(app.kit, "Claude", theme.Iteration, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
+	card.AddChild(app.ends(app.icon(markClaude, theme.Agent), app.wrapped(app.strong, "Claude", theme.Agent, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
 	holder := app.column(0, app.kit.Insets(0, theirsRest, 0, 0))
 	holder.AddChild(card)
 	page.content.AddChild(holder)

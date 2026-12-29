@@ -122,9 +122,9 @@ func newCodePage(app *app) *codePage {
 	side := widgets.NewSideWidth(filled(page.tree), int(filesWidth*factor), int(8*factor), factor, kit.Theme)
 	widgets.Keep(kit, side, func(target *widgets.SideWidth, scale float64) { target.Rescale(scale) })
 
-	page.header = app.column(8, kit.Insets(12, 16, 12, 8))
+	page.header = app.column(8, kit.Insets(12, 20, 12, 8))
 	page.makeFind()
-	page.footer = app.column(0, kit.Insets(12, 16, 6, 6))
+	page.footer = app.column(0, kit.Insets(12, 20, 8, 8))
 	right := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
 	)))
@@ -494,7 +494,7 @@ func (page *codePage) rebuild() {
 	add := func(value string, large bool) {
 		kit, colour := app.kit, theme.Dim
 		if large {
-			kit, colour = app.large.Kit(), theme.Strong
+			kit, colour = app.large, theme.Strong
 		}
 		page.header.AddChild(app.wrapped(kit, value, colour, &page.width))
 	}

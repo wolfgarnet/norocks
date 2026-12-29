@@ -30,7 +30,7 @@ type readyPage struct {
 
 func newReadyPage(app *app) *readyPage {
 	page := &readyPage{app: app}
-	page.cards = app.column(10, app.kit.Insets(48, 40, 20, 24))
+	page.cards = app.column(12, app.kit.Insets(32, 32, 20, 20))
 	page.scroll = app.kit.Scroll(page.cards)
 	page.container = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
@@ -77,9 +77,9 @@ func folderName(title string) string {
 // box is a card on the page, its edge in a colour.
 func (page *readyPage) box(edge color.Color) *widget.Container {
 	app := page.app
-	made := app.column(8, app.kit.Insets(16, 14, 12, 12))
+	made := app.column(8, app.kit.Insets(20, 12, 12, 12))
 	app.kit.Background(made, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(app.palette.Raised, edge, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(app.palette.Raised, edge, int(cardRadius*scale), int(5*scale))
 	})
 	page.cards.AddChild(made)
 	return made
@@ -99,7 +99,7 @@ func (page *readyPage) rebuild() {
 	case !app.board.In("").Ready():
 		title = "Not ready yet"
 	}
-	page.cards.AddChild(app.wrapped(app.large.Kit(), title, theme.Strong, &page.width))
+	page.cards.AddChild(app.wrapped(app.large, title, theme.Strong, &page.width))
 	if len(app.board.In("").Parts) > 0 {
 		page.addCheck()
 		page.addWriting()
@@ -123,7 +123,7 @@ func (page *readyPage) addCheck() {
 	for _, kind := range []part.Kind{part.Question, part.Decision, part.Requirement, part.Risk} {
 		open, name := app.board.In("").Waiting(kind), kind.String()+"s"
 		if open == 0 {
-			say("√ "+name+": all settled", theme.Text)
+			say("✓ "+name+": all settled", theme.Text)
 			continue
 		}
 		say(name+": "+counted(open, lower(kind))+" open", theme.kind(kind))
@@ -203,7 +203,7 @@ func (page *readyPage) addWriting() {
 	case there != written.Sum:
 		say("The file was changed by someone else since it was written on "+written.When.Local().Format("2 Jan 15:04")+".", theme.Risk)
 	case current:
-		say("√ Written on "+written.When.Local().Format("2 Jan 15:04")+", and nothing has changed since.", theme.Requirement)
+		say("✓ Written on "+written.When.Local().Format("2 Jan 15:04")+", and nothing has changed since.", theme.Requirement)
 	default:
 		say("Written on "+written.When.Local().Format("2 Jan 15:04")+". The spec has changed since.", theme.Note)
 	}
@@ -281,7 +281,7 @@ func (app *app) putSpec(replace bool) {
 func (page *readyPage) addLog() {
 	app, theme := page.app, page.app.palette
 	entries := app.board.Log()
-	page.cards.AddChild(app.wrapped(app.large.Kit(), "Decisions", theme.Strong, &page.width))
+	page.cards.AddChild(app.wrapped(app.large, "Decisions", theme.Strong, &page.width))
 	if len(entries) == 0 {
 		page.cards.AddChild(app.wrapped(app.kit, "None made yet. Every decision you accept, change or rule out is listed here, and every question you answer.", theme.Dim, &page.width))
 		return

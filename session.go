@@ -125,11 +125,25 @@ func (page *sessionPage) poll() {
 }
 
 func (page *sessionPage) say(text string, ink color.Color) {
-	page.content.AddChild(page.app.wrapped(page.app.kit, text, ink, &page.inside))
+	kit := page.app.kit
+	if ink == page.app.palette.Strong {
+		kit = page.app.strong // a name
+	}
+	page.content.AddChild(page.app.wrapped(kit, text, ink, &page.inside))
 }
 
 func (page *sessionPage) large(text string) {
-	page.content.AddChild(page.app.wrapped(page.app.large.Kit(), text, page.app.palette.Strong, &page.inside))
+	page.content.AddChild(page.app.wrapped(page.app.large, text, page.app.palette.Strong, &page.inside))
+}
+
+// lead says who speaks: the agent, or that something may go wrong.
+func (page *sessionPage) lead(text string, warns bool) {
+	app := page.app
+	shown, ink := markClaude, app.palette.Agent
+	if warns {
+		shown, ink = markWarning, app.palette.Risk
+	}
+	page.content.AddChild(app.ends(app.icon(shown, ink), app.wrapped(app.strong, text, ink, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
 }
 
 // offers puts what can be done under what is read, the first the plain way
@@ -170,8 +184,10 @@ func (page *sessionPage) write(about string, hint string, buttons ...widget.Pref
 		delete(page.drafts, about)
 		app.focusSoon(page.editor)
 	}
-	page.foot.AddChild(page.editor)
-	page.offers(page.foot, append([]widget.PreferredSizeLocateableWidget{page.other("Send", "Enter. Shift+Enter adds a line", page.submit)}, buttons...)...)
+	page.foot.AddChild(app.writing(page.editor, page.submit, 0))
+	if len(buttons) > 0 {
+		page.offers(page.foot, buttons...)
+	}
 }
 
 func (page *sessionPage) rebuild() {
@@ -185,12 +201,12 @@ func (page *sessionPage) rebuild() {
 	page.beside.rebuild()
 	page.progress = nil
 	answer := app.answer(page.current)
-	label := "‹ Back"
+	label := "← Back"
 	if answer != nil {
 		if count := app.needYou(answer.Job()); count > 0 {
-			label = fmt.Sprintf("‹ Back · %d need you", count)
+			label = fmt.Sprintf("← Back · %d need you", count)
 			if count == 1 {
-				label = "‹ Back · 1 needs you"
+				label = "← Back · 1 needs you"
 			}
 		}
 	}
@@ -259,7 +275,7 @@ func (page *sessionPage) makeWaiting(answer *question.Answer, stands stage) {
 	} else {
 		page.large(app.board.Find(answer.Job()).Title)
 	}
-	holder := app.wrapped(app.kit, app.sessionProgress(answer), theme.Accent, &page.inside)
+	holder := app.wrapped(app.kit, app.sessionProgress(answer), theme.Agent, &page.inside)
 	page.progress, _ = holder.Children()[0].(*widget.Text)
 	page.content.AddChild(holder)
 	if made := app.build(answer.Job()); stands == atWork && made != nil {
@@ -288,7 +304,7 @@ func (page *sessionPage) runsWith(answer *question.Answer, stands stage) []widge
 		working := app.at(answer.Job())
 		under := working.build
 		runs = working.runs
-		made = append(made, app.menuButton("Mode: "+modeName(under.Mode)+" ▼", "How much Claude does without asking. Changes at once", func() []menu.Item { return app.modeItems(under) }))
+		made = append(made, app.smallMenu("Mode: "+modeName(under.Mode)+" ▼", "How much Claude does without asking. Changes at once", func() []menu.Item { return app.modeItems(under) }))
 	} else {
 		if asking := app.askingOf(answer, stands); asking != nil {
 			runs = asking.runs
@@ -310,7 +326,7 @@ func (page *sessionPage) readsWith(runs agent.Running) []widget.PreferredSizeLoc
 	if app.demo {
 		return nil
 	}
-	made := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton("Mode: only reads", "It can't change anything while it does this", nil)}
+	made := []widget.PreferredSizeLocateableWidget{app.small.FlatButton("Mode: only reads", "It can't change anything while it does this", nil)}
 	if runs.Model == "" {
 		return made
 	}
@@ -322,11 +338,11 @@ func (page *sessionPage) readsWith(runs agent.Running) []widget.PreferredSizeLoc
 }
 
 func (app *app) modelButton(model string) *widget.Button {
-	return app.menuButton("Model: "+model+" ▼", "Another counts from the next thing asked", app.modelItems)
+	return app.smallMenu("Model: "+model+" ▼", "Another counts from the next thing asked", app.modelItems)
 }
 
 func (app *app) effortButton(effort string) *widget.Button {
-	return app.menuButton("Effort: "+effort+" ▼", "How much it thinks. Another counts from the next thing asked", app.effortItems)
+	return app.smallMenu("Effort: "+effort+" ▼", "How much it thinks. Another counts from the next thing asked", app.effortItems)
 }
 
 // willRunWith is the mode, the model and the effort of what is asked next.
@@ -343,7 +359,7 @@ func (app *app) willRunWith() []widget.PreferredSizeLocateableWidget {
 		effort = "its default"
 	}
 	return []widget.PreferredSizeLocateableWidget{
-		app.menuButton("Mode: "+modeName(app.mode())+" ▼", "How much Claude does without asking, once you have it do something", func() []menu.Item { return app.modeItems(nil) }),
+		app.smallMenu("Mode: "+modeName(app.mode())+" ▼", "How much Claude does without asking, once you have it do something", func() []menu.Item { return app.modeItems(nil) }),
 		app.modelButton(model), app.effortButton(effort),
 	}
 }
@@ -372,7 +388,7 @@ func (app *app) effortItems() []menu.Item {
 func (app *app) chooseItems(all []string, name func(string) string, chosen string, use func(string)) []menu.Item {
 	item := func(value string, label string) menu.Item {
 		if value == chosen {
-			label = "√ " + label
+			label = "✓ " + label
 		}
 		return menu.Item{Name: label, Run: func() {
 			use(value)
@@ -457,9 +473,9 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 // it is in its menu.
 func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer *question.Answer, section *question.Section, path []int) {
 	app, theme := page.app, page.app.palette
-	box := app.column(6, app.kit.Insets(0, 0, 4, 6))
+	box := app.column(8, app.kit.Insets(0, 0, 4, 8))
 	if section.Title != "" {
-		box.AddChild(app.wrapped(app.kit, section.Title, theme.Strong, inside))
+		box.AddChild(app.wrapped(app.strong, section.Title, theme.Strong, inside))
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
 	key := sectionTopic(answer.ID, path)
@@ -532,7 +548,7 @@ type posed struct {
 
 func (page *sessionPage) makeAsking(asks posed) {
 	app, theme, shown := page.app, page.app.palette, asks.shown
-	page.say(asks.lead, theme.kind(shown.Kind))
+	page.lead(asks.lead, shown.Kind == part.Risk)
 	page.large(shown.Title)
 	if shown.Body != "" {
 		page.say(shown.Body, theme.Text)
@@ -548,7 +564,7 @@ func (page *sessionPage) makeAsking(asks posed) {
 	}
 	app.addWaiting(page.content, partTopic(shown.ID), &page.inside)
 	if aside := app.asides[shown.ID]; aside != nil {
-		page.say(app.asideProgress(aside), theme.Accent)
+		page.say(app.asideProgress(aside), theme.Agent)
 		page.offers(page.content, page.other("Stop", "Nothing is changed", func() { app.cancelAside(shown.ID) }))
 		return
 	}
@@ -742,7 +758,7 @@ func (page *sessionPage) makePlan(answer *question.Answer) {
 				page.say("It begins from your app as it is, without what isn't kept yet: "+strings.Join(others, ", ")+". If it builds on that, keep that first.", theme.Dim)
 			}
 		}
-		buttons = append(buttons, app.menuButton("Mode: "+modeName(app.mode())+" ▼", "How much Claude does without asking. It never decides for you, whatever the mode", func() []menu.Item { return app.modeItems(nil) }))
+		buttons = append(buttons, app.smallMenu("Mode: "+modeName(app.mode())+" ▼", "How much Claude does without asking. It never decides for you, whatever the mode", func() []menu.Item { return app.modeItems(nil) }))
 	}
 	if len(buttons) > 0 {
 		page.offers(page.foot, buttons...)
@@ -776,7 +792,7 @@ func (page *sessionPage) makeAsked(asked *waiting) string {
 	if count := len(asked.questions.List); count > 1 {
 		lead += fmt.Sprintf("  ·  %d of %d", place+1, count)
 	}
-	page.say(lead, theme.Question)
+	page.lead(lead, false)
 	page.large(shown.Text)
 	var choices []widget.PreferredSizeLocateableWidget
 	for _, option := range shown.Options {
@@ -789,7 +805,7 @@ func (page *sessionPage) makeAsked(asked *waiting) string {
 		default:
 			label, make := option.Label, page.other
 			if asked.picked[option.Label] {
-				label, make = "√ "+label, page.main
+				label, make = "✓ "+label, page.main
 			}
 			choices = append(choices, make(label, "", func() {
 				asked.picked[option.Label] = !asked.picked[option.Label]
@@ -808,7 +824,7 @@ func (page *sessionPage) makeAsked(asked *waiting) string {
 
 func (page *sessionPage) makePermission(asked *waiting) {
 	app, theme, permission := page.app, page.app.palette, asked.permission
-	page.say("Claude asks to do this", theme.Note)
+	page.lead("Claude asks to do this", false)
 	page.large(cut(permission.Short, 160))
 	detail, whole := spaced(permission.Detail), true
 	if lines := strings.Split(detail, "\n"); len(lines) > detailLines {
@@ -817,7 +833,7 @@ func (page *sessionPage) makePermission(asked *waiting) {
 	face := app.kit.MonoFace()
 	box := app.column(0, app.kit.InsetsSimple(12))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, nil, int(8*scale), 0)
+		return widgets.RoundedImage(theme.Raised, nil, int(pieceRadius*scale), 0)
 	})
 	box.AddChild(app.hold(widget.NewText(widget.TextOpts.Text(detail, face, theme.Text)), face, &slot{}))
 	page.content.AddChild(box)
@@ -867,7 +883,7 @@ func (page *sessionPage) makeResult(answer *question.Answer, stands stage) {
 	case stopped:
 		title += ": stopped before it was done"
 	case keptIt:
-		title = "√ " + title
+		title = "✓ " + title
 	}
 	page.large(title)
 	if last := made.LastSaid(); last != "" {
@@ -918,7 +934,7 @@ func (page *sessionPage) sayChecked(made *build.Build, changes int) {
 	case app.failure != "" && app.failedIn == part.Review(made.Iteration):
 		page.say("It wasn't checked for decisions made without you: "+app.failure, theme.Risk)
 	case app.checked(made):
-		page.say("√ Checked against what you decided", theme.Requirement)
+		page.say("✓ Checked against what you decided", theme.Requirement)
 	default:
 		page.say("Not checked for decisions made without you, as it is now. More ▼ has the check.", theme.Risk)
 	}
@@ -927,12 +943,12 @@ func (page *sessionPage) sayChecked(made *build.Build, changes int) {
 // keptText says where work is.
 func (app *app) keptText(made *build.Build) string {
 	if made.Tree == "" {
-		return "√ Committed in your app's folder"
+		return "✓ Committed in your app's folder"
 	}
 	if made.Into == "" {
-		return "√ Merged into your app"
+		return "✓ Merged into your app"
 	}
-	return "√ Merged into " + made.Into
+	return "✓ Merged into " + made.Into
 }
 
 // submit takes what was written, for whatever is on show.

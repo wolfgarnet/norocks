@@ -19,6 +19,11 @@ type colours struct {
 	Note        color.Color
 	Iteration   color.Color
 	Step        color.Color
+	// Agent is the agent's colour, as Accent is the user's; Waits is on what
+	// waits for the user, and Done on what is finished.
+	Agent color.Color
+	Waits color.Color
+	Done  color.Color
 	// OnKind is text on a kind's colour.
 	OnKind color.Color
 }
@@ -55,6 +60,7 @@ var daylight = func() colours {
 	theme.Button = hex(0xe6e0f5)
 	theme.ButtonHover = hex(0xd9d0ef)
 	theme.ButtonPressed = hex(0xcbbfe8)
+	theme.Agent, theme.Waits, theme.Done = theme.Iteration, theme.Note, theme.Requirement
 	return theme
 }()
 
@@ -76,6 +82,7 @@ var evening = func() colours {
 	theme.Button = hex(0x352c58)
 	theme.ButtonHover = hex(0x43386d)
 	theme.ButtonPressed = hex(0x514582)
+	theme.Agent, theme.Waits, theme.Done = theme.Iteration, theme.Note, theme.Requirement
 	return theme
 }()
 

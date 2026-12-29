@@ -38,8 +38,8 @@ type templatesPage struct {
 func newTemplatesPage(app *app) *templatesPage {
 	page := &templatesPage{app: app, names: map[string]*widget.Button{}}
 	kit := app.kit
-	page.list = app.column(6, kit.Insets(16, 8, 14, 16))
-	page.fields = app.column(8, kit.Insets(12, 24, 14, 20))
+	page.list = app.column(8, kit.Insets(20, 8, 12, 20))
+	page.fields = app.column(8, kit.Insets(12, 20, 12, 20))
 	fill := func(content *widget.Container) *widget.Container {
 		holder := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 			widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
@@ -159,7 +159,7 @@ func (page *templatesPage) rebuild() {
 		app.window.Notices.Notify(counted(list.Restore(), "question") + " brought back")
 	}))))
 
-	page.fields.AddChild(app.wrapped(app.large.Kit(), "Your questions", theme.Strong, &page.width))
+	page.fields.AddChild(app.wrapped(app.large, "Your questions", theme.Strong, &page.width))
 	if shown := list.Find(page.picked); shown != nil {
 		page.makeFields(shown)
 	} else {
@@ -183,7 +183,7 @@ func (page *templatesPage) makeFields(shown *question.Template) {
 	toggle := func(label string, tip string, on bool, change func()) widget.PreferredSizeLocateableWidget {
 		fill, ink := theme.Button, theme.Text
 		if on {
-			label, fill, ink = "√ "+label, theme.Accent, theme.OnKind
+			label, fill, ink = "✓ "+label, theme.Accent, theme.OnKind
 		}
 		return app.button(label, tip, fill, ink, page.again(change))
 	}

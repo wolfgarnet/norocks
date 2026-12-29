@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	stdimage "image"
 	"strings"
@@ -12,8 +11,6 @@ import (
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
-	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/files"
@@ -32,13 +29,6 @@ import (
 	"github.com/wolfgarnet/productmanager/prompt"
 	"github.com/wolfgarnet/productmanager/question"
 	"github.com/wolfgarnet/productmanager/sample"
-)
-
-// textSize is the window's text before scaling, and largeText how much
-// larger a page's title is.
-const (
-	textSize  = 15
-	largeText = 1.7
 )
 
 // revealTicks is how long after one part of a reply the next shows, at 60
@@ -79,9 +69,17 @@ const (
 // app is the window and the project it shows.
 type app struct {
 	window *pixframe.Window
-	kit    widgets.Kit
-	// large is the kit of titles.
-	large *widgets.Zoom
+	// kits are what is made now is made with: the pages' own, or the
+	// dialogs' while one of those is made.
+	*kits
+	pages   *kits
+	dialogs *kits
+	// sizesPath is where their sizes are kept, "" for nowhere, and turned the
+	// wheel short of a step.
+	sizesPath string
+	turned    float64
+	// drawn are the icons as drawn.
+	drawn map[drawn]*ebiten.Image
 	// palette is the colours theme reads: overwriting it switches the
 	// window's.
 	palette *colours
@@ -203,7 +201,9 @@ type options struct {
 	settingsPath string
 	// questionsPath is the file of the user's questions; "" keeps none.
 	questionsPath string
-	demo          bool
+	// sizesPath is the file of the sizes the user has it in; "" keeps none.
+	sizesPath string
+	demo      bool
 }
 
 // newApp builds the window, on the project last changed.
@@ -225,28 +225,25 @@ func newApp(given options) (*app, error) {
 	result.theme = look.Live(result.palette)
 	scale := given.scale
 
-	source, err := text.NewGoTextFaceSource(bytes.NewReader(goregular.TTF))
-	if err != nil {
-		return nil, fmt.Errorf("reading the window's font: %w", err)
-	}
-	scaling := widgets.NewScaling(scale, func(at float64) (text.Face, text.Face) {
-		return &text.GoTextFace{Source: source, Size: textSize * at}, nil
-	})
 	chrome := result.theme.Chrome()
-	result.kit = widgets.Kit{Theme: chrome, Scale: scale, Scaling: scaling, Clipboard: given.clipboard}
-	result.large = widgets.NewZoom(result.kit)
-	result.large.Set(largeText)
-	result.window = &pixframe.Window{Theme: chrome, Face: result.kit.TextFace(), Scale: scale}
-	result.window.Follow(scaling)
+	chromeKit, heavy, err := lettered(widgets.Kit{Theme: chrome, Scale: scale, Clipboard: given.clipboard})
+	if err != nil {
+		return nil, err
+	}
+	result.pages, result.dialogs = newKits(chromeKit, heavy), newKits(chromeKit, heavy)
+	result.kits, result.drawn = result.pages, map[drawn]*ebiten.Image{}
+	result.window = &pixframe.Window{Theme: chrome, Face: chromeKit.TextFace(), Scale: scale}
+	result.window.Follow(chromeKit.Scaling)
+	result.loadSizes(given.sizesPath)
 	result.window.Effect = func() look.Effect { return result.palette.Effect }
 	result.window.Unsaved = result.unsaved
 
-	result.status = status.New(result.kit)
+	result.status = status.New(chromeKit)
 	result.status.Notices = &result.window.Notices
-	result.popup = menu.NewPopup(result.kit)
-	result.forms = form.New(result.kit)
-	result.help = help.New(result.kit, keySections)
-	result.menus = menu.New(result.kit, nil)
+	result.popup = menu.NewPopup(chromeKit)
+	result.forms = form.New(result.dialogs.kit)
+	result.help = help.New(result.dialogs.kit, keySections)
+	result.menus = menu.New(chromeKit, nil)
 
 	result.strip = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, nil),
@@ -272,7 +269,7 @@ func newApp(given options) (*app, error) {
 	result.keeping = newKeepPage(result)
 	result.box, result.reader = &askBox{app: result}, &reader{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
-	result.picker = files.New(result.kit)
+	result.picker = files.New(result.dialogs.kit)
 	result.specify = newSpecifyPage(result)
 	result.window.UI = &ebitenui.UI{Container: result.root}
 
@@ -598,6 +595,7 @@ func (app *app) sendDemo(scope string) {
 // poll runs every tick: parts arrive, an editor gets its keys, and one
 // pressed outside gives them back.
 func (app *app) poll() {
+	app.pollZoom()
 	app.pollAgent()
 	if app.hidden > 0 {
 		if app.wait++; app.wait >= revealTicks {
@@ -723,7 +721,7 @@ func (app *app) escape() bool {
 // makeStrip is the project's steps, the one shown lit.
 func (app *app) makeStrip() *widget.Container {
 	theme := app.palette
-	row := app.column(0, app.kit.Insets(16, 16, 8, 8))
+	row := app.column(0, app.kit.Insets(20, 20, 8, 8))
 	row.SetBackgroundImage(image.NewNineSliceColor(theme.HeaderBackground))
 	var steps []widget.PreferredSizeLocateableWidget
 	step := func(label string, tip string, lit bool, run func()) {
@@ -733,14 +731,14 @@ func (app *app) makeStrip() *widget.Container {
 		}
 		steps = append(steps, app.button(label, tip, fill, ink, run))
 	}
-	back := "‹ Home"
+	back := "← Home"
 	if app.inSession() {
-		back = "‹ " + brief(app.answer(app.session.current).Title, 60)
+		back = "← " + brief(app.answer(app.session.current).Title, 60)
 	}
 	steps = append(steps, app.kit.FlatButton(back, "Escape", app.back))
 	if app.root != nil {
 		// Told how wide it will be, it is as tall at once as it will be.
-		app.stripWidth.width = max(0, app.root.GetWidget().Rect.Dx()-int(32*app.kit.Factor()))
+		app.stripWidth.width = max(0, app.root.GetWidget().Rect.Dx()-int(40*app.kit.Factor()))
 	}
 	switch app.page {
 	case onCode, onQuestions, onTemplates, onSettings:
@@ -760,17 +758,17 @@ func (app *app) makeStrip() *widget.Container {
 	begun := app.project.Begun
 	describe, specify := "Describe", "Specify"
 	if begun {
-		describe = "√ Describe"
+		describe = "✓ Describe"
 	}
 	if app.board.In("").Ready() && app.settling() {
-		specify = "√ Specify"
+		specify = "✓ Specify"
 	}
 	step(describe, "What the app is, in your words", app.page == onDescribe, func() { app.show(onDescribe) })
 	arrow()
 	step(specify, "The reply in parts, and the spec that grows from them", app.page == onSpecify && app.specify.scope == "", func() { app.showScope("") })
 	ready := "Ready"
 	if app.specWritten() {
-		ready = "√ Ready"
+		ready = "✓ Ready"
 	}
 	arrow()
 	step(ready, "What is still open, the spec in the repository, and every decision made (Ctrl+5)", app.page == onReady, func() { app.show(onReady) })
@@ -782,7 +780,7 @@ func (app *app) makeStrip() *widget.Container {
 	}
 	name := "Iterations"
 	if planned {
-		name = "√ Iterations"
+		name = "✓ Iterations"
 	}
 	step(name, "What is built, and in which order, each planned before it is built (Ctrl+6)", app.page == onSpecify && scope == part.Listed, func() { app.showScope(part.Listed) })
 	if len(app.working) > 0 && app.page != onBuild {

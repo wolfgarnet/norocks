@@ -46,7 +46,7 @@ func TestDocumentsArePickedForAQuestion(t *testing.T) {
 	assert.NotContains(t, pickedNames(app), "docs/barn.md")
 	assert.True(t, app.box.editor.IsFocused(), "still writing")
 
-	press(t, app, app.box.beside, "√ docs/weather.md · picked")
+	press(t, app, app.box.beside, "✓ docs/weather.md · picked")
 	app.box.editor.SetText("The tractor fails in frost and rain, again")
 	for range 3 * pickTicks {
 		tick(t, app, 1280, 820)
@@ -62,7 +62,7 @@ func TestDocumentsArePickedForAQuestion(t *testing.T) {
 	assert.Contains(t, app.wentAlong(app.project.Answers[len(app.project.Answers)-1]), "docs/prices.md")
 
 	app.askQuestion(app.questions.Find("explain-error"))
-	press(t, app, app.box.beside, "√ Picks documents for me")
+	press(t, app, app.box.beside, "✓ Picks documents for me")
 	app.box.editor.SetText("The tractor fails in frost and rain")
 	for range 3 * pickTicks {
 		tick(t, app, 1280, 820)

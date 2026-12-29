@@ -81,7 +81,7 @@ func (page *specifyPage) makeHeading() {
 	if page.scope == "" {
 		return
 	}
-	page.heading.AddChild(app.wrapped(app.large.Kit(), app.board.ScopeName(page.scope), theme.Strong, &page.bar))
+	page.heading.AddChild(app.wrapped(app.large, app.board.ScopeName(page.scope), theme.Strong, &page.bar))
 	if page.scope == part.Listed {
 		return
 	}
@@ -90,22 +90,22 @@ func (page *specifyPage) makeHeading() {
 		return
 	}
 	if app.board.Planned(page.scope) {
-		page.heading.AddChild(app.wrapped(app.kit, "√ The plan is settled: it can be built.", theme.Requirement, &page.bar))
+		page.heading.AddChild(app.wrapped(app.kit, "✓ The plan is settled: it can be built.", theme.Requirement, &page.bar))
 	}
 	var buttons []widget.PreferredSizeLocateableWidget
 	if app.board.Planned(page.scope) || app.build(page.scope) != nil {
 		buttons = append(buttons, app.button(app.buildLabel(page.scope), "Ctrl+7", theme.Accent, theme.OnKind, func() { app.showBuild(page.scope) }))
 	}
-	page.heading.AddChild(app.flow(&page.bar, append(buttons, app.kit.FlatButton("◄ All iterations", "Ctrl+6", func() { app.showScope(part.Listed) }))...))
+	page.heading.AddChild(app.flow(&page.bar, append(buttons, app.kit.FlatButton("← All iterations", "Ctrl+6", func() { app.showScope(part.Listed) }))...))
 }
 
 // makeBeginning is what an empty scope shows: what comes here, and the
 // button that asks for it.
 func (page *specifyPage) makeBeginning() *widget.Container {
 	app, theme := page.app, page.app.palette
-	box := app.column(8, app.kit.InsetsSimple(16))
+	box := app.column(8, app.kit.InsetsSimple(20))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Raised, theme.Iteration, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Raised, theme.Iteration, int(cardRadius*scale), int(5*scale))
 	})
 	say := func(text string, ink color.Color) { box.AddChild(app.wrapped(app.kit, text, ink, &page.inside)) }
 	ask := func(label string) {
@@ -141,7 +141,7 @@ func (app *app) planLabel(id string) string {
 	case len(plan.Parts) == 0:
 		return "Plan it…"
 	case app.board.Planned(id):
-		return "√ Its plan"
+		return "✓ Its plan"
 	case open > 0:
 		return "Its plan · " + counted(open, "part") + " open"
 	}

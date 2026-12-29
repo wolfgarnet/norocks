@@ -11,6 +11,19 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 )
 
+// longWords is from where what the user wrote is long: so much in a strong
+// colour is hard to read.
+const longWords = 280
+
+// yours is the colour of something the user said, and of its letters.
+func (app *app) yours(value string) (color.Color, color.Color) {
+	theme := app.palette
+	if len([]rune(value)) >= longWords {
+		return mix(theme.Accent, theme.Background, 0.16), theme.Text
+	}
+	return theme.Accent, theme.OnKind
+}
+
 // bubble adds a message, only as wide as it needs: the user's at the right,
 // the agent's at the left.
 func (app *app) bubble(onto *widget.Container, room float64, value string, fill color.Color, ink color.Color, mine bool) {
@@ -25,9 +38,9 @@ func (app *app) bubble(onto *widget.Container, room float64, value string, fill 
 	rest := max(0, (room-width)/factor)
 
 	inside := &slot{width: int(width - bubbleRoom*factor)}
-	box := app.column(6, app.kit.Insets(bubbleRoom/2, bubbleRoom/2, 8, 8))
+	box := app.column(8, app.kit.Insets(bubbleRoom/2, bubbleRoom/2, 8, 8))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(fill, nil, int(14*scale), 0)
+		return widgets.RoundedImage(fill, nil, int(cardRadius*scale), 0)
 	})
 	if mine {
 		box.AddChild(app.wrapped(app.kit, value, ink, inside))

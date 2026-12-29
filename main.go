@@ -36,6 +36,7 @@ func main() {
 		scale: ebiten.Monitor().DeviceScaleFactor(), clipboard: clip.Open(),
 		store: store, settings: settings, settingsPath: path, demo: *demo,
 		questionsPath: filepath.Join(filepath.Dir(path), "questions.json"),
+		sizesPath:     filepath.Join(filepath.Dir(path), "sizes.json"),
 	})
 	if err != nil {
 		log.Fatal(err)

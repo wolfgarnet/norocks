@@ -54,7 +54,9 @@ func (reader *reader) open(shown read) {
 
 func (reader *reader) close() { reader.shown = nil }
 
-func (reader *reader) build() {
+func (reader *reader) build() { reader.app.inDialog(reader.make) }
+
+func (reader *reader) make() {
 	app, theme, shown := reader.app, reader.app.palette, reader.shown
 	factor := app.kit.Factor()
 	reader.bounds = app.window.Bounds()
@@ -65,7 +67,7 @@ func (reader *reader) build() {
 	}
 	reader.width.width = width - int(2*talkInset*factor)
 	reader.panel = widget.NewContainer(
-		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 10,
+		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 12,
 			widget.GridLayoutOpts.Columns(1),
 			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
 			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(talkInset)),
@@ -73,14 +75,14 @@ func (reader *reader) build() {
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, height)),
 	)
 	app.kit.Background(reader.panel, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Background, theme.Accent, int(12*scale), int(5*scale))
+		return widgets.RoundedImage(theme.Background, theme.Accent, int(cardRadius*scale), int(5*scale))
 	})
-	header := app.column(6, app.kit.InsetsSimple(0))
-	header.AddChild(app.wrapped(app.large.Kit(), shown.title, theme.Strong, &reader.width))
+	header := app.column(8, app.kit.InsetsSimple(0))
+	header.AddChild(app.wrapped(app.large, shown.title, theme.Strong, &reader.width))
 	if shown.lead != "" {
 		header.AddChild(app.wrapped(app.kit, shown.lead, theme.Dim, &reader.width))
 	}
-	body := app.column(6, app.kit.Insets(0, 12, 4, 4))
+	body := app.column(8, app.kit.Insets(0, 12, 4, 4))
 	inside := &slot{width: reader.width.width - int(12*factor)}
 	if shown.markdown {
 		body.AddChild(app.markdown(shown.text, inside)...)

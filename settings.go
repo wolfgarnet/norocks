@@ -62,7 +62,7 @@ type settingsPage struct {
 
 func newSettingsPage(app *app) *settingsPage {
 	page := &settingsPage{app: app, told: map[string]told{}, awaited: map[string]bool{}, answers: make(chan told, 64)}
-	page.cards = app.column(10, app.kit.Insets(48, 40, 20, 24))
+	page.cards = app.column(12, app.kit.Insets(32, 32, 20, 20))
 	page.scroll = app.kit.Scroll(page.cards)
 	var modes []widgets.Choice
 	for _, each := range agent.Modes {
@@ -140,11 +140,11 @@ func (page *settingsPage) changed() {
 
 func (page *settingsPage) box(edge color.Color, title string) *widget.Container {
 	app := page.app
-	made := app.column(8, app.kit.Insets(16, 14, 12, 12))
+	made := app.column(8, app.kit.Insets(20, 12, 12, 12))
 	app.kit.Background(made, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(app.palette.Raised, edge, int(10*scale), int(5*scale))
+		return widgets.RoundedImage(app.palette.Raised, edge, int(cardRadius*scale), int(5*scale))
 	})
-	made.AddChild(app.wrapped(app.kit, title, app.palette.Strong, &page.inside))
+	made.AddChild(app.wrapped(app.strong, title, app.palette.Strong, &page.inside))
 	page.cards.AddChild(made)
 	return made
 }
@@ -153,7 +153,7 @@ func (page *settingsPage) box(edge color.Color, title string) *widget.Container 
 func (page *settingsPage) choice(label string, tip string, chosen bool, run func()) *widget.Button {
 	theme := page.app.palette
 	if chosen {
-		return page.app.button("√ "+label, tip, theme.Accent, theme.OnKind, run)
+		return page.app.button("✓ "+label, tip, theme.Accent, theme.OnKind, run)
 	}
 	return page.app.button(label, tip, theme.Button, theme.Text, run)
 }
@@ -166,7 +166,7 @@ func (page *settingsPage) rebuild() {
 	offset := page.scroll.Offset()
 	page.cards.RemoveChildren()
 	page.cards.AddChild(
-		app.wrapped(app.large.Kit(), "Settings for "+app.project.Name(), theme.Strong, &page.width),
+		app.wrapped(app.large, "Settings for "+app.project.Name(), theme.Strong, &page.width),
 		app.wrapped(app.kit, "They count for this project only, from the next thing the agent is asked. What it is doing now goes on as it began.", theme.Dim, &page.width),
 	)
 	page.addAccount()

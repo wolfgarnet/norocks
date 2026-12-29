@@ -20,8 +20,9 @@ import (
 
 // Sizes before scaling.
 const (
-	pieceRadius = 6
-	flowGap     = 6
+	pieceRadius = 8
+	cardRadius  = 12
+	flowGap     = 8
 )
 
 // slot is a place of one width that wrapped things are made again in, as
@@ -165,15 +166,18 @@ func (app *app) markdown(source string, slot *slot) []widget.PreferredSizeLocate
 	theme := app.palette
 	colour := func(value color.Color) string { return look.Format(value)[:7] }
 	style := markdown.Style{
-		Heading: colour(theme.Strong), Strong: colour(theme.Strong), Emphasis: colour(theme.Accent),
-		Code: colour(theme.Accent), Link: colour(theme.Link), Dim: colour(theme.Dim),
+		Heading: colour(theme.Strong), Strong: colour(theme.Strong), Emphasis: colour(theme.Strong),
+		Code: colour(theme.Agent), Link: colour(theme.Link), Dim: colour(theme.Dim),
 	}
 	var made []widget.PreferredSizeLocateableWidget
 	for _, block := range markdown.Blocks(source) {
-		face, shown := app.kit.TextFace(), block.Source
-		if block.Kind != markdown.TextBlock {
-			face = app.kit.MonoFace()
+		if block.Kind == markdown.TextBlock {
+			made = append(made, app.holdProse(app.newProse(markdown.Render(block.Source, style), inks{
+				heading: colour(theme.Strong), code: colour(theme.Agent), plain: theme.Text,
+			}), slot))
+			continue
 		}
+		face, shown := app.kit.MonoFace(), block.Source
 		if block.Kind == markdown.DiagramBlock {
 			shown = "```\n" + shown + "\n```"
 		}
@@ -194,6 +198,17 @@ func (app *app) hold(label *widget.Text, face *text.Face, slot *slot) *widget.Co
 	return holder
 }
 
+// holdProse wraps prose to the width of what holds it.
+func (app *app) holdProse(shown *prose, slot *slot) *widget.Container {
+	shown.wrap(slot.width)
+	holder := widget.NewContainer(
+		widget.ContainerOpts.Layout(&proseLayout{prose: shown, slot: slot, relayout: app.relayout}),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
+	)
+	holder.AddChild(shown)
+	return holder
+}
+
 // flow lays widgets along, wrapping onto more lines.
 func (app *app) flow(slot *slot, children ...widget.PreferredSizeLocateableWidget) *widget.Container {
 	layout := widgets.NewFlowLayout(int(flowGap*app.kit.Factor()), app.relayout)
@@ -211,13 +226,16 @@ func (app *app) flow(slot *slot, children ...widget.PreferredSizeLocateableWidge
 
 // button is a rounded button in a fill, lighter or darker under the mouse.
 func (app *app) button(label string, tip string, fill color.Color, ink color.Color, run func()) *widget.Button {
-	theme := app.palette
+	theme, face := app.palette, app.kit.TextFace()
+	if fill == color.Color(theme.Accent) {
+		face = app.strong.TextFace() // the way on
+	}
 	make := func(scale float64) *widget.ButtonImage {
 		return widgets.RoundedButtonImage(fill, mix(theme.Text, fill, 0.12), mix(theme.Text, fill, 0.22), nil, int(pieceRadius*scale), 0)
 	}
 	button := widget.NewButton(
-		widget.ButtonOpts.Text(label, app.kit.TextFace(), &widget.ButtonTextColor{Idle: ink, Hover: ink, Pressed: ink, Disabled: theme.Dim}),
-		widget.ButtonOpts.TextPadding(app.kit.Insets(10, 10, 4, 4)),
+		widget.ButtonOpts.Text(label, face, &widget.ButtonTextColor{Idle: ink, Hover: ink, Pressed: ink, Disabled: theme.Dim}),
+		widget.ButtonOpts.TextPadding(app.kit.Insets(12, 12, 4, 4)),
 		widget.ButtonOpts.Image(make(app.kit.Factor())),
 		widget.ButtonOpts.ClickedHandler(func(*widget.ButtonClickedEventArgs) { run() }),
 	)
@@ -232,10 +250,10 @@ func (app *app) button(label string, tip string, fill color.Color, ink color.Col
 func (app *app) pill(label string, fill color.Color, ink color.Color) *widget.Container {
 	pill := widget.NewContainer(widget.ContainerOpts.Layout(app.kit.RowLayout(0,
 		widget.RowLayoutOpts.Direction(widget.DirectionHorizontal),
-		widget.RowLayoutOpts.Padding(app.kit.Insets(8, 8, 2, 2)),
+		widget.RowLayoutOpts.Padding(app.kit.Insets(8, 8, 4, 4)),
 	)))
 	app.kit.Background(pill, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(fill, nil, int(8*scale), 0)
+		return widgets.RoundedImage(fill, nil, int(pieceRadius*scale), 0)
 	})
 	pill.AddChild(widget.NewText(widget.TextOpts.Text(label, app.kit.TextFace(), ink)))
 	return pill
@@ -273,10 +291,10 @@ func (app *app) editorOptions(placeholder string) editor.Options {
 // editor makes an editor that follows the window's scale and gives the
 // window its keys back when something else is pressed.
 func (app *app) editor(options editor.Options) *editor.Editor {
-	made := editor.New(options)
+	kit, made := app.kit, editor.New(options)
 	made.GetWidget().LayoutData = widget.RowLayoutData{Stretch: true}
-	widgets.Keep(app.kit, made, func(target *editor.Editor, scale float64) {
-		target.Rescale(*app.kit.MonoFace(), int(8*scale))
+	widgets.Keep(kit, made, func(target *editor.Editor, scale float64) {
+		target.Rescale(*kit.MonoFace(), int(8*scale))
 	})
 	return made
 }

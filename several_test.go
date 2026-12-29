@@ -65,7 +65,7 @@ func TestTwoThingsAtOnce(t *testing.T) {
 	app, first, second, source, folder := two(t)
 	assert.Equal(t, needsYou, app.stage(first))
 	assert.Equal(t, needsYou, app.stage(second))
-	assert.NotNil(t, buttons(app.session.head)["‹ Back · 1 needs you"], "the other")
+	assert.NotNil(t, buttons(app.session.head)["← Back · 1 needs you"], "the other")
 	assert.NotEqual(t, app.build(first.Job()).Tree, app.build(second.Job()).Tree)
 
 	// An answer reaches the one that asked, and no other.
