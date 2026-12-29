@@ -905,7 +905,8 @@ it would be, or in finished work has become. Beside yes and no they can have the
 difference explained, talk it over, or say what they want instead, in the box or as
 the conclusion of a conversation. The agent is told of the change there
 (`change_waiting_for_their_yes_or_no`). "Discuss…" is beside everything asked.
-Yes and no are in the conversation too, and what Claude suggests saying there is
+Its two buttons name what they do ("Accept change", "Go back to what I decided"),
+never yes or no. They are in the conversation too, and what Claude suggests saying there is
 never a decision, as saying it decides nothing.
 
 **A table** in what Claude writes is drawn in columns, each cell wrapped in its own.

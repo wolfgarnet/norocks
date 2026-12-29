@@ -462,7 +462,7 @@ func TestAChangeToSomethingIsAskedAbout(t *testing.T) {
 	require.Equal(t, deciding, current(app))
 	assert.True(t, shows(app.session.content, "It says now"))
 	assert.True(t, shows(app.session.content, "A window with orange digits"))
-	press(t, app, app.session.foot, "Use it")
+	press(t, app, app.session.foot, "Accept change")
 	assert.Equal(t, "A window with red digits", step.Title)
 	assert.Equal(t, planned, current(app))
 }

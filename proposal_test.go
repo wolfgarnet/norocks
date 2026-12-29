@@ -43,7 +43,7 @@ func TestAChangeIsShownBesideWhatWasDecided(t *testing.T) {
 		tick(t, app, 640, 560)
 	}
 	shown := buttons(app.session.foot)
-	for _, each := range []string{"Good, keep it", "No, as I decided", "Explain the difference", "Discuss…"} {
+	for _, each := range []string{"Accept change", "Go back to what I decided", "Explain the difference", "Discuss…"} {
 		if assert.NotNil(t, shown[each], each) {
 			assert.True(t, shown[each].GetWidget().Rect.In(app.session.foot.GetWidget().Rect), each)
 		}
@@ -81,7 +81,7 @@ func TestSayingWhatIsWantedInsteadOfAChange(t *testing.T) {
 	assert.Len(t, shown.Refused, 1)
 
 	app, shown = changedInWork(t)
-	press(t, app, app.session.foot, "No, as I decided")
+	press(t, app, app.session.foot, "Go back to what I decided")
 	assert.Equal(t, "Leave them out", shown.Outcome)
 	assert.Equal(t, changing, current(app))
 }
@@ -108,7 +108,7 @@ func TestWhatIsAskedCanBeTalkedOver(t *testing.T) {
 }
 
 func TestAChangeIsSettledWhereItIsTalkedOver(t *testing.T) {
-	for label, becomes := range map[string]string{"Good, keep it": "It shows seconds for 10 seconds", "No, as I decided": "Leave them out"} {
+	for label, becomes := range map[string]string{"Accept change": "It shows seconds for 10 seconds", "Go back to what I decided": "Leave them out"} {
 		t.Run(label, func(t *testing.T) {
 			app, shown := changedInWork(t)
 			press(t, app, app.session.foot, "Discuss…")

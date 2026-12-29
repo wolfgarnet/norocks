@@ -789,12 +789,16 @@ func (page *sessionPage) makeProposal(shown *part.Part, stands stage) {
 
 // changeAnswers are what yes and no to a change are called.
 func changeAnswers(shown *part.Part) (string, string) {
-	yes, no := "Use it", "No, as it was"
-	if isReview(shown) {
-		yes = "Good, keep it"
-	}
+	// Each names what it does: a bare yes or no can mean either.
+	yes, no := "Accept change", "Keep it as it was"
 	if shown.Decided() {
-		no = "No, as I decided"
+		no = "Keep what I decided"
+	}
+	if isReview(shown) {
+		no = "Change it back"
+		if shown.Decided() {
+			no = "Go back to what I decided"
+		}
 	}
 	return yes, no
 }
