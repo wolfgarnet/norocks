@@ -299,6 +299,10 @@ can work on.
   stand now, and listed at the right.
 - [x] **Phase 20: Small movements.** What is new comes in, dots beat, and what was settled
   lights up.
+- [ ] **Phase 21: A plan as a picture.** The way to the goal, or a poster of it all.
+  Proposed below, to be approved before it is built.
+- [ ] **Phase 22: Fewer questions, and told when needed.** Proposed below, for after
+  phase 21.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -923,8 +927,141 @@ project with something in it is given another folder, the user says whether it i
 another app, which begins a new project, or the same one in a new place. The
 steps at the top wrap in a narrow window.
 
+### Phase 21, proposed: a plan as a picture
+Not approved yet. When a plan is ready to be agreed on, the user can see it instead of
+reading it: what the goal is, which steps lead there, and what to know. Of four drawn
+for them, the user chose the journey and the poster.
+
+**Seeing it**
+- The plan is text first, as now, with "Show as a picture" beside "Agree and start".
+- The picture takes the place of the text, with three ways to see the plan on top:
+  Journey, Poster, Text. The app remembers which was used last and opens the next plan
+  that way.
+- "Agree and start" and "Discuss…" are the same in all three, and so is what is agreed
+  on. The picture leaves out no step, choice or remark: what it shows in short is whole
+  when pressed.
+- Once the work has begun, the picture is under More. It is of the plan, and does not
+  say how far the work is.
+- The same goes for the plan of an iteration.
+
+**The journey**
+- The goal in large letters, with one line about it. Under it a winding path from
+  "Today" to a flag, with a stop for each step: its icon, number and short name.
+- A stop with something to know has a mark that says so: "1 thing to know".
+- Pressed, a stop shows its step under the path: all of its text, what the user chose
+  for it, what to know, and "Discuss…". The first is shown at the start.
+- Under that: "Goes for all of it", for what belongs to no single step, and "Not part of
+  this".
+- Up to 6 steps are on one path. With more, or in a narrower window, it goes on in rows
+  below; in a very narrow one it runs straight down, with the names beside it.
+
+**The poster**
+- The goal on a banner in the accent colour, with the icons of the first steps on it.
+- A tile for each step: icon, number and short name. Pressed, it shows the same as a stop.
+- Three boxes: "You chose", "Good to know" and "Not part of this". An empty one is left
+  out, and the others share the room.
+
+**What Claude adds to a plan**
+
+| New | For | When it is missing |
+|---|---|---|
+| Goal, at most 8 words | the title | the name of the work |
+| Today, at most 8 words | where the path begins | "Today" alone |
+| Not part of this, up to 5 short points | its box | no box |
+| A short name for each step, 1 to 4 words | stops and tiles | the step's title, cut |
+| An icon for each step, from the app's list | stops and tiles | its number |
+
+- The words follow from the plan. Claude is told to add nothing there that the plan or
+  its meaning doesn't say, and to write for someone who isn't technical.
+- What is not part of the work is something the user agrees to. So it is in the text of
+  the plan too, and goes to Claude with it when the work begins.
+- Which step a choice or a remark belongs to follows from the links there already.
+- **The icons** are drawn by the app in one hand, as its others: about 30, for things
+  such as a picture, a person, moving, a list, a setting, saving, sending, checking,
+  speed, a lock, a message, a screen, a tool and a document. Claude picks by name; one
+  the app doesn't know is as none.
+- **Plans from before** have none of this. They are shown with what is in the last
+  column, and "Have Claude name the steps" asks for the rest. It changes no step.
+- When a plan changes, all of it is written again with it.
+
+**How it feels**
+- The path is drawn once from today to the goal, about a second, and the stops come in
+  along it. Then nothing moves. With movements turned off it is there at once.
+- Light and dark, and zoomed as the other pages are.
+- Left and right go between the steps, Enter agrees only when that button is chosen,
+  and Escape goes back as elsewhere.
+- Only colours, icons and words the app has already: no pictures made by an AI.
+
+**Not in this phase:** the path filling in as Claude works, which needs Claude to say
+when each step is done; saving or sharing the picture; the same for a whole spec.
+
+**To verify when built**
+- Tests: plans of 1, 5, 6, 7 and 15 steps, in a wide, a narrow and a very narrow window,
+  with nothing cut or on top of anything else; long names; a plan with none of the new
+  things; an icon that isn't known; every choice and remark there in all three ways.
+- By the user: "Animation playback", when its choices are made, both ways, light and dark.
+
+### Phase 22, proposed: fewer questions, and told when needed
+Not approved yet. The rule stays: what Claude asks *the user* to decide always
+reaches them. This is only about its asking to be let to look.
+
+**A. What only reads is allowed by the app.** In the modes that ask, the app
+answers yes itself when *every* part of a command is in this list, and all it names
+is inside the folder the work is done in.
+
+| Allowed | For | But not |
+|---|---|---|
+| `cd`, `pwd`, `ls`, `tree` | finding the way | outside the folder |
+| `cat`, `head`, `tail`, `wc`, `cut`, `uniq`, `diff`, `file`, `stat` | reading files | |
+| `grep`, `rg` | searching | `rg --pre`, which runs a program |
+| `find` | finding files | `-exec`, `-ok`, `-delete`, `-fprint` and their like |
+| `sort` | sorting | `-o`, which writes, and `--compress-program` |
+| `sed -n` with only line numbers, patterns and `p` | showing some lines | anything else: `sed` can write and run |
+| `git status`, `log`, `show`, `diff`, `blame`, `ls-files`, `rev-parse` | the history | `--output`, `--ext-diff`, `--textconv`, `-c` |
+| `go version`, `go list`, `go env` | the Go project | `-w`, `-u`, `-toolexec`, `-mod=mod` |
+| `gofmt -l`, `gofmt -d` | how code is laid out | `-w`, `-cpuprofile` |
+
+- **Joined** with `&&`, `||`, `;` or `|`, all of them must be allowed.
+- **Always asked about:** writing to a file with `>` (but `2>&1` and `/dev/null`),
+  a command inside a command, variables, anything the app can't read for certain,
+  and links that lead out of the folder.
+- **Files that tend to hold secrets** (`agent.Unread`) are always asked about, also
+  when a pattern such as `*` or a search of a whole folder would take them in.
+- **Seen afterwards:** the list of what Claude did says "allowed by the app".
+- **Can be turned off** for a project, in Settings. On from the start.
+- A command is read with a library for that (`mvdan.cc/sh`), a new dependency:
+  taking shell commands apart by hand is how such lists are got around.
+
+**B. Tests, for the user to choose.** `go test`, `go vet` and `go build` run code
+Claude just wrote, which can do anything the user can. Off from the start: a second
+setting, "Run the tests without asking".
+
+**C. A notification** on the desktop, when the window isn't in front:
+- Claude asks something, or wants to be let to do something;
+- work has ended, or stopped by a fault;
+- an answer or a plan has come.
+
+It says what it is and the session's name, nothing of what was written, as others may
+see the screen. No sound. One at a time for each session, and it can be turned off in
+Settings. It uses `notify-send` on Linux; other systems later. Showing it belongs in
+pixframe, as any app could want it.
+
+**What it would have done** in "More pictures per game": of 7 times something was
+allowed by hand, the 3 that only read are those A is for. Whether each passes is to be
+tried on the very commands: some use forms of `sed` and patterns that must be shown to
+be safe. B would have taken one with the tests. Left are two files written and one
+script run, which Auto mode or "Accept edits" are for.
+
+**To verify when built:** each line of the table, allowed and refused, as tests; the
+commands from that log; and that no mode asks less than before but by this list.
+
 ## Open questions
-None now.
+Phase 21, with what is proposed: is the plan text the first time, and then as it was last
+seen (yes)? Is it a view of its own in place of the text, rather than a dialog over it
+(in place)? Is what isn't part of the work agreed on with the plan (yes)?
+
+Phase 22: is the list in A right? Should B be there at all, and off from the start?
+Is what C tells of right?
 
 Settled when phase 10 began, as proposed: a new project builds in manual mode;
 a build works in a worktree unless the application's folder is chosen; and
@@ -991,3 +1128,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: a change is shown beside what was decided, and can be talked over
   and settled there. Tables are drawn as tables.
 - 2026-12-29: work that is kept is told from an answer that was read.
+- 2026-12-29: fewer questions and notifications proposed, as phase 22.
+- 2026-12-29: a plan as a picture proposed, as phase 21.
