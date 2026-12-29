@@ -41,6 +41,16 @@ type sessionPage struct {
 	// leftOut are documents of a session's own the user left out, to take
 	// along again.
 	leftOut map[string][]material.Material
+	// historyOf is the session whose history shows from historyFrom on, and
+	// begins is where it ends and what the session has come to begins; nil
+	// for no history.
+	historyOf   string
+	historyFrom int
+	begins      *widget.Container
+	theirs      slot
+	// drawnFor is the room it was last made for: a bubble is as wide as it
+	// needs, so it is made again for another.
+	drawnFor float64
 	// inFolder has the work done in the application's own folder.
 	inFolder bool
 
@@ -69,6 +79,7 @@ func (page *sessionPage) reset() {
 	page.current, page.onWork, page.inFolder, page.writing, page.shown = "", false, false, "", ""
 	page.spec, page.scope, page.later = false, "", nil
 	page.leftOut = nil
+	page.historyOf, page.begins = "", nil
 	clear(page.drafts)
 }
 
@@ -77,13 +88,13 @@ func (page *sessionPage) poll() {
 	if app.page != onSession {
 		return
 	}
-	if page.beside.poll(page.container.GetWidget().Rect) {
+	if page.beside.poll(page.container.GetWidget().Rect) || page.drawnFor != page.room() {
 		app.refresh()
 		return
 	}
 	if page.top > 0 {
 		if page.top--; page.top == 0 {
-			page.scroll.ScrollBy(-toTheEnd)
+			page.toNow()
 		}
 	}
 	if page.spec {
@@ -170,6 +181,7 @@ func (page *sessionPage) rebuild() {
 	}
 	offset := page.scroll.Offset()
 	page.clear()
+	page.begins, page.drawnFor = nil, page.room()
 	page.beside.rebuild()
 	page.progress = nil
 	answer := app.answer(page.current)
@@ -197,6 +209,7 @@ func (page *sessionPage) rebuild() {
 		app.menuButton("More ▼", "Everything else that can be done here", func() []menu.Item { return page.items(answer) })))
 
 	stands, about := app.stage(answer), ""
+	page.addHistory(answer, stands)
 	switch stands {
 	case thinking, atWork, checking:
 		page.makeWaiting(answer, stands)
@@ -241,14 +254,10 @@ func (page *sessionPage) settleScroll(shown string, offset int) {
 // and a way to stop it.
 func (page *sessionPage) makeWaiting(answer *question.Answer, stands stage) {
 	app, theme := page.app, page.app.palette
-	text := shorten(answer.Last().Asked)
-	if stands != thinking {
-		text = app.board.Find(answer.Job()).Title
-	}
-	if len([]rune(text)) < 200 {
-		page.large(text)
+	if stands == thinking {
+		page.addYou(answer.Last().Asked, answer.Last().When)
 	} else {
-		page.say(text, theme.Text)
+		page.large(app.board.Find(answer.Job()).Title)
 	}
 	holder := app.wrapped(app.kit, app.sessionProgress(answer), theme.Accent, &page.inside)
 	page.progress, _ = holder.Children()[0].(*widget.Text)
@@ -389,7 +398,7 @@ func (page *sessionPage) makeFailed(answer *question.Answer) {
 		reason = "It was not answered."
 	}
 	page.say(reason, theme.Text)
-	page.say("You: "+shorten(answer.Last().Asked), theme.Dim)
+	page.addYou(answer.Last().Asked, answer.Last().When)
 	buttons := []widget.PreferredSizeLocateableWidget{page.main("Ask again", "", func() {
 		if !app.busy() {
 			app.runQuestion(answer)
@@ -407,12 +416,9 @@ func (page *sessionPage) makeFailed(answer *question.Answer) {
 
 // makeAnswer is an answer to read, and what is natural to say next.
 func (page *sessionPage) makeAnswer(answer *question.Answer) {
-	app, theme := page.app, page.app.palette
-	index := len(answer.Turns) - 1
-	for index > 0 && answer.Turns[index].Work {
-		index-- // the last words, when the work they led to is gone
-	}
-	page.say("You: "+shorten(answer.Turns[index].Asked), theme.Dim)
+	app := page.app
+	index := answeredTurn(answer)
+	page.addYou(answer.Turns[index].Asked, answer.Turns[index].When)
 	made := 0
 	for place := range answer.Turns[index].Sections {
 		path := []int{index, place}
@@ -420,7 +426,7 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 		if app.board.Find(section.Part) != nil {
 			made++
 		}
-		page.addSection(answer, section, path)
+		page.addSection(page.content, &page.inside, answer, section, path)
 	}
 	var next []widget.PreferredSizeLocateableWidget
 	if job := app.board.Find(answer.Job()); job != nil && !kept(app.build(job.ID)) {
@@ -449,21 +455,21 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 
 // addSection is a matter of an answer as plain text. What can be done with
 // it is in its menu.
-func (page *sessionPage) addSection(answer *question.Answer, section *question.Section, path []int) {
+func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer *question.Answer, section *question.Section, path []int) {
 	app, theme := page.app, page.app.palette
 	box := app.column(6, app.kit.Insets(0, 0, 4, 6))
 	if section.Title != "" {
-		box.AddChild(app.wrapped(app.kit, section.Title, theme.Strong, &page.inside))
+		box.AddChild(app.wrapped(app.kit, section.Title, theme.Strong, inside))
 	}
-	box.AddChild(app.markdown(section.Body, &page.inside)...)
+	box.AddChild(app.markdown(section.Body, inside)...)
 	key := sectionTopic(answer.ID, path)
-	app.addWaiting(box, key, &page.inside)
+	app.addWaiting(box, key, inside)
 	onRightPress(box, func(point stdimage.Point) {
 		app.popup.Open(app.asked.sectionItems(section, key), point, app.root.GetWidget().Rect, false)
 	})
-	page.content.AddChild(box)
+	onto.AddChild(box)
 	for under := range section.Under {
-		page.addSection(answer, &section.Under[under], append(slices.Clone(path), under))
+		page.addSection(onto, inside, answer, &section.Under[under], append(slices.Clone(path), under))
 	}
 }
 

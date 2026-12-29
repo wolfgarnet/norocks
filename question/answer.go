@@ -65,6 +65,9 @@ type Turn struct {
 	// Work says that what came back is something to do, in the plan of the
 	// answer's job.
 	Work bool `json:"work,omitempty"`
+	// Plan is that as it was said, and When it was asked.
+	Plan string    `json:"plan,omitempty"`
+	When time.Time `json:"when,omitzero"`
 }
 
 // Answer is a question asked from a template, and all that followed. It
@@ -154,7 +157,7 @@ func Ask(answers []*Answer, template *Template, input string, now time.Time) *An
 	}
 	return &Answer{
 		ID: idPrefix + strconv.Itoa(last+1), Title: template.Name(), Instructions: template.Instructions,
-		FollowUps: slices.Clone(template.FollowUps), Asked: now, Turns: []Turn{{Asked: strings.TrimSpace(input)}},
+		FollowUps: slices.Clone(template.FollowUps), Asked: now, Turns: []Turn{{Asked: strings.TrimSpace(input), When: now}},
 	}
 }
 

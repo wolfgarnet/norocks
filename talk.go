@@ -13,7 +13,6 @@ import (
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/menu"
@@ -427,38 +426,9 @@ func (talk *talkWindow) said(value string) {
 	talk.bubble(value, talk.app.palette.Accent, talk.app.palette.OnKind, true)
 }
 
-// bubble adds a message, only as wide as it needs: the user's at the right,
-// the agent's at the left.
+// bubble adds a message to the conversation.
 func (talk *talkWindow) bubble(value string, fill color.Color, ink color.Color, mine bool) {
-	app := talk.app
-	factor := app.kit.Factor()
-	room := float64(talk.width.width) - 12*factor
-	widest := 0.0
-	for line := range strings.SplitSeq(value, "\n") {
-		length, _ := text.Measure(line, *app.kit.TextFace(), 0)
-		widest = max(widest, length)
-	}
-	// A little over, as a text wraps when it just fits.
-	width := min(widest+(bubbleRoom+10)*factor, room*bubbleShare)
-	rest := max(0, (room-width)/factor)
-
-	inside := &slot{width: int(width - bubbleRoom*factor)}
-	box := app.column(6, app.kit.Insets(bubbleRoom/2, bubbleRoom/2, 8, 8))
-	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(fill, nil, int(14*scale), 0)
-	})
-	if mine {
-		box.AddChild(app.wrapped(app.kit, value, ink, inside))
-	} else {
-		box.AddChild(app.markdown(value, inside)...)
-	}
-	sides := app.kit.Insets(0, rest, 0, 0)
-	if mine {
-		sides = app.kit.Insets(rest, 0, 0, 0)
-	}
-	holder := app.column(0, sides)
-	holder.AddChild(box)
-	talk.bubbles.AddChild(holder)
+	talk.app.bubble(talk.bubbles, float64(talk.width.width)-12*talk.app.kit.Factor(), value, fill, ink, mine)
 }
 
 // makeFooter is what can be said, and how it can end.

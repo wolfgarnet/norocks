@@ -791,6 +791,13 @@ Asked for before phase 12.
   left out where it was asked for. An agent at work can't be made to forget one;
   a new one goes with the next thing said to it (`build.Build.Given`).
 
+**The whole conversation** is above what a session has come to (`history.go`): what
+the user wrote, the answers, the plans as they were said, and what was said during
+the work. The screen opens on the latest, with a little of the rest over it, and
+keeps its place for one who has scrolled up. The last 40 show at first. What the
+user said is a filled bubble at the right with its time; what the agent said is on
+a light card at the left, under its name in another colour.
+
 **A project's name** is the one the user gave it, or else its folder's. The title
 the agent gives a spec names the spec, and the project only while it has no
 folder. Of two projects on one folder, the list tells the specs' titles too.
@@ -847,3 +854,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: phase 16 built, with three things asked for: agreeing on what is meant,
   an answer going on to work or the spec, and decided work taken into the spec.
 - 2026-12-29: phase 17 built, asked for before the look, which is phase 18 now.
+- 2026-12-29: a session shows all that was said in it.

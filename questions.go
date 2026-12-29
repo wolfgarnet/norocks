@@ -330,7 +330,7 @@ func (app *app) followWith(answer *question.Answer) {
 		always: []string{"All that was asked and answered here"}, tells: true, before: &answer.Goes, not: answer,
 		request: func(text string, choice material.Choice) agent.Request {
 			next := *answer
-			next.Goes, next.Turns = choice, append(slices.Clone(answer.Turns), question.Turn{Asked: text})
+			next.Goes, next.Turns = choice, append(slices.Clone(answer.Turns), question.Turn{Asked: text, When: app.now()})
 			return app.questionRequest(&next)
 		},
 	}}, func(text string, choice material.Choice) {
@@ -344,7 +344,7 @@ func (app *app) followUp(answer *question.Answer, asked string) {
 	if app.answering[answer.ID] != nil || answer.Waiting() {
 		return
 	}
-	answer.Turns = append(answer.Turns, question.Turn{Asked: strings.TrimSpace(asked)})
+	answer.Turns = append(answer.Turns, question.Turn{Asked: strings.TrimSpace(asked), When: app.now()})
 	app.askOrKeep(answer)
 }
 

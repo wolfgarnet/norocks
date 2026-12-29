@@ -24,12 +24,14 @@ main.go      starts the window
 app.go       the window: steps, pages, sending, the reply arriving
 home.go      the Start screen, and the frame of the calm screens
 session.go   the screen of something asked: the one thing it has come to
+history.go   all that was said in a session, above that
 specscreen.go the spec, the iterations and a plan on that screen, a card at a time
 sessions.go  where a session stands, the list of them, its work and check
 asking.go    the agent in the window: rounds, what is asked about a part,
              progress, cancel, failure; undo
 saving.go    saving as the user works; new, open and rename a project
 questions.go questions: asking, follow-ups, the page with every answer
+bubble.go    a message as a bubble, there and in a session
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
 with.go      what goes along with what is written on Start, on its button

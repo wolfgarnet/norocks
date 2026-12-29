@@ -295,6 +295,7 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 	app.board.Replan(job, made.Work)
 	app.board.Understood(job, made.Meaning)
 	turn.Work, answer.Large = true, made.Large
+	turn.Plan = planText(made.Meaning, made.Work)
 	// The plan rests on what came before, so there is no going back past it.
 	app.steps.Clear()
 	if app.session.current == answer.ID {
