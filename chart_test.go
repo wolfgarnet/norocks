@@ -42,8 +42,21 @@ func charts() map[string][]part.FigureRow {
 			{Name: "Drop the oldest", Next: leads("", 4)},
 		},
 		"the same in two cases": {{Name: "Reply?", Next: leads("Yes", 2, "Later", 2, "No", 3)}, {Name: "Note it"}, {Name: "Ask again", Next: leads("", 1)}},
-		"straight":              {{Name: "One", Next: leads("", 2)}, {Name: "Two", Next: leads("", 3)}, {Name: "Three", Next: leads("", 1)}},
-		"over and back":         {{Name: "A?", Next: leads("x", 2, "y", 3, "z", 4)}, {Name: "B", Next: leads("", 4)}, {Name: "C?", Next: leads("again", 1, "on", 4)}, {Name: "D?", Next: leads("again", 1, "on", 5)}, {Name: "E"}},
+		"moving pieces": {
+			{Name: "Something happens in the game", Next: leads("", 2, "", 3)},
+			{Name: "A piece moves or falls", Note: "the app notices itself", Next: leads("", 7)},
+			{Name: "The rules ask for a movement", Next: leads("", 4)},
+			{Name: "Are there pictures for it?", Next: leads("Yes", 5, "No", 6)},
+			{Name: "Play it once", Note: "the game waits until it ends", Next: leads("", 7)},
+			{Name: "Carry on as before", Next: leads("", 7)},
+			{Name: "Is the character down?", Next: leads("Yes", 8, "No", 9)},
+			{Name: "Lie still"},
+			{Name: "Did it just move?", Note: "to a neighbouring square", Next: leads("Yes", 10, "No", 11)},
+			{Name: "Walk", Next: leads("", 11)},
+			{Name: "Stand and move gently"},
+		},
+		"straight":      {{Name: "One", Next: leads("", 2)}, {Name: "Two", Next: leads("", 3)}, {Name: "Three", Next: leads("", 1)}},
+		"over and back": {{Name: "A?", Next: leads("x", 2, "y", 3, "z", 4)}, {Name: "B", Next: leads("", 4)}, {Name: "C?", Next: leads("again", 1, "on", 4)}, {Name: "D?", Next: leads("again", 1, "on", 5)}, {Name: "E"}},
 	}
 	var large []part.FigureRow
 	for index := range 12 {

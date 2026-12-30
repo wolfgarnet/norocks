@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -30,6 +31,9 @@ func answerDrawn(answer *question.Answer, turn int) string {
 
 // drawable is a topic as it is to be drawn; false for one that isn't.
 func (topic topic) drawable() (prompt.Drawable, bool) {
+	if topic.said != nil {
+		return prompt.Drawable{Title: topic.said.Asked, Body: topic.said.Reply}, true
+	}
 	if topic.section != nil {
 		return prompt.Drawable{Title: topic.section.Title, Body: topic.section.Body}, true
 	}
@@ -119,6 +123,10 @@ func (app *app) finishDrawing(name string, drawn *drawing, last agent.Event) {
 			app.undrawn[name] = "It was changed while the chart was made. Ask for it again."
 			continue
 		}
+		if about.said != nil {
+			about.said.Figure = figure
+			continue
+		}
 		if about.section != nil {
 			about.section.Figure = figure
 			continue
@@ -128,6 +136,23 @@ func (app *app) finishDrawing(name string, drawn *drawing, last agent.Event) {
 		}
 	}
 	app.refresh()
+}
+
+// codeBlock is a block of plain code, and strokes what is drawn with characters in one.
+var (
+	codeBlock = regexp.MustCompile("(?ms)^```(?:text|txt|ascii|)[ \\t]*\n(.*?)^```[ \\t]*\n*")
+	strokes   = regexp.MustCompile(`[─-╿▲►▼◄]|\+--|--+>|(?m)^[ \t|]*\|[ \t|]*$`)
+)
+
+// withoutDrawings leaves out what was drawn with characters, for where there
+// is a chart of it, or to know that there should be.
+func withoutDrawings(said string) string {
+	return strings.TrimSpace(codeBlock.ReplaceAllStringFunc(said, func(block string) string {
+		if len(strokes.FindAllString(block, 3)) < 3 {
+			return block
+		}
+		return ""
+	}))
 }
 
 func (app *app) stopDrawing(name string) {

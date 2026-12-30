@@ -1108,7 +1108,9 @@ looks surer than the words beside it. So the rules matter as much as the drawing
 - Up to 8 bars, 8 rows of up to 12 icons, 6 things in order, and 4 things compared.
 - They show where something is asked, in answers, on opened cards, on the cards of the
   spec, with risks and notes in the picture of a plan, and with the new version in a
-  change. Not in the conversations about one card.
+  change. In the conversations about one card or section since 2026-12-30: a reply can have
+  one, and "Show it as a chart" is under the last. A drawing made of characters has it too,
+  and is not shown once there is a chart. A chart that can't be drawn is told of there.
 - When the user changes the words, the figure goes: it was of what they said before.
 - Added after the first try, where a question about two ways of doing something got no
   chart. The user can ask for one: "Show it as a chart" under an answer and in the menu of
@@ -1231,3 +1233,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-30: flow charts, and the skills used listed with what the agent did.
 - 2026-12-30: phase 24 built: the user's skills and `CLAUDE.md` in answers and plans, when chosen.
 - 2026-12-30: a button with more words than fit has them on more lines.
+- 2026-12-30: charts in the conversations too, where one asked for was drawn with characters.

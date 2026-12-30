@@ -48,6 +48,8 @@ type topic struct {
 	part    *part.Part
 	answer  *question.Answer
 	section *question.Section
+	// said is one thing said about it, where that is meant and not all of it.
+	said *part.Exchange
 }
 
 // partTopic and sectionTopic name what a conversation is about. A section's is
@@ -64,6 +66,15 @@ func sectionTopic(answer string, path []int) string {
 
 // topic finds what a key names; false when it is gone.
 func (app *app) topic(key string) (topic, bool) {
+	if whole, place, ok := strings.Cut(key, "#"); ok {
+		about, found := app.topic(whole)
+		count, err := strconv.Atoi(place)
+		if !found || err != nil || count < 1 || count > len(about.thread()) {
+			return topic{}, false
+		}
+		about.said = &about.thread()[count-1]
+		return about, true
+	}
 	if id, ok := strings.CutPrefix(key, "part:"); ok {
 		found := app.board.Find(id)
 		return topic{part: found}, found != nil
@@ -84,6 +95,9 @@ func (app *app) topic(key string) (topic, bool) {
 	section := answer.Section(path...)
 	return topic{answer: answer, section: section}, section != nil
 }
+
+// saidTopic is a key for one thing said in a conversation, by its place.
+func saidTopic(key string, place int) string { return key + "#" + strconv.Itoa(place+1) }
 
 func (topic topic) title() string {
 	if topic.part != nil {
@@ -470,9 +484,9 @@ func (talk *talkWindow) renew() {
 	if len(about.thread()) == 0 && run == nil && !failed {
 		talk.bubbles.AddChild(app.wrapped(app.kit, "Ask, object, or think aloud. Nothing said here changes anything until you take a conclusion back.", theme.Dim, &talk.width))
 	}
-	for _, each := range about.thread() {
-		talk.said(each.Asked)
-		talk.bubble(each.Reply, theme.Raised, theme.Text, false)
+	for index := range about.thread() {
+		talk.said(about.thread()[index].Asked)
+		talk.reply(about, index)
 	}
 	switch {
 	case run != nil:
@@ -527,6 +541,26 @@ func changeText(shown *part.Part) string {
 func (talk *talkWindow) said(value string) {
 	fill, ink := talk.app.yours(value)
 	talk.bubble(value, fill, ink, true)
+}
+
+// reply is what the agent said, with its chart, or a way to get one.
+func (talk *talkWindow) reply(about topic, place int) {
+	app, each, key := talk.app, &about.thread()[place], saidTopic(talk.key, place)
+	shown := each.Reply
+	if each.Figure != nil {
+		shown = withoutDrawings(shown)
+	}
+	talk.bubble(shown, app.palette.Raised, app.palette.Text, false)
+	if each.Figure != nil {
+		inside := &slot{width: max(0, talk.width.width-int(12*app.kit.Factor()))}
+		app.comesIn(talk.bubbles, 12, talk.news.came("chart "+key), func(onto *widget.Container) { app.addFigure(onto, each.Figure, nil, inside) })
+		return
+	}
+	app.addDrawing(talk.bubbles, key, &talk.width)
+	last := place == len(about.thread())-1 && app.talks[talk.key] == nil
+	if app.canDraw(key) && (last || withoutDrawings(shown) != shown) {
+		talk.bubbles.AddChild(app.flow(&talk.width, app.small.FlatButton("Show it as a chart", "Claude draws what is quicker to see than to read", func() { app.draw(key, key) })))
+	}
 }
 
 // bubble adds a message to the conversation.
@@ -754,7 +788,7 @@ func (talk *talkWindow) start(said string) bool {
 		if said == "" {
 			talk.drafts[talk.key] = sample.Conclusion(about.title())
 		} else {
-			app.heard(talk.key, said, sample.NoAgent, sample.Suggestions)
+			app.heard(talk.key, said, prompt.Said{Reply: sample.NoAgent, Next: sample.Suggestions})
 		}
 		talk.rebuild()
 		return true
@@ -794,18 +828,21 @@ func (talk *talkWindow) stop() {
 }
 
 // heard adds something said and its reply to a conversation.
-func (app *app) heard(key string, said string, reply string, next []string) {
+func (app *app) heard(key string, said string, reply prompt.Said) {
 	about, ok := app.topic(key)
 	if !ok {
 		return
 	}
-	exchange := part.Exchange{Asked: said, Reply: reply}
+	exchange := part.Exchange{Asked: said, Reply: reply.Reply, Figure: reply.Figure}
 	if about.part != nil {
 		about.part.Thread = append(about.part.Thread[:len(about.part.Thread):len(about.part.Thread)], exchange)
 	} else {
 		about.section.Thread = append(about.section.Thread, exchange)
 	}
-	app.talk.suggestions[key] = next
+	app.talk.suggestions[key] = reply.Next
+	if reply.Spoiled {
+		app.undrawn[saidTopic(key, max(0, len(about.thread())-1))] = "It came with a chart that can't be drawn. Ask for it again below."
+	}
 }
 
 // finishTalk takes the agent's reply in a conversation, on show or not.
@@ -816,21 +853,21 @@ func (app *app) finishTalk(key string, run *asking, last agent.Event) {
 		app.window.Notices.Notify("What you talked about is gone")
 		return
 	}
-	reply, next, err := "", []string(nil), last.Err
+	said, conclusion, err := prompt.Said{}, "", last.Err
 	switch {
 	case err != nil:
 	case run.concludes:
-		reply, err = prompt.ReadConclusion(last)
+		conclusion, err = prompt.ReadConclusion(last)
 	default:
-		reply, next, err = prompt.ReadTalk(last)
+		said, err = prompt.ReadTalk(last)
 	}
 	switch {
 	case err != nil:
 		app.talk.failures[key] = talkFailed{said: run.asked, reason: app.explain(err)}
 	case run.concludes:
-		app.talk.drafts[key] = reply
+		app.talk.drafts[key] = conclusion
 	default:
-		app.heard(key, run.asked, reply, next)
+		app.heard(key, run.asked, said)
 	}
 	if app.talk.key == key {
 		app.talk.scrollWait = scrollTicks

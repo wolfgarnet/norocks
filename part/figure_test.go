@@ -55,6 +55,8 @@ func TestOnlyAnHonestFigureFits(t *testing.T) {
 		"flow":                       {flow, 0, true},
 		"a way that parts":           {Figure{Shape: Chart, Rows: []FigureRow{{Name: "a", Next: []FigureNext{{To: 2, When: "Yes"}, {To: 3, When: "No"}}}, {Name: "b", Next: []FigureNext{{To: 1}}}, {Name: "c"}}}, 0, true},
 		"parted without saying when": {Figure{Shape: Chart, Rows: []FigureRow{{Name: "a", Next: []FigureNext{{To: 2, When: "Yes"}, {To: 3}}}, {Name: "b"}, {Name: "c"}}}, 0, false},
+		"both ways taken":            {Figure{Shape: Chart, Rows: []FigureRow{{Name: "a", Next: []FigureNext{{To: 2}, {To: 3}}}, {Name: "b"}, {Name: "c"}}}, 0, true},
+		"the same way twice":         {Figure{Shape: Chart, Rows: []FigureRow{{Name: "a", Next: []FigureNext{{To: 2}, {To: 2}}}, {Name: "b", Next: []FigureNext{{To: 3}}}, {Name: "c"}}}, 0, false},
 		"a way to nowhere":           {Figure{Shape: Chart, Rows: []FigureRow{{Name: "a", Next: []FigureNext{{To: 4}}}, {Name: "b"}, {Name: "c"}}}, 0, false},
 		"a step never reached":       {Figure{Shape: Chart, Rows: []FigureRow{{Name: "a", Next: []FigureNext{{To: 2}}}, {Name: "b"}, {Name: "c"}}}, 0, false},
 		"a way to itself":            {Figure{Shape: Chart, Rows: []FigureRow{{Name: "a", Next: []FigureNext{{To: 1}}}, {Name: "b"}, {Name: "c"}}}, 0, false},

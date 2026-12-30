@@ -110,6 +110,8 @@ func (state *State) UnmarshalText(text []byte) error {
 type Exchange struct {
 	Asked string `json:"asked"`
 	Reply string `json:"reply"`
+	// Figure shows what the reply says; nil for none.
+	Figure *Figure `json:"figure,omitempty"`
 }
 
 // Part is one piece of an agent's reply.

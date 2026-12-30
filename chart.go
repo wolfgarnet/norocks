@@ -98,7 +98,7 @@ func (app *app) chartFigure(shown *part.Figure, within *slot) *chart {
 		ways := app.bare(strings.Join(shown.Ways(each), "\n"), theme.Dim, false)
 		made.AddChild(ways)
 		layout.names, layout.notes, layout.ways = append(layout.names, name), append(layout.notes, note), append(layout.ways, ways)
-		layout.asks, layout.ends = append(layout.asks, len(each.Next) > 1), append(layout.ends, len(each.Next) == 0)
+		layout.asks, layout.ends = append(layout.asks, len(each.Next) > 1 && each.Next[0].When != ""), append(layout.ends, len(each.Next) == 0)
 		layout.steps = append(layout.steps, &chartItem{node: index})
 	}
 	layout.join(shown.Rows, func(when string) *prose {

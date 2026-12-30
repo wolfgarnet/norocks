@@ -17,7 +17,8 @@ type FigureNext struct {
 }
 
 // chart says the rows are a flow chart that can be followed: all of it is
-// reached from the first, and where the ways part, each says when it is taken.
+// reached from the first, and where the ways part, each says when it is taken, or
+// none does, for all being taken.
 func (figure *Figure) chart() bool {
 	if len(figure.Rows) < 3 || len(figure.Rows) > chartMost {
 		return false
@@ -27,10 +28,12 @@ func (figure *Figure) chart() bool {
 			return false
 		}
 		for place, way := range each.Next {
-			if way.To < 1 || way.To > len(figure.Rows) || way.To == index+1 || len(each.Next) > 1 && way.When == "" {
+			if way.To < 1 || way.To > len(figure.Rows) || way.To == index+1 || (way.When == "") != (each.Next[0].When == "") {
 				return false
 			}
-			if slices.ContainsFunc(each.Next[:place], func(other FigureNext) bool { return other.When == way.When }) {
+			if slices.ContainsFunc(each.Next[:place], func(other FigureNext) bool {
+				return other.To == way.To && way.When == "" || other.When == way.When && way.When != ""
+			}) {
 				return false
 			}
 		}
