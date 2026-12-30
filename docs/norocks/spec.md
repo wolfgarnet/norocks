@@ -1235,7 +1235,7 @@ The rails are in `rail/`, the page in `rails.go`, a session's line in `aim.go`.
   conversation doesn't add to it yet: it says that something belongs elsewhere, as before.
   In the work on an iteration of the spec, which has no session, it is a note in the review.
 - **The file** is `docs/guard-rails.md`, or where the user wants it, but never `CLAUDE.md`.
-- The project's file is version 24.
+- The project's file is version 25: 24 is the one with places in the code, made at the same time.
 - Not tried with the real Claude Code: how well it keeps to a rail is for the user to judge.
 
 #### Phase 26: noticed
