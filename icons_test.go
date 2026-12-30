@@ -10,7 +10,7 @@ import (
 )
 
 func TestEveryIconIsDrawn(t *testing.T) {
-	names := append([]string{iconGoal, iconToday}, part.Icons...)
+	names := append([]string{iconGoal, iconToday, iconAcross, iconDown}, part.Icons...)
 	assert.Len(t, iconLines, len(names))
 	for _, name := range names {
 		made := drawLines(iconLines[name], 32, color.Black)

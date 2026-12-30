@@ -78,6 +78,17 @@ func (app *app) within(job string, entry *build.Entry) bool {
 	})
 }
 
+// skills are those taken up in it, each once.
+func (stint *stint) skills() []string {
+	var used []string
+	for _, each := range stint.deeds {
+		if each.entry != nil && each.entry.Skill != "" && !each.failed && !slices.Contains(used, each.entry.Skill) {
+			used = append(used, each.entry.Skill)
+		}
+	}
+	return used
+}
+
 // shortDeed leaves out the folder it works in, which every command begins with.
 func shortDeed(text string, folder string) string {
 	if folder != "" {
@@ -171,6 +182,9 @@ func (app *app) showDeeds(done *stint) {
 	if over := len(shown) - deedsShown; over > 0 {
 		shown = shown[over:]
 		lead += fmt.Sprintf(". The last %d are shown", deedsShown)
+	}
+	if used := done.skills(); len(used) > 0 {
+		lead += ". Skills used: " + strings.Join(used, ", ")
 	}
 	list := read{title: "What Claude did", lead: lead}
 	var text strings.Builder

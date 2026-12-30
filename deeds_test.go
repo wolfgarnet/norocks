@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/wolfgarnet/productmanager/agent"
 	"github.com/wolfgarnet/productmanager/build"
 	"github.com/wolfgarnet/productmanager/material"
 	"github.com/wolfgarnet/productmanager/part"
@@ -77,6 +78,23 @@ func TestWhatIsDoneIsToldByWhatTheUserAsked(t *testing.T) {
 	assert.Equal(t, "What Claude did", app.reader.shown.title)
 	press(t, app, app.reader.panel, "Close")
 	assert.False(t, app.reader.isOpen())
+}
+
+func TestSkillsAreAmongWhatWasDone(t *testing.T) {
+	app, answer, _ := atItsWork(t)
+	working := app.at(answer.Job())
+	require.NotNil(t, working)
+	for _, id := range []string{"s1", "s2", "s3"} {
+		skill := map[string]string{"s1": "house-style", "s2": "house-style", "s3": "broken"}[id]
+		app.takeStep(working, agent.Step{Did: &agent.Action{ID: id, Short: "Use the skill " + skill, Detail: skill, Skill: skill}})
+		app.takeStep(working, agent.Step{Ended: &agent.Outcome{ID: id, Failed: id == "s3"}})
+	}
+	done := app.lastStint(answer)
+	assert.Len(t, done.deeds, 3)
+	app.showDeeds(done)
+	assert.Contains(t, app.reader.shown.lead, "3 actions, 1 of them failed. Skills used: house-style")
+	assert.NotContains(t, app.reader.shown.lead, "broken")
+	assert.Contains(t, app.reader.shown.text, "Use the skill house-style")
 }
 
 func TestARightPressLeadsToWhatWasDone(t *testing.T) {

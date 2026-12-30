@@ -199,12 +199,14 @@ func (talk *talkWindow) waiting() map[string]string {
 	return conclusions
 }
 
-// addWaiting says on a card that a conclusion about it isn't used yet.
+// addWaiting says on a card that a conclusion about it isn't used yet, or that
+// a chart of it is being made.
 func (app *app) addWaiting(onto *widget.Container, key string, room *slot) {
 	about, ok := app.topic(key)
 	if _, waits := app.talk.drafts[key]; ok && waits && about.stands() {
 		onto.AddChild(app.wrapped(app.kit, "Conclusion waiting: not used yet", app.palette.Requirement, room))
 	}
+	app.addDrawing(onto, key, room)
 }
 
 // forget drops what is kept about topics whose keys begin so.
@@ -254,6 +256,9 @@ func (app *app) starters(key string, kind part.Kind) []menu.Item {
 	for _, each := range question.Starters {
 		items = append(items, menu.Item{Name: each, Run: func() { app.talk.begin(key, each) }})
 	}
+	if app.canDraw(key) {
+		items = append(items, menu.Item{Name: "Show it as a chart", Run: func() { app.draw(key, key) }})
+	}
 	var own []menu.Item
 	for _, each := range app.questions.For(kind) {
 		if each.Input == "" {
@@ -271,7 +276,9 @@ func (app *app) starters(key string, kind part.Kind) []menu.Item {
 func onRightPress(target *widget.Container, run func(point stdimage.Point)) {
 	target.GetWidget().MouseButtonPressedEvent.AddHandler(func(event any) {
 		if pressed, ok := event.(*widget.WidgetMouseButtonPressedEventArgs); ok && pressed.Button == ebiten.MouseButtonRight {
-			run(target.GetWidget().Rect.Min.Add(stdimage.Pt(pressed.OffsetX, pressed.OffsetY)))
+			if point := target.GetWidget().Rect.Min.Add(stdimage.Pt(pressed.OffsetX, pressed.OffsetY)); !figureUnder(target, point) {
+				run(point)
+			}
 		}
 	})
 }

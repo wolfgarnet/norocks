@@ -64,6 +64,9 @@ prose.go     text to read, with bold and code within a line
 table.go     a table in a text, its columns wrapped each by itself
 marks.go     the icons beside text, drawn
 picture.go   a plan as a picture: the journey, the poster, naming its steps
+figure.go    charts and pictograms beside what is said, laid out and drawn
+chart.go     a flow chart: its steps in rows, the ways between them, drawn
+draw.go      having what is said shown as a chart, when the user asks
 trail.go     the path of the journey, laid out and drawn
 icons.go     the icons of steps, drawn
 motion.go    what is new comes in, the dots beat, what was settled lights up

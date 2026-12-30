@@ -302,8 +302,8 @@ can work on.
 - [x] **Phase 21: A plan as a picture.** The way to the goal, or a poster of it all.
 - [ ] **Phase 22: Fewer questions, and told when needed.** Proposed below, for after
   phase 21.
-- [ ] **Phase 23: Figures.** Charts and pictograms with a choice, a risk or an
-  explanation, where they say more than words. Being built, before phase 22.
+- [x] **Phase 23: Figures.** Charts and pictograms with a choice, a risk or an
+  explanation, where they say more than words. Built before phase 22.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -1080,6 +1080,7 @@ looks surer than the words beside it. So the rules matter as much as the drawing
 | **Bars**, with a limit if there is one | how much, next to each other | a risk, a choice, an answer |
 | **Pictograms**: an icon for each of a few things, in rows | how many, and how choices differ in kind | a choice |
 | **How it goes**: up to 6 icons with arrows | what happens, in order | an answer |
+| **A flow chart**: up to 12 steps, with ways that part | what happens when it depends on something | an answer, a risk |
 | **Little, some, much** | what can't be counted, for each choice | a choice |
 | **Where the change is**: bars | how the work is spread, counted by the app | "What changed" |
 
@@ -1094,9 +1095,35 @@ looks surer than the words beside it. So the rules matter as much as the drawing
   the app can't draw is left out, and the words remain. No pictures from Claude.
 - **As a table:** a right click shows the numbers. Colour is never the only difference.
 - It fits a narrow window and both themes, and comes in as other new things do.
-- An answer or plan from before has no figures; they are not asked for afterwards.
+- An answer or plan from before has no figures; the user can ask for them.
 - The icons are those of phase 21.
 - Lines, for how something changes over a range, are left for later, if missed.
+
+**As built** (`figure.go`, `part/figure.go`, `prompt/figure.go`, `build/lines.go`)
+- The rules are the app's to keep, not only told to Claude: `Figure.Fits` leaves out a
+  figure with no source, with an estimate as a number, that draws only some of the choices,
+  or that has too much in it. The reply is good without it.
+- A row names a choice by its number, so what is drawn is the choice's own words.
+- Up to 8 bars, 8 rows of up to 12 icons, 6 things in order, and 4 things compared.
+- They show where something is asked, in answers, on opened cards, on the cards of the
+  spec, with risks and notes in the picture of a plan, and with the new version in a
+  change. Not in the conversations about one card.
+- When the user changes the words, the figure goes: it was of what they said before.
+- Added after the first try, where a question about two ways of doing something got no
+  chart. The user can ask for one: "Show it as a chart" under an answer and in the menu of
+  a right click, and "Compare in a chart" where there is a choice. When none is made, it
+  says why. Asked for in words, Claude gives one too (`draw.go`, `prompt/draw.go`).
+- An answer can compare ways of doing something, which it names itself. Before, only a
+  question or a decision could be compared.
+- **A flow chart** (`chart.go`, `part/flow.go`) shows what happens where it depends on
+  something: a step that asks is pointed at its sides, says "Yes" and "No" on its ways,
+  and a way can lead back. One with a way to nowhere, or a step nothing leads to, is left
+  out. Where it is too narrow it is a list, saying where each step goes on. What only
+  happens in order is still drawn with icons.
+- **Skills** are listed in "What Claude did" by name, and those that went well are named
+  at its top. They are used in the work only: what is asked, planned and talked over runs
+  in safe mode, with none of the user's skills, plugins or `CLAUDE.md`.
+- "What changed" begins with where the change is, by folder, when it is in more than one.
 
 **To verify when built:** each kind with 1 and with the most values, long names, narrow
 and wide; values that are zero, below zero or not numbers; a figure with no source is
@@ -1176,3 +1203,6 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: a plan as a picture proposed, as phase 21.
 - 2026-12-29: phase 21 built.
 - 2026-12-29: the picture of a plan is also there while deciding. Figures proposed, as phase 23.
+- 2026-12-29: phase 23 built, without lines.
+- 2026-12-29: a chart can be asked for, and an answer can compare what it names.
+- 2026-12-30: flow charts, and the skills used listed with what the agent did.

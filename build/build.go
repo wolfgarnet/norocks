@@ -37,6 +37,8 @@ type Entry struct {
 	ID string `json:"id,omitempty"`
 	// Ran is the command, for one that was run.
 	Ran string `json:"ran,omitempty"`
+	// Skill is the skill that was taken up, for one that took one up.
+	Skill string `json:"skill,omitempty"`
 	// Within says the product manager said it while the agent was at it, as
 	// an answer to what it asked, rather than to set it to work.
 	Within bool `json:"within,omitempty"`

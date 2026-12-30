@@ -12,6 +12,8 @@ import (
 
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/widgets"
+
+	"github.com/wolfgarnet/productmanager/part"
 )
 
 // read is something to read over the window.
@@ -21,6 +23,8 @@ type read struct {
 	// text is shown as it is written, or as Markdown.
 	text     string
 	markdown bool
+	// figure is shown over the text; nil for none.
+	figure *part.Figure
 	// lines are shown instead of the text, each to be pressed.
 	lines []line
 	// back is what is shown again when this is closed; nil for nothing.
@@ -132,6 +136,7 @@ func (reader *reader) make() {
 	body := app.column(8, app.kit.Insets(0, 12, 4, 4))
 	reader.body = body
 	inside := &slot{width: reader.width.width - int(12*factor)}
+	app.addFigure(body, shown.figure, nil, inside)
 	if len(shown.lines) > 0 {
 		reader.addLines(body, inside)
 	} else if shown.markdown {

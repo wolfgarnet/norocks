@@ -76,11 +76,16 @@ var iconLines = map[string][][]spot{
 	// The two ends of a plan drawn. The agent isn't told of them.
 	iconGoal:  {{{6, 21.5}, {6, 3}}, {{6, 4}, {19, 4}, {15.5, 8.7}, {19, 13.5}, {6, 13.5}}},
 	iconToday: {ring(12, 12, 3.5, 0, 4)},
+	// The arrows between what happens in order.
+	iconAcross: {{{4, 12}, {19.5, 12}}, {{14, 6.5}, {19.5, 12}, {14, 17.5}}},
+	iconDown:   {{{12, 4}, {12, 19.5}}, {{6.5, 14}, {12, 19.5}, {17.5, 14}}},
 }
 
 const (
-	iconGoal  = "goal"
-	iconToday = "today"
+	iconGoal   = "goal"
+	iconToday  = "today"
+	iconAcross = "across"
+	iconDown   = "down"
 )
 
 // disc is an icon on a round ground with an edge.
@@ -96,7 +101,7 @@ type disc struct {
 func drawDisc(shown disc) *stdimage.NRGBA {
 	made := stdimage.NewNRGBA(stdimage.Rect(0, 0, shown.size, shown.size))
 	middle := float64(shown.size) / 2
-	rim := middle / 11
+	rim := max(1.2, middle/11) // a small one keeps an edge that is seen
 	inside := shown.size * 14 / 25
 	var drawing *stdimage.NRGBA
 	if shown.icon != "" {

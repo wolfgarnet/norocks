@@ -510,5 +510,35 @@ func (app *app) showChanges(made *build.Build) {
 	if made.Tree == "" {
 		lead += " Your own changes in the folder are among them."
 	}
-	app.reader.open(read{title: "What changed", lead: lead, text: spaced(string(text))})
+	app.reader.open(read{title: "What changed", lead: lead, figure: whereChanged(made, changes), text: spaced(string(text))})
+}
+
+// foldersShown is how many folders a change is shown spread over; the rest are
+// one.
+const foldersShown = 5
+
+// whereChanged is how a change is spread, counted by the app; nil when it is
+// all in one place, or can't be counted: the files are listed all the same.
+func whereChanged(made *build.Build, changes []build.Change) *part.Figure {
+	spread, err := made.Lines(changes)
+	if err != nil || len(spread) < 2 {
+		return nil
+	}
+	shown := &part.Figure{Shape: part.Bars, Title: "Where the change is", Unit: "Lines added or taken away", Basis: part.Counted, From: "by this app"}
+	rest := 0
+	for index, each := range spread {
+		if index >= foldersShown && len(spread) > foldersShown+1 {
+			rest += each.Lines
+			continue
+		}
+		name := each.Folder
+		if name == "" {
+			name = "Beside these folders"
+		}
+		shown.Rows = append(shown.Rows, part.FigureRow{Name: name, Value: float64(each.Lines)})
+	}
+	if rest > 0 {
+		shown.Rows = append(shown.Rows, part.FigureRow{Name: counted(len(spread)-foldersShown, "other folder"), Value: float64(rest)})
+	}
+	return shown
 }

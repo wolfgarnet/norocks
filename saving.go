@@ -131,7 +131,8 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.session.reset()
 	clear(app.unseen)
 	app.checkDue = nil
-	app.linkFailure, app.linksSought = "", false
+	app.linkFailure, app.linksSought, app.namingFailure = "", false, ""
+	clear(app.undrawn)
 	app.talk.reset()
 	for key, conclusion := range opened.Conclusions {
 		if _, ok := app.topic(key); ok {

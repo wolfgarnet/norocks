@@ -460,7 +460,7 @@ func (app *app) takeMade(answer *question.Answer, last agent.Event) ([]question.
 			if each.Why != "" {
 				body = strings.TrimSpace(body + "\n\n**Why:** " + each.Why)
 			}
-			sections = append(sections, question.Section{Title: each.Title, Body: body, Part: app.board.Parts[before+index].ID})
+			sections = append(sections, question.Section{Title: each.Title, Body: body, Figure: each.Figure, Part: app.board.Parts[before+index].ID})
 		}
 		return nil
 	})
@@ -860,6 +860,7 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 		box.AddChild(app.wrapped(app.kit, section.Title, colour, inside))
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
+	app.addFigure(box, section.Figure, nil, inside)
 	key := sectionTopic(answer.ID, path)
 	app.addWaiting(box, key, inside)
 	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(app.talkLabel(key, section.Thread), "A conversation about this section alone", func() { app.talk.open(key) })}

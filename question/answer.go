@@ -15,6 +15,8 @@ type Section struct {
 	Title string `json:"title"`
 	// Body is Markdown.
 	Body string `json:"body"`
+	// Figure says some of it as a chart; nil for none.
+	Figure *part.Figure `json:"figure,omitempty"`
 	// Part is the ID of the part made of it in the spec, if one was.
 	Part string `json:"part,omitempty"`
 	// Thread is what was said about it, Earlier what it said before a
@@ -26,14 +28,15 @@ type Section struct {
 
 // Rewrite has the section say what was concluded about it.
 func (section *Section) Rewrite(title string, body string) {
-	section.Earlier = append(section.Earlier, part.Version{Title: section.Title, Body: section.Body})
-	section.Title, section.Body = title, body
+	section.Earlier = append(section.Earlier, part.Version{Title: section.Title, Body: section.Body, Figure: section.Figure})
+	section.Title, section.Body, section.Figure = title, body, nil
 }
 
 // PutBack has it say what it said before.
 func (section *Section) PutBack() {
 	if count := len(section.Earlier); count > 0 {
-		section.Title, section.Body = section.Earlier[count-1].Title, section.Earlier[count-1].Body
+		before := section.Earlier[count-1]
+		section.Title, section.Body, section.Figure = before.Title, before.Body, before.Figure
 		section.Earlier = section.Earlier[:count-1]
 	}
 }

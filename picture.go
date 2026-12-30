@@ -302,6 +302,7 @@ func (app *app) addRemark(onto *widget.Container, shown *part.Part) {
 		mark = markWords
 	}
 	app.addPoint(onto, mark, ink, shown.Title, shown.Body)
+	app.addFigure(onto, shown.Figure, nil, &slot{})
 }
 
 // besideEachOther puts boxes next to each other as far as there is room.

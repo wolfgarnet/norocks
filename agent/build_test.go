@@ -73,6 +73,12 @@ cat > rest`
 	assert.Contains(t, read("answered"), `"answers":{"Which?":"A, and mine"}`)
 }
 
+func TestASkillIsToldByItsName(t *testing.T) {
+	made := describe("Skill", []byte(`{"skill":"docs:house-style","args":"the front page"}`))
+	assert.Equal(t, Action{Short: "Use the skill docs:house-style", Detail: "docs:house-style\n\nthe front page", Skill: "docs:house-style"}, made)
+	assert.Equal(t, "Skill", describe("Skill", []byte(`{}`)).Short)
+}
+
 func TestASessionThatFailsSaysWhy(t *testing.T) {
 	session, err := Begin(Settings{Command: []string{"sh", "-c", "echo broken >&2; exit 3"}}, Work{Folder: t.TempDir(), Mode: Manual})
 	require.NoError(t, err)

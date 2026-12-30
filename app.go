@@ -195,6 +195,10 @@ type app struct {
 	drawnPlans, posters bool
 	naming              *asking
 	namingFailure       string
+	// draws are the charts being made, by what they are of, and undrawn why
+	// there is none.
+	draws   map[string]*drawing
+	undrawn map[string]string
 
 	// focusing gets the keys once focusWait ticks have gone.
 	focusing  *editor.Editor
@@ -225,6 +229,7 @@ func newApp(given options) (*app, error) {
 	}
 	result.project = &project.Project{}
 	result.asides, result.failures = map[string]*asking{}, map[string]failed{}
+	result.draws, result.undrawn = map[string]*drawing{}, map[string]string{}
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
 	result.unseen, result.models = map[string]bool{}, map[string]string{}
 	result.examined = map[string]work{}

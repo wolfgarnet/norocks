@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	stdimage "image"
@@ -9,6 +10,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/wolfgarnet/pixframe/menu"
 
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/question"
@@ -159,7 +162,9 @@ func TestASectionsMenuIsForTheInnermost(t *testing.T) {
 		rightPress(t, app, each.over.GetWidget().Rect.Min.Add(stdimage.Pt(5, 5)), at...)
 		require.True(t, app.popup.IsOpen())
 		items := app.popup.Items()
-		items[len(app.starters("", part.Note))-1].Run() // Write your own…
+		own := slices.IndexFunc(items, func(each menu.Item) bool { return each.Name == "Write your own…" })
+		require.GreaterOrEqual(t, own, 0)
+		items[own].Run()
 		assert.Equal(t, sectionTopic(answer.ID, each.path), app.talk.key)
 		app.popup.Close()
 		app.talk.close()

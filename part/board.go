@@ -255,6 +255,16 @@ func (board *Board) write(id string, action Action, state State, text string) er
 	return board.settle(id, action, state, text)
 }
 
+// Draw has a part shown as a figure too. It says and settles nothing new.
+func (board *Board) Draw(id string, figure *Figure) error {
+	found, err := board.standing(id)
+	if err != nil {
+		return err
+	}
+	found.Figure = figure
+	return nil
+}
+
 // Edit rewrites a requirement, which accepts it: the words are now the
 // product manager's own.
 func (board *Board) Edit(id string, text string) error {
@@ -269,7 +279,7 @@ func (board *Board) Edit(id string, text string) error {
 	if text != found.Title {
 		version := found.Version()
 		version.Title, version.Body = text, ""
-		version.Name, version.Icon = "", "" // they were of what it said
+		version.Name, version.Icon, version.Figure = "", "", nil // they were of what it said
 		if found.Kind != Requirement {
 			// Their titles name them elsewhere, so they are kept short.
 			title, body, _ := strings.Cut(text, "\n")
@@ -412,7 +422,7 @@ func (board *Board) Rewrite(id string, title string, body string) error {
 		return ErrEmpty
 	}
 	version := found.Version()
-	version.Title, version.Body = title, strings.TrimSpace(body)
+	version.Title, version.Body, version.Figure = title, strings.TrimSpace(body), nil
 	if err := board.Propose(id, Proposal{Version: &version}); err != nil {
 		return err
 	}

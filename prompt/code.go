@@ -27,7 +27,7 @@ func codeOf(place *question.Place) *code {
 	return &code{Where: place.String(), File: place.File, First: place.First, Last: place.Last, Name: place.Name, Text: place.Text}
 }
 
-const madeSchema = `{"type": "object", "additionalProperties": false, "required": ["parts"], "properties": {
+var madeSchema = `{"type": "object", "additionalProperties": false, "required": ["parts"], "properties": {
   "parts": {"type": "array", "items": ` + partSchema + `},
   "answer": {"type": "string", "description": "Why there are no parts, when there are none"}}}`
 

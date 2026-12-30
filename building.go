@@ -365,7 +365,7 @@ func (app *app) takeStep(working *working, step agent.Step) {
 		if step.Did.Look != nil {
 			working.looks[step.Did.ID] = step.Did.Look
 		}
-		made.Add(build.Entry{Kind: build.Did, ID: step.Did.ID, Ran: step.Did.Ran, Text: step.Did.Short, Detail: step.Did.Detail, When: now})
+		made.Add(build.Entry{Kind: build.Did, ID: step.Did.ID, Ran: step.Did.Ran, Skill: step.Did.Skill, Text: step.Did.Short, Detail: step.Did.Detail, When: now})
 		toEnd()
 	case step.Ended != nil:
 		made.End(step.Ended.ID, step.Ended.Failed, step.Ended.Text)

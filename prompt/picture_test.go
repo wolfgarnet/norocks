@@ -35,7 +35,7 @@ func TestOnlyPlansAreAskedForInShort(t *testing.T) {
 	for _, scope := range []string{"", part.Listed, part.Review("part-1")} {
 		schema := schemaOf(roundSchema, scope)
 		assert.True(t, json.Valid([]byte(schema)))
-		assert.NotContains(t, schema, `"icon"`)
+		assert.NotContains(t, schema, `"Steps only"`)
 		assert.NotContains(t, schema, "not_part_of_this")
 	}
 }

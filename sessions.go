@@ -319,7 +319,7 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 	if len(made.Work) > 0 && !slices.ContainsFunc(made.Work, func(each part.Part) bool { return each.Kind != part.Note && each.Kind != part.Risk }) {
 		// Nothing to do and nothing to decide: it is an answer.
 		for _, each := range made.Work {
-			made.Sections = append(made.Sections, question.Section{Title: each.Title, Body: each.Body})
+			made.Sections = append(made.Sections, question.Section{Title: each.Title, Body: each.Body, Figure: each.Figure})
 		}
 		made.Work = nil
 	}

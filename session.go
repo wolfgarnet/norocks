@@ -561,6 +561,7 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 	if done := ofTurn(&answer.Turns[index]); done.some() {
 		page.offers(page.content, app.deedsButton(done, true))
 	}
+	app.addDrawing(page.content, answerDrawn(answer, index), &page.inside)
 	var next []widget.PreferredSizeLocateableWidget
 	if job := app.board.Find(answer.Job()); job != nil && !kept(app.build(job.ID)) {
 		next = append(next, page.main("Go on with "+brief(job.Title, 40), "The work under way here", func() {
@@ -570,6 +571,9 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 		}))
 	} else {
 		next = append(next, page.other("Have it done", "Claude says what it would do. Nothing is changed before you say so", func() { app.followUp(answer, "Have this done.") }))
+	}
+	if draws := page.drawAnswer(answer, index); draws != nil {
+		next = append(next, draws)
 	}
 	if made == 0 && !app.demo {
 		next = append(next, page.other("Add to the spec", "What matters in it becomes cards, for you to settle", func() { app.gather(answer, index) }))
@@ -602,6 +606,7 @@ func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer
 		box.AddChild(app.ends(nothing, app.column(0, app.kit.InsetsSimple(0)), page.keepButton(box, section)))
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
+	app.addFigure(box, section.Figure, nil, inside)
 	key := sectionTopic(answer.ID, path)
 	app.addWaiting(box, key, inside)
 	var below []*widget.Container
@@ -717,6 +722,7 @@ func (page *sessionPage) makeAsking(asks posed) {
 	if shown.Affects != "" && asks.review {
 		page.say(shown.Affects, theme.Dim)
 	}
+	app.addFigure(page.content, shown.Figure, part.Options(shown.Kind, shown.Version()), &page.inside)
 	for _, each := range shown.Concluded {
 		page.say("You concluded: "+each, theme.Text)
 	}
@@ -741,7 +747,11 @@ func (page *sessionPage) makeAsking(asks posed) {
 	if asks.beside != nil {
 		choices = append(choices, asks.beside)
 	}
-	page.offers(page.content, append(choices, page.discuss(shown))...)
+	choices = append(choices, page.discuss(shown))
+	if key := partTopic(shown.ID); shown.Figure == nil && len(part.Options(shown.Kind, shown.Version())) > 1 && app.canDraw(key) {
+		choices = append(choices, app.kit.FlatButton("Compare in a chart", "Shows the choices next to each other. Nothing is decided by it", func() { app.draw(key, key) }))
+	}
+	page.offers(page.content, choices...)
 	page.write(shown.ID, asks.hint)
 }
 
@@ -753,6 +763,7 @@ func (page *sessionPage) addNotes(job string) {
 			if each.Body != "" {
 				page.say(each.Body, page.app.palette.Text)
 			}
+			page.app.addFigure(page.content, each.Figure, nil, &page.inside)
 		}
 	}
 }
@@ -784,6 +795,7 @@ func (page *sessionPage) makeProposal(shown *part.Part, stands stage) {
 				page.say(each, theme.Text)
 			}
 		}
+		app.addFigure(page.content, version.Figure, part.Options(shown.Kind, *version), &page.inside)
 	}
 	for _, piece := range shown.Proposal.Pieces {
 		page.say("- "+piece.Title, theme.Strong)

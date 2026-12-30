@@ -108,6 +108,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 		if shown.Affects != "" {
 			say("Affects: "+shown.Affects, theme.Dim)
 		}
+		app.addFigure(made.container, shown.Figure, part.Options(shown.Kind, shown.Version()), &page.inside)
 	}
 	_, reviewed := part.Reviewed(shown.Scope)
 	if reviewed && !settled && shown.Source != "" {

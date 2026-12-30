@@ -141,7 +141,14 @@ func Sections(title string, asked string) ([]question.Section, []string) {
 	switch {
 	case title != "Explain error":
 	case asked == "How severe is it?":
-		return []question.Section{{Title: "Serious, but nothing is lost", Body: "The invoice **is saved** on the phone. What fails is sending it, and it is not tried again, so the customer waits for an email that never comes."}}, nil
+		return []question.Section{{Title: "Serious, but nothing is lost", Body: "The invoice **is saved** on the phone. What fails is sending it, and it is not tried again, so the customer waits for an email that never comes.", Figure: &part.Figure{
+			Shape: part.Chart, Title: "What happens to an invoice", Rows: []part.FigureRow{
+				{Name: "Send is pressed", Next: []part.FigureNext{{To: 2}}},
+				{Name: "Saved on the phone", Next: []part.FigureNext{{To: 3}}},
+				{Name: "Is there a connection?", Next: []part.FigureNext{{To: 4, When: "Yes"}, {To: 5, When: "No"}}},
+				{Name: "The customer gets it"},
+				{Name: "It stays on the phone", Note: "and is not tried again"},
+			}}}}, nil
 	default:
 		return []question.Section{
 			{Title: "What happened", Body: "The app tried to send an invoice before it had got its number, and gave up."},
@@ -210,6 +217,10 @@ func Work(again bool) (string, string, []part.Part) {
 	}
 	return "Save as PDF", workMeaning, append([]part.Part{
 		{Kind: part.Question, Title: "Which paper size should it have?", Choices: []string{"A4", "Letter", "The user chooses"}},
-		{Kind: part.Decision, Title: "Leave the workshop's logo out for now", Why: "There is nowhere to upload one yet.", Choices: []string{"Add a place to upload it"}},
+		{Kind: part.Decision, Title: "Leave the workshop's logo out for now", Why: "There is nowhere to upload one yet.", Choices: []string{"Add a place to upload it"},
+			Figure: &part.Figure{Shape: part.Levels, Basis: part.Estimate, Rows: []part.FigureRow{
+				{Name: "Work it takes", Choice: 1, Value: 1}, {Name: "Work it takes", Choice: 2, Value: 2},
+				{Name: "Looks like the workshop's own", Choice: 1, Value: 1}, {Name: "Looks like the workshop's own", Choice: 2, Value: 3},
+			}}},
 	}, steps...)
 }

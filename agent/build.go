@@ -79,6 +79,8 @@ type Action struct {
 	Detail string
 	// Ran is the command, for one that runs one.
 	Ran string
+	// Skill is the skill it takes up; "" for none.
+	Skill string
 	// Look is the file or the search it is about; nil for none.
 	Look *Look
 }
@@ -486,6 +488,8 @@ func describe(tool string, input json.RawMessage) Action {
 		Pattern     string `json:"pattern"`
 		URL         string `json:"url"`
 		Query       string `json:"query"`
+		Skill       string `json:"skill"`
+		Args        string `json:"args"`
 	}
 	// A field of another shape leaves the rest: all of it shows below.
 	_ = json.Unmarshal(input, &read)
@@ -508,6 +512,10 @@ func describe(tool string, input json.RawMessage) Action {
 		return Action{Short: "Read " + filepath.Base(read.File), Detail: read.File}
 	case "Grep", "Glob":
 		return Action{Short: "Search for " + read.Pattern, Detail: read.Pattern}
+	case "Skill":
+		if read.Skill != "" {
+			return Action{Short: "Use the skill " + read.Skill, Detail: strings.TrimSpace(read.Skill + "\n\n" + read.Args), Skill: read.Skill}
+		}
 	case "WebFetch":
 		return Action{Short: "Open " + read.URL, Detail: read.URL}
 	case "WebSearch":

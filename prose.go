@@ -259,6 +259,9 @@ func (prose *prose) PreferredSize() (int, int) {
 func (prose *prose) Update(update *widget.UpdateObject) { prose.widget.Update(update) }
 
 func (prose *prose) Render(screen *ebiten.Image) {
+	if prose.widget.GetVisibility() == widget.Visibility_Hide {
+		return
+	}
 	prose.widget.Render(screen)
 	height, rect, seen := prose.rowHeight(), prose.widget.Rect, screen.Bounds()
 	metrics := (*prose.plain).Metrics()
