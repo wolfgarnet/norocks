@@ -50,7 +50,8 @@ rails.go     the Guard rails page: what the agent stays within, suggested, in th
              repository
 aim.go       what a session is about, at its top, and what is for later
 templates.go the page where the questions are changed
-browse.go    the Code page: the files, the one picked, asking about it
+browse.go    the Code page: pixframe's code browser, asking about what is
+             picked
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
 iterate.go   the same page on the iterations and their plans

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/wolfgarnet/norocks/agent/agenttest"
+	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/question"
 )
@@ -45,7 +46,7 @@ func browsing(t *testing.T, reply string) (*app, string) {
 	require.NoError(t, os.WriteFile(filepath.Join(connected, "README.md"), []byte("# Farm\n"), 0o600))
 	app.useFolder(connected)
 	app.show(onCode)
-	until(t, app, "the files", func() bool { return len(app.browser.files) == 2 })
+	until(t, app, "the files", func() bool { return len(app.browser.browser.Files.List().Files) == 2 })
 	tick(t, app, 1280, 820)
 	return app, folder
 }
@@ -53,9 +54,9 @@ func browsing(t *testing.T, reply string) (*app, string) {
 // goTo puts the tree's cursor on a row, as a click does.
 func goTo(t *testing.T, app *app, path ...string) {
 	t.Helper()
-	row := app.browser.tree.Find(append([]string{topKey}, path...))
+	row := app.browser.browser.Files.Tree.Find(append([]string{"."}, path...))
 	require.NotNil(t, row, "%v", path)
-	app.browser.tree.SetCursor(row)
+	app.browser.browser.Files.Tree.SetCursor(row)
 	tick(t, app, 1280, 820)
 	tick(t, app, 1280, 820)
 }
@@ -189,16 +190,16 @@ func TestWhatCantBeShownSaysWhy(t *testing.T) {
 	app, _ := browsing(t, cause)
 	require.NoError(t, os.WriteFile(filepath.Join(app.project.Folder, "README.md"), []byte{0, 1}, 0o600))
 	goTo(t, app, "README.md")
-	assert.Contains(t, app.browser.unread, "isn't text")
+	assert.ErrorIs(t, app.browser.browser.Unread(), codebase.ErrBinary)
 	assert.Equal(t, []string{"All of the code"}, labels(app))
 	app.browser.open(question.Place{File: "gone.go", First: 3, Last: 4, Text: "x"})
 	tick(t, app, 1280, 820)
-	assert.NotEmpty(t, app.browser.unread)
+	assert.Error(t, app.browser.browser.Unread())
 
 	app.useFolder("")
 	tick(t, app, 1280, 820)
 	assert.NotNil(t, buttons(app.browser.header)["Connect to its code…"])
-	assert.Empty(t, app.browser.files)
+	assert.Empty(t, app.browser.browser.Files.List().Files)
 	app.switchTheme()
 	tick(t, app, 1280, 820)
 }
@@ -208,7 +209,7 @@ func TestTheCodePageHoldsWhatIsOnIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app, _ := browsing(t, cause)
 			app.switchTheme()
-			until(t, app, "the files", func() bool { return len(app.browser.files) == 2 })
+			until(t, app, "the files", func() bool { return len(app.browser.browser.Files.List().Files) == 2 })
 			long := strings.Repeat("long", 40) + ".go"
 			require.NoError(t, os.WriteFile(filepath.Join(app.project.Folder, long), []byte(harvest), 0o600))
 			app.browser.open(question.Place{File: long, First: 7, Last: 7, Text: "\ttotal := 0.0"})
@@ -226,11 +227,16 @@ func TestTheCodePageHoldsWhatIsOnIt(t *testing.T) {
 	}
 }
 
-func TestFoldersComeFirst(t *testing.T) {
-	top := rowsOf("/code", []string{"a.go", "docs/b.md", "docs/more/c.md", "z/d.go"})
-	var keys []string
-	for _, each := range append(top.Children, top.Children[0].Children...) {
-		keys = append(keys, each.Key)
-	}
-	assert.Equal(t, []string{"docs/", "z/", "a.go", "more/", "b.md"}, keys)
+func TestGoingBackOnTheCodePage(t *testing.T) {
+	app, _ := browsing(t, cause)
+	goTo(t, app, "README.md")
+	goTo(t, app, "farm/")
+	assert.Empty(t, app.browser.view.Text(), "a folder has no text")
+	goTo(t, app, "farm/", "harvest.go")
+	assert.True(t, app.browser.browser.Back())
+	tick(t, app, 1280, 820)
+	assert.Equal(t, "README.md", app.browser.path)
+	assert.Equal(t, []string{"The whole file", "All of the code"}, labels(app))
+	assert.True(t, app.browser.browser.Forward())
+	assert.Equal(t, "farm/harvest.go", app.browser.path)
 }
