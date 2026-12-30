@@ -53,6 +53,8 @@ func started(t *testing.T, given options) *app {
 	}
 	made, err := newApp(given)
 	require.NoError(t, err)
+	// The size of what is on show is not to depend on the screen of who tests.
+	made.window.Follow(nil)
 	made.still = true // the tests of movement turn it on
 	return made
 }
