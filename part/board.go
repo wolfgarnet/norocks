@@ -279,7 +279,7 @@ func (board *Board) Edit(id string, text string) error {
 	if text != found.Title {
 		version := found.Version()
 		version.Title, version.Body = text, ""
-		version.Name, version.Icon, version.Figure = "", "", nil // they were of what it said
+		version.Name, version.Icon, version.Figure, version.Code = "", "", nil, nil // they were of what it said
 		if found.Kind != Requirement {
 			// Their titles name them elsewhere, so they are kept short.
 			title, body, _ := strings.Cut(text, "\n")
@@ -422,7 +422,7 @@ func (board *Board) Rewrite(id string, title string, body string) error {
 		return ErrEmpty
 	}
 	version := found.Version()
-	version.Title, version.Body, version.Figure = title, strings.TrimSpace(body), nil
+	version.Title, version.Body, version.Figure, version.Code = title, strings.TrimSpace(body), nil, nil
 	if err := board.Propose(id, Proposal{Version: &version}); err != nil {
 		return err
 	}

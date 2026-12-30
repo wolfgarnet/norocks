@@ -460,7 +460,7 @@ func (app *app) takeMade(answer *question.Answer, last agent.Event) ([]question.
 			if each.Why != "" {
 				body = strings.TrimSpace(body + "\n\n**Why:** " + each.Why)
 			}
-			sections = append(sections, question.Section{Title: each.Title, Body: body, Figure: each.Figure, Part: app.board.Parts[before+index].ID})
+			sections = append(sections, question.Section{Title: each.Title, Body: body, Figure: each.Figure, Code: each.Code, Part: app.board.Parts[before+index].ID})
 		}
 		return nil
 	})
@@ -532,7 +532,7 @@ func (app *app) toSpec(section *question.Section, kind part.Kind) {
 		return
 	}
 	err := app.change("Send to the spec", func() error {
-		app.board.Add(part.Part{Kind: kind, Title: section.Title, Body: section.Body, Source: "An answer to a question of yours"})
+		app.board.Add(part.Part{Kind: kind, Title: section.Title, Body: section.Body, Code: section.Code, Source: "An answer to a question of yours"})
 		section.Part = app.board.Parts[len(app.board.Parts)-1].ID
 		return nil
 	})
@@ -861,6 +861,7 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
 	app.addFigure(box, section.Figure, nil, inside)
+	app.addCode(box, section.Title, section.Code, inside)
 	key := sectionTopic(answer.ID, path)
 	app.addWaiting(box, key, inside)
 	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(app.talkLabel(key, section.Thread), "A conversation about this section alone", func() { app.talk.open(key) })}

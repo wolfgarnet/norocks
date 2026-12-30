@@ -607,6 +607,9 @@ func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
 	app.addFigure(box, section.Figure, nil, inside)
+	if kept == nil {
+		app.addCode(box, section.Title, section.Code, inside) // its card has it otherwise
+	}
 	key := sectionTopic(answer.ID, path)
 	app.addWaiting(box, key, inside)
 	var below []*widget.Container
@@ -723,6 +726,7 @@ func (page *sessionPage) makeAsking(asks posed) {
 		page.say(shown.Affects, theme.Dim)
 	}
 	app.addFigure(page.content, shown.Figure, part.Options(shown.Kind, shown.Version()), &page.inside)
+	app.addCode(page.content, shown.Title, shown.Code, &page.inside)
 	for _, each := range shown.Concluded {
 		page.say("You concluded: "+each, theme.Text)
 	}
@@ -764,6 +768,7 @@ func (page *sessionPage) addNotes(job string) {
 				page.say(each.Body, page.app.palette.Text)
 			}
 			page.app.addFigure(page.content, each.Figure, nil, &page.inside)
+			page.app.addCode(page.content, each.Title, each.Code, &page.inside)
 		}
 	}
 }
@@ -796,6 +801,7 @@ func (page *sessionPage) makeProposal(shown *part.Part, stands stage) {
 			}
 		}
 		app.addFigure(page.content, version.Figure, part.Options(shown.Kind, *version), &page.inside)
+		app.addCode(page.content, version.Title, version.Code, &page.inside)
 	}
 	for _, piece := range shown.Proposal.Pieces {
 		page.say("- "+piece.Title, theme.Strong)
@@ -932,6 +938,7 @@ func (page *sessionPage) tellPlan(job string) {
 			if each.Body != "" {
 				page.say(each.Body, theme.Text)
 			}
+			app.addCode(page.content, each.Title, each.Code, &page.inside)
 		}
 	}
 	page.addLeftOut(job)

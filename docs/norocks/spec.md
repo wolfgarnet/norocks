@@ -19,8 +19,9 @@ silently is shown as a decision, with its alternatives.
 
 ## Non-goals
 - A chat window, or an editor for code.
-- Reviewing diffs line by line. The app says what changed and why; a review
-  tool shows the code.
+- Reviewing diffs line by line. The app says what changed and why, and shows the
+  lines to who wants to read them; nothing is checked off there. That is a review
+  tool's.
 - Several people working on one project at once.
 - Issue trackers, estimates and time plans.
 
@@ -153,6 +154,9 @@ a function or marked lines:
   changed from the browser.
 - **Make a spec from it:** what the code does today, as requirements to
   accept, so an application with no spec gets one.
+
+The code also explains: a step, a decision or an answer can name places in it,
+which are shown there one after another, each with what the agent says of it.
 
 The code view, the colouring and finding the unit around a line are
 pixframe's, as any app could use them.
@@ -423,7 +427,8 @@ can work on.
   the question, with a section for each part and the way to it. Parts that
   arrive during a round wait for it to end. Follow-ups are answered in words.
 - **The way back to the code** finds lines that have moved by their text, kept
-  with the question (at most 24 KB). Changed since, it says so.
+  with the question (at most 24 KB). When they are not there as they were, it says so
+  and picks none.
 - **Files** are those git knows or would; without git, all but hidden folders
   and what others wrote. Links and the files kept from the agent are left
   out, as what is shown can be asked about. At most 20,000 are listed, and
@@ -1169,6 +1174,34 @@ plans can go by them too (`own.go`, `agent/own.go`, `prompt/own.go`).
   hold secrets; and no hook ran.
 - The project's file is version 21.
 
+### Code shown to explain, as built
+The last phase of pixframe's `docs/code-view/spec.md`: code is shown with its parts, to
+say what is to be done and what was done.
+- **"What changed"** is a window with the files, marked by what became of each, and the
+  lines of the one picked: coloured, what is unchanged folded, in one column or side by
+  side. Where the change is stays above, and is hidden from the start in a low window.
+  What is too large, no text or no plain file says so in its place (`changed.go`,
+  `build/texts.go`). The check is still given git's short diff.
+- **"Show it in the code"** is under a step, a decision, a risk, a note or a section of an
+  answer that names code. The Code page then shows the first place with what Claude says
+  of it under the lines, and Next goes on. Done, or Escape, goes back to where it was
+  pressed. Nothing else is asked there meanwhile but by a right click (`explain.go`).
+- **On the Code page,** not in a window over the plan: there it can be read around, asked
+  about and searched.
+- **A suggestion** can go with a place: what the lines would become. The file is then shown
+  as a change, said to be one that isn't made.
+- **Found by its text.** Claude gives a file, a line and the lines themselves. Those that
+  differ only in blanks count as the same, as they aren't always copied exactly. Ones that
+  are gone are said to be: no other lines are picked, and what was said is over the file.
+- **What is left out:** places outside the folder, in files kept from the agent, or over
+  60 lines, and more than 8. The words of a reply say all of it, so nothing is lost.
+- **Not in a review.** The work is in a copy, and the Code page shows the application's
+  folder: the lines would be looked for in the wrong place. "What changed" is there.
+- When the user changes the words, the places go, as a figure does.
+- The project's file is version 25: 24 is taken by the guard rails, begun beside this.
+- Not tried with the real agent yet: how often its lines are found, and what they add to
+  the time of a reply.
+
 ### Phases 25 to 27, proposed: guard rails
 Agreed on 2026-12-30. The agent can wander from the topic, in one session and over a whole
 project. What holds it now is mostly instructions: a session is one piece of work, a
@@ -1338,3 +1371,5 @@ its notifications whenever wanted.
   under that name is copied the first time it starts.
 - 2026-12-30: guard rails proposed, as phases 25 to 27, begun before phase 22. A control center
   noted for after them.
+- 2026-12-30: "What changed" shows files and coloured lines, and steps, decisions and answers
+  can be shown in the code.
