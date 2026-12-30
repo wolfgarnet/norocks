@@ -1,7 +1,7 @@
 # No Rocks: Living Spec
 
-Status: **version 1 built; version 2, phase 15 built, to be tried**. Phases wait for
-confirmation.
+Status: **version 1 built; version 2 built up to phase 24, but for phase 22**. Phases
+wait for confirmation.
 
 ## Goal
 A calm, delightful desktop app on top of Claude Code, in which a product manager
@@ -305,6 +305,12 @@ can work on.
 - [x] **Phase 23: Figures.** Charts and pictograms with a choice, a risk or an
   explanation, where they say more than words. Built before phase 22.
 - [x] **Phase 24: Your skills in answers too.** A setting, off from the start.
+- [ ] **Phase 25: Guard rails, said.** Proposed below, for before phase 22. What the project
+  is, isn't, always does and leaves alone, and what a session is about.
+- [ ] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
+- [ ] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
+- [ ] **After the guard rails:** a control center for a project, with its skills and what
+  else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -1163,6 +1169,86 @@ plans can go by them too (`own.go`, `agent/own.go`, `prompt/own.go`).
   hold secrets; and no hook ran.
 - The project's file is version 21.
 
+### Phases 25 to 27, proposed: guard rails
+Agreed on 2026-12-30. The agent can wander from the topic, in one session and over a whole
+project. What holds it now is mostly instructions: a session is one piece of work, a
+card's conversation stays with its card, and work is given only the plan agreed to.
+Nothing says what the project *isn't*, and nothing checks the work against that.
+
+**The rule grows by one half: the agent proposes, the user decides, and the agent stays
+where the user put it.** A rail is the user's: the agent may suggest one, and never adds,
+changes or removes one by itself.
+
+**A rail** is a card: a sentence in the user's words, why if they wish, and, for "Hands
+off", the files, folders or commands meant.
+
+| Group | Says | For example |
+|---|---|---|
+| What this is | the purpose, and who it is for | "A pixel art editor for children" |
+| What it isn't | what is left out on purpose | "No accounts, nothing online" |
+| Always | what must hold for all that is made | "Everything works without a mouse" |
+| Hands off | what isn't to be touched | the save format; new dependencies |
+
+**How firm each is** is one choice on the card:
+
+| Choice | What it does |
+|---|---|
+| Remind | It goes along with what is asked |
+| Ask me | That, and what crosses it is put to the user first |
+| Never | That, and it is refused, where the app can do so |
+
+Only files, folders and commands can be refused. A card whose rail is an idea has no
+"Never", rather than one that promises too much. Whether an idea is crossed is the
+agent's judgement: it will miss some, and nag about others.
+
+#### Phase 25: said
+- **The page "Guard rails"**, for the project, under More: the four groups, their cards,
+  and a box to add one. Past about ten it says that many rails are followed less well.
+- **Suggest guard rails** reads the spec, what was decided and the code, and proposes
+  cards to accept, change or drop. This is the way in: nobody starts from an empty page.
+- **Make this a guard rail** in the right-click menu of a card and of a part of an answer.
+- **The rails go along** with all that is asked, plans and work included, and are in the
+  list of what Claude goes by.
+- **A session has a line at its top:** its goal, and what is not for now. Both come from
+  the plan agreed to, and can be edited there.
+- **For later:** what else comes up is put there by the agent, in a few words, and the
+  topic goes on. One press makes a session of it; another drops it. When it is the user
+  who changes the topic, they are asked whose it is, as now.
+- **In the repository too, if wanted:** a button writes the rails to a file of their own
+  there, so Claude Code goes by them in a terminal as well. Only when pressed. One line
+  in `CLAUDE.md` is to point to it: the app shows it, and the user puts it in, so the app
+  never rewrites their text. It is the second file the app writes in the application's
+  folder.
+
+#### Phase 26: noticed
+- **A plan** is compared with the rails before it is shown. A step that crosses one says
+  which, and why the agent wants it.
+- **When one is hit**, three choices: **Keep the rail**, **Allow it once**, **Change the
+  rail**. What was allowed is in the decision log.
+- **The review** lists the rails that may have been crossed. For files and folders this is
+  told from what git says changed, so it holds however they were changed; for the rest
+  it is the agent's reading, and says so.
+- Work that touched what is "Never" can't be kept until the user has settled it.
+
+#### Phase 27: stopped
+- **Ask me** and **Never** for files, folders and commands are given to Claude Code as
+  its own rules for permissions, for that run alone. The user's settings aren't changed.
+- **What it can't do:** a command allowed for something else can still change a file. That
+  is caught by phase 26, before the work is kept, not prevented.
+- **Built with part A of phase 22:** one list of what may be done without asking, and one of what
+  may not be done. A rail always counts over the first.
+
+**Skills aren't used for rails:** the agent chooses when to use a skill, and a rail isn't
+to be optional.
+
+**To verify when built:** with a made-up agent, that every request carries the rails, and
+that the agent can't change one; for phase 27, with the real Claude Code and in every
+mode, Auto too, that "Ask me" asks and "Never" refuses.
+
+### Noted for after the guard rails: a control center
+Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
+skills and the other things that belong to the project.
+
 ## Open questions
 Phase 22: is the list in A right? Should B be there at all, and off from the start?
 Is what C tells of right?
@@ -1174,6 +1260,10 @@ building, reviewing and keeping are three phases.
 Settled when phase 2 began, as proposed: the spec goes to the target
 repository and the working state to the user's data folder; changes go in
 rounds and explanations at once; Claude only to begin with.
+
+Settled when phase 25 began, as proposed: the four groups of rails; a file of their own
+in the repository; the list of what only reads, from phase 22, built with phase 27, and
+its notifications whenever wanted.
 
 ## Revision history
 - 2026-12-28: first draft.
@@ -1246,3 +1336,5 @@ rounds and explanations at once; Claude only to begin with.
   agent that asked it.
 - 2026-12-30: the app is called No Rocks, `norocks`; it was productmanager. What it kept
   under that name is copied the first time it starts.
+- 2026-12-30: guard rails proposed, as phases 25 to 27, begun before phase 22. A control center
+  noted for after them.
