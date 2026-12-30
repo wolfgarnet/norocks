@@ -313,6 +313,12 @@ can work on.
   is, isn't, always does and leaves alone, and what a session is about.
 - [ ] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
 - [ ] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
+- [x] **Phase 28: Code in the explanation.** Snippets of the code there is, and examples of
+  what would be, beside the words. Built before 26, as 29 is to be; 29 to 32 are proposed below.
+- [ ] **Phase 29: What happened, explained.** Notes on the changed lines in "What changed".
+- [ ] **Phase 30: What would change.** A plan's suggestions as one change, over all files.
+- [ ] **Phase 31: Kept after the merge.** "What changed" for work whose copy is gone.
+- [ ] **Phase 32: By step of the plan.** Changes sorted under the steps they belong to.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1296,6 +1302,77 @@ to be optional.
 that the agent can't change one; for phase 27, with the real Claude Code and in every
 mode, Auto too, that "Ask me" asks and "Never" refuses.
 
+### Phases 28 to 32, proposed: code that explains
+Asked for on 2026-12-30: code is to be used to explain how something works, how it is or
+will be implemented, and what a change does. Today an answer has a button that leads to
+the Code page, one place at a time, and "What changed" shows lines without saying why.
+
+pixframe has the code view, changes, notes on lines and the files beside them. Nothing is
+taken over from codegrasp but an idea, in phase 32: what else it has is for checking off.
+
+#### Phase 28: code in the explanation
+**Under a section, a step, a decision or a risk,** a few lines of code are there to read,
+coloured, without leaving what is said. Three kinds, each saying which it is:
+
+| Kind | Says | Where the lines come from |
+|---|---|---|
+| The code now | its file and lines | the file, found by its text |
+| As it would be | "A suggestion: nothing is changed" | the file, with the suggestion as a change |
+| An example | "An example: not in your code" | the agent; for new files, or how a thing is used |
+
+- **Never mixed up.** What is said to be the code now is read from the file, not from the
+  reply. When its lines are gone it says so, and shows those it was about as they were.
+- **Short:** about 12 lines, then "Show all". "Show it in the code" stays, to read around it.
+- **The words still say all of it.** Code is given when it is asked for or shows something
+  better than words. Whoever doesn't read code loses nothing by passing it over.
+- **Asked for:** "Show me in the code" in the menu of a part and of a section, as a chart
+  can be asked for.
+- **`part.Spot`** gets its third kind, with no place to look for. The rules in
+  `prompt/spots.go` say when each is used. Files kept from the agent stay left out.
+- **Needed in pixframe:** a few lines of code as a part of a page. `code.View` asks for
+  little height, takes the wheel from the page, and numbers its lines from 1.
+
+#### Phase 28, as built
+In `snippet.go`; the snippet is pixframe's `code.Snippet`.
+- **Under a card, a step and a section,** and in conversations too: there it is asked how
+  something works. Each place has a line saying what it is, its code, and Claude's note.
+- **Read from the file,** again when it has changed. Lines that are gone say so in red. A
+  suggestion that has been carried out since says that it is so now.
+- **No line numbers** on what is in no file: an example, or lines that are gone.
+- **At most** 12 lines and 3 places at first; the rest is one press away.
+- **"Show me in the code"** is in the right-click menu of a step, a decision, a risk, a note and a
+  section that names no code. It is stopped and fails as the making of a chart does.
+- **From a conversation,** "Show it in the code" closes it, and Done opens it again.
+- **Not in reviews,** nor in conversations about what one found, until phase 29.
+- **Long lines** end in "…", as a page doesn't scroll across.
+- The project's file is version 26.
+- Not tried with the real agent yet.
+
+#### Phase 29: what happened, explained
+- What the check finds can name places in the work, and "What changed" has them as notes
+  under the lines, gone through one after another.
+- A finding has "Show it in what changed". This is why reviews had no places until now:
+  the Code page shows the application's folder, and this window shows the copy.
+
+#### Phase 30: what would change
+- **"What would change"** beside a plan: the same window, with every suggestion of the plan
+  made in memory, by file, each with its step as a note. No file is written.
+- It is called a sketch, and lists the steps that have no code to show. What is built can differ.
+- Two suggestions for the same lines, or one whose lines are gone, are said, not guessed at.
+
+#### Phase 31: kept after the merge
+- The commit the work ended at is kept with the build, and both sides are then read from git.
+- Work merged before this has no such commit: "What changed" isn't offered for it.
+
+#### Phase 32: by step of the plan
+- Each change gets an ID, and the agent says which step it belongs to. Those it leaves out,
+  or puts nowhere, are under "In no step of the plan", first.
+- It is the agent's reading, and says so. Nothing is checked off.
+
+**To verify when built:** with a made-up agent, that lines that aren't in the file are never
+shown as the code now. With the real one, how often its lines are found, how much longer a
+reply takes, and whether it gives code where words would do.
+
 ### Noted for after the guard rails: a control center
 Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
 skills and the other things that belong to the project.
@@ -1311,6 +1388,9 @@ building, reviewing and keeping are three phases.
 Settled when phase 2 began, as proposed: the spec goes to the target
 repository and the working state to the user's data folder; changes go in
 rounds and explanations at once; Claude only to begin with.
+
+Settled when phase 28 began, as proposed: 28 and 29 come before 26 and 27, and code is
+there to read at once, not folded.
 
 Settled when phase 25 began, as proposed: the four groups of rails; a file of their own
 in the repository; the list of what only reads, from phase 22, built with phase 27, and
@@ -1393,3 +1473,6 @@ its notifications whenever wanted.
   can be shown in the code.
 - 2026-12-30: phase 25 built: guard rails go along with all that is asked, and a session
   has its goal and what is for later at its top.
+- 2026-12-30: phases 28 to 32 proposed: snippets and examples in explanations, and code to say what
+  happened and what would.
+- 2026-12-30: phase 28 built: code beside what is said, from the file, suggested or an example.

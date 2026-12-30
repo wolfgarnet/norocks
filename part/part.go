@@ -112,6 +112,8 @@ type Exchange struct {
 	Reply string `json:"reply"`
 	// Figure shows what the reply says; nil for none.
 	Figure *Figure `json:"figure,omitempty"`
+	// Code is the code the reply is about.
+	Code []Spot `json:"code,omitempty"`
 }
 
 // Part is one piece of an agent's reply.

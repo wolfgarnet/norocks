@@ -14,12 +14,15 @@ import (
 	"github.com/wolfgarnet/norocks/question"
 )
 
-// drawing is something said being put as a chart, because the user asked.
+// drawing is something said being put as a chart, or shown in the code,
+// because the user asked.
 type drawing struct {
 	run *asking
 	// keys are the topics it is about, and said what they said then.
 	keys []string
 	said []prompt.Drawable
+	// code says it is to be shown in the code.
+	code bool
 	// label says how it goes, where it was last shown.
 	label *widget.Text
 }
@@ -98,10 +101,17 @@ func (app *app) pollDrawings() {
 }
 
 func (app *app) drawingProgress(shown *drawing) string {
+	if shown.code {
+		return fmt.Sprintf("Claude is looking for it in the code… %d s", app.seconds(shown.run))
+	}
 	return fmt.Sprintf("Claude is making a chart of it… %d s", app.seconds(shown.run))
 }
 
 func (app *app) finishDrawing(name string, drawn *drawing, last agent.Event) {
+	if drawn.code {
+		app.finishCode(name, drawn, last)
+		return
+	}
 	figures, whyNot, err := map[int]*part.Figure(nil), "", last.Err
 	if err == nil {
 		figures, whyNot, err = prompt.ReadDrawn(last, drawn.said)

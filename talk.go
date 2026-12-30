@@ -221,6 +221,7 @@ func (app *app) addWaiting(onto *widget.Container, key string, room *slot) {
 		onto.AddChild(app.wrapped(app.kit, "Conclusion waiting: not used yet", app.palette.Requirement, room))
 	}
 	app.addDrawing(onto, key, room)
+	app.addDrawing(onto, codeOf(key), room)
 }
 
 // forget drops what is kept about topics whose keys begin so.
@@ -272,6 +273,9 @@ func (app *app) starters(key string, kind part.Kind) []menu.Item {
 	}
 	if app.canDraw(key) {
 		items = append(items, menu.Item{Name: "Show it as a chart", Run: func() { app.draw(key, key) }})
+	}
+	if app.canShowCode(key) {
+		items = append(items, menu.Item{Name: "Show me in the code", Run: func() { app.showCode(key) }})
 	}
 	var own []menu.Item
 	for _, each := range app.questions.For(kind) {
@@ -552,6 +556,9 @@ func (talk *talkWindow) reply(about topic, place int) {
 		shown = withoutDrawings(shown)
 	}
 	talk.bubble(shown, app.palette.Raised, app.palette.Text, false)
+	if len(each.Code) > 0 {
+		app.comesIn(talk.bubbles, 12, talk.news.came("code "+key), func(onto *widget.Container) { app.addCode(onto, each.Asked, each.Code, &talk.width) })
+	}
 	if each.Figure != nil {
 		inside := &slot{width: max(0, talk.width.width-int(12*app.kit.Factor()))}
 		app.comesIn(talk.bubbles, 12, talk.news.came("chart "+key), func(onto *widget.Container) { app.addFigure(onto, each.Figure, nil, inside) })
@@ -834,8 +841,11 @@ func (app *app) heard(key string, said string, reply prompt.Said) {
 	if !ok {
 		return
 	}
-	exchange := part.Exchange{Asked: said, Reply: reply.Reply, Figure: reply.Figure}
+	exchange := part.Exchange{Asked: said, Reply: reply.Reply, Figure: reply.Figure, Code: reply.Code}
 	if about.part != nil {
+		if _, reviewed := part.Reviewed(about.part.Scope); reviewed {
+			exchange.Code = nil // it is of the copy, not of the application's own folder
+		}
 		about.part.Thread = append(about.part.Thread[:len(about.part.Thread):len(about.part.Thread)], exchange)
 	} else {
 		about.section.Thread = append(about.section.Thread, exchange)

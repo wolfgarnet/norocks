@@ -11,7 +11,8 @@ const (
 	spotLinesMost = 60
 )
 
-// Spot is code there is that something is said about, and what is said of it.
+// Spot is code that something is said about, and what is said of it: lines
+// there are, or an example.
 type Spot struct {
 	// File is the path from the application's folder, with /.
 	File string `json:"file"`
@@ -23,6 +24,9 @@ type Spot struct {
 	// Instead is what the lines would be, as a suggestion; nil for none, ""
 	// for lines that would go.
 	Instead *string `json:"instead,omitempty"`
+	// Example says the lines are in no file: File is then what one with them
+	// could be called.
+	Example bool `json:"example,omitempty"`
 }
 
 // Lines is how many there are.
@@ -31,9 +35,9 @@ func (spot Spot) Lines() int { return strings.Count(spot.Text, "\n") + 1 }
 // Fits says a spot can be looked for: a file inside the folder, lines short
 // enough to read, and something said of them.
 func (spot Spot) Fits() bool {
-	return filepath.IsLocal(filepath.FromSlash(spot.File)) && !strings.HasSuffix(spot.File, "/") && spot.First > 0 &&
+	return filepath.IsLocal(filepath.FromSlash(spot.File)) && !strings.HasSuffix(spot.File, "/") && (spot.Example || spot.First > 0) &&
 		strings.TrimSpace(spot.Text) != "" && spot.Lines() <= spotLinesMost && spot.Note != "" &&
-		(spot.Instead == nil || strings.Count(*spot.Instead, "\n") < spotLinesMost)
+		(spot.Instead == nil || !spot.Example && strings.Count(*spot.Instead, "\n") < spotLinesMost)
 }
 
 // Find is where the lines are in a source now, from 0: those that say the
@@ -66,6 +70,26 @@ func (spot Spot) Find(source string) (int, bool) {
 }
 
 func apart(one int, other int) int { return max(one-other, other-one) }
+
+// Done is where in a source the lines are that were suggested, from 0; false
+// when the suggestion isn't carried out there.
+func (spot Spot) Done(source string) (int, bool) {
+	if spot.Instead == nil || strings.TrimSpace(*spot.Instead) == "" {
+		return 0, false
+	}
+	made := Spot{First: spot.First, Text: *spot.Instead}
+	at, found := made.Find(source)
+	if !found {
+		return 0, false
+	}
+	// The lines as they were can be among those suggested, or the other way
+	// around: only the first is it done.
+	before, still := spot.Find(source)
+	if _, among := spot.Find(*spot.Instead); still && !(among && at <= before && before < at+made.Lines()) {
+		return 0, false
+	}
+	return at, true
+}
 
 // Change is a source with the lines at a place as they would be. False says
 // there is no such suggestion, or that they are not there.

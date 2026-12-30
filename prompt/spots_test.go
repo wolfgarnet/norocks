@@ -38,13 +38,16 @@ func TestReadingTheCodeNamed(t *testing.T) {
 	assert.Empty(t, *suggested[1].Instead)
 	assert.Nil(t, suggested[2].Instead, "it changes nothing")
 
+	example := read("step", `"code":[{"file":"new.go","first_line":7,"text":"a","note":"x","instead":"b","example":true}]`)
+	assert.Equal(t, []part.Spot{{File: "new.go", Text: "a", Note: "x", Example: true}}, example, "it is nowhere, and changes nothing")
+
 	sections, _, err := ReadQuestion(agent.Event{Done: true, Reply: json.RawMessage(`{"sections":[{"title":"How","body":"x",` + oneSpot + `}]}`)})
 	require.NoError(t, err)
 	assert.Equal(t, want, sections[0].Code)
 }
 
 func TestCodeIsAskedForWhereItCanBeShown(t *testing.T) {
-	for _, schema := range []string{questionSchema, respondSchema, madeSchema, roundSchema, promptSchema, piecesSchema, schemaOf(roundSchema, "one")} {
+	for _, schema := range []string{questionSchema, respondSchema, madeSchema, talkSchema, showSchema, roundSchema, promptSchema, piecesSchema, schemaOf(roundSchema, "one")} {
 		assert.True(t, json.Valid([]byte(schema)))
 		assert.Contains(t, schema, `"first_line"`)
 	}
@@ -52,4 +55,16 @@ func TestCodeIsAskedForWhereItCanBeShown(t *testing.T) {
 	assert.True(t, json.Valid([]byte(reviewed)))
 	assert.NotContains(t, reviewed, `"first_line"`, "the work is in a copy")
 	assert.NotContains(t, reviewSystem, `"instead"`)
+}
+
+func TestReadingWhatIsShownInTheCode(t *testing.T) {
+	spots, _, err := ReadShown(agent.Event{Reply: json.RawMessage(`{` + oneSpot + `}`)})
+	require.NoError(t, err)
+	assert.Len(t, spots, 1)
+	spots, whyNot, err := ReadShown(agent.Event{Reply: json.RawMessage(`{"code":[],"why_not":" It is planned. "}`)})
+	require.NoError(t, err)
+	assert.Empty(t, spots)
+	assert.Equal(t, "It is planned.", whyNot)
+	_, _, err = ReadShown(agent.Event{})
+	assert.ErrorIs(t, err, ErrNoAnswer)
 }

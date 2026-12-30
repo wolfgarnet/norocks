@@ -265,6 +265,17 @@ func (board *Board) Draw(id string, figure *Figure) error {
 	return nil
 }
 
+// ShowCode has a part name the code it is about. It says and settles nothing
+// new.
+func (board *Board) ShowCode(id string, spots []Spot) error {
+	found, err := board.standing(id)
+	if err != nil {
+		return err
+	}
+	found.Code = spots
+	return nil
+}
+
 // Edit rewrites a requirement, which accepts it: the words are now the
 // product manager's own.
 func (board *Board) Edit(id string, text string) error {

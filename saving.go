@@ -134,6 +134,8 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.linkFailure, app.linksSought, app.namingFailure = "", false, ""
 	app.suggestFailure = ""
 	clear(app.undrawn)
+	clear(app.excerpts)
+	clear(app.unfolded)
 	clear(app.asksStill)
 	app.talk.reset()
 	for key, conclusion := range opened.Conclusions {

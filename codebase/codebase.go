@@ -113,6 +113,24 @@ func walk(folder string) ([]string, error) {
 	return files, nil
 }
 
+// Stamp stands for a file as it is: another when it is written to. "" is for
+// one that is kept from the agent, or isn't there.
+func Stamp(folder string, path string) string {
+	if agent.Unread(path) {
+		return ""
+	}
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return ""
+	}
+	defer root.Close()
+	info, err := root.Lstat(filepath.FromSlash(path))
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	return fmt.Sprint(info.Size(), " ", info.ModTime().UnixNano())
+}
+
 // Read is a file's text, its line ends as \n. It never leaves the folder.
 func Read(folder string, path string) (string, error) {
 	fail := func(err error) (string, error) { return "", fmt.Errorf("%s can't be shown: %w", path, err) }

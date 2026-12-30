@@ -10,7 +10,7 @@ require (
 	github.com/ebitenui/ebitenui v0.7.3
 	github.com/hajimehoshi/ebiten/v2 v2.9.1
 	github.com/stretchr/testify v1.11.1
-	github.com/wolfgarnet/pixframe v0.0.0-20261230104519-4bd3fb491edb
+	github.com/wolfgarnet/pixframe v0.0.0-20261230214828-2c1f4d8eb9ed
 )
 
 require (

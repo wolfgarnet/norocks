@@ -74,3 +74,18 @@ func TestReadStaysInTheFolder(t *testing.T) {
 	assert.NotContains(t, files, "link.txt")
 	assert.NotContains(t, files, "settings.txt")
 }
+
+func TestAStampFollowsTheFile(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "a.go")
+	require.NoError(t, os.WriteFile(path, []byte("one"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, ".env"), []byte("key"), 0o600))
+	before := Stamp(folder, "a.go")
+	assert.NotEmpty(t, before)
+	assert.Equal(t, before, Stamp(folder, "a.go"))
+	require.NoError(t, os.WriteFile(path, []byte("other"), 0o600))
+	assert.NotEqual(t, before, Stamp(folder, "a.go"))
+	for _, each := range []string{".env", "gone.go", "../a.go", "."} {
+		assert.Empty(t, Stamp(folder, each), each)
+	}
+}

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"image/color"
-	"slices"
 	"strings"
 
 	"github.com/ebitenui/ebitenui/widget"
@@ -24,36 +23,21 @@ type explanation struct {
 	// the file any more.
 	from page
 	gone bool
+	// talk is the conversation it was opened in, "" for none.
+	talk string
 }
 
 func (shown *explanation) spot() part.Spot { return shown.spots[shown.at] }
 
-// addCode offers to show the code something is about, where it names any.
-func (app *app) addCode(onto *widget.Container, title string, spots []part.Spot, within *slot) {
-	if len(spots) == 0 || app.project.Folder == "" {
-		return
-	}
-	label := "Show it in the code"
-	if slices.ContainsFunc(spots, func(spot part.Spot) bool { return spot.Instead != nil }) {
-		label = "Show the change in the code"
-	}
-	if len(spots) > 1 {
-		label += " · " + counted(len(spots), "place")
-	}
-	var files []string
-	for _, each := range spots {
-		if !slices.Contains(files, each.File) {
-			files = append(files, each.File)
-		}
-	}
-	onto.AddChild(app.flow(within, app.kit.FlatButton(label, strings.Join(files, "\n"), func() { app.browser.explain(title, spots) })))
-}
-
 // explain shows places in the code, one at a time.
 func (page *codePage) explain(title string, spots []part.Spot) {
-	from := page.app.page
+	from, talk := page.app.page, ""
+	if page.app.talk.isOpen() {
+		talk = page.app.talk.key
+		page.app.talk.close()
+	}
 	page.app.lookInto(func() { page.app.show(onCode) })
-	page.explained = &explanation{title: title, spots: spots, from: from}
+	page.explained = &explanation{title: title, spots: spots, from: from, talk: talk}
 	page.stepTo(0)
 }
 
@@ -122,9 +106,12 @@ func (page *codePage) stopExplaining() bool {
 	if page.explained == nil {
 		return false
 	}
-	from := page.explained.from
+	from, talk := page.explained.from, page.explained.talk
 	page.forget()
 	page.app.show(from)
+	if talk != "" {
+		page.app.talk.open(talk)
+	}
 	return true
 }
 

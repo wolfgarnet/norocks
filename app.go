@@ -209,6 +209,10 @@ type app struct {
 	// there is none.
 	draws   map[string]*drawing
 	undrawn map[string]string
+	// excerpts are the places in the code worked out to be shown, and unfolded
+	// those the user wanted to see all of.
+	excerpts map[string]excerpt
+	unfolded map[string]bool
 	// asksStill are the questions left by work that was stopped, as shown.
 	asksStill map[*build.Open]*waiting
 
@@ -243,6 +247,7 @@ func newApp(given options) (*app, error) {
 	result.asides, result.failures = map[string]*asking{}, map[string]failed{}
 	result.asksStill = map[*build.Open]*waiting{}
 	result.draws, result.undrawn = map[string]*drawing{}, map[string]string{}
+	result.excerpts, result.unfolded = map[string]excerpt{}, map[string]bool{}
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
 	result.unseen, result.models = map[string]bool{}, map[string]string{}
 	result.examined = map[string]work{}
