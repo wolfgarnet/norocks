@@ -3,9 +3,7 @@ package main
 import (
 	"fmt"
 	stdimage "image"
-	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/ebitenui/ebitenui/widget"
@@ -13,12 +11,10 @@ import (
 
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/code"
+	"github.com/wolfgarnet/pixframe/code/browser"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/syntax/units"
-	"github.com/wolfgarnet/pixframe/table"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
-	"github.com/wolfgarnet/pixframe/tree"
-	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/material"
@@ -27,9 +23,6 @@ import (
 )
 
 const (
-	// filesWidth is the list of files' width before it is dragged and
-	// scaled.
-	filesWidth = 300
 	// textLimit is how much of the lines asked about goes with a question;
 	// the agent reads the rest itself.
 	textLimit = 24 << 10
@@ -37,56 +30,46 @@ const (
 	titleLetters = 60
 )
 
-// outlined are the files whose functions and types are listed under them.
-var outlined = []string{".go", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css", ".scss", ".less"}
+// folder is where the browser's files come from: what codebase lists and
+// reads.
+type folder string
 
-// listing is the files being listed.
-type listing struct {
-	folder string
-	done   chan listed
+func (folder folder) List() (browser.List, error) {
+	files, more, err := codebase.Files(string(folder))
+	if err != nil {
+		return browser.List{}, err
+	}
+	list := browser.List{Top: filepath.Base(string(folder)), More: more}
+	for _, each := range files {
+		list.Files = append(list.Files, browser.File{Path: each})
+	}
+	return list, nil
 }
 
-type listed struct {
-	files []string
-	more  bool
-	err   error
-}
-
-// node is what a row of the tree stands for.
-type node struct {
-	path string
-	unit *units.Unit
+func (folder folder) Read(path string) (browser.Content, error) {
+	source, err := codebase.Read(string(folder), path)
+	return browser.Content{Text: source}, err
 }
 
 // codePage is the application's code to read, and to ask about: its files,
 // and the one picked beside them.
 type codePage struct {
-	app       *app
-	container *widget.Container
-	header    *widget.Container
-	tree      *tree.Tree
-	view      *code.View
-	find      *editor.Editor
-	found     *widget.Text
-	footer    *widget.Container
+	app     *app
+	browser *browser.Browser
+	view    *code.View
+	header  *widget.Container
+	find    *editor.Editor
+	found   *widget.Text
+	footer  *widget.Container
 
-	// folder is the one listed, and files what is in it; listing is a list
-	// on its way, and problem why there is none.
-	folder  string
-	files   []string
-	more    bool
-	listing *listing
-	problem string
+	// folder is the one browsed.
+	folder string
 	// path is what is picked in the tree, a folder's with a / after it, ""
-	// for nothing. unread is why a file isn't shown.
-	path   string
-	unread string
+	// for nothing.
+	path string
 	// places are what can be asked about, and place the one picked.
 	places []question.Place
 	place  int
-	// expected is the row the page put the tree's cursor on itself, which
-	// the tree tells of on its next tick.
-	expected *tree.Row
 	// changed says the header no longer fits what is picked. It is made
 	// again on the next tick, as the view tells of it while it is laid out.
 	changed bool
@@ -99,46 +82,27 @@ type codePage struct {
 func newCodePage(app *app) *codePage {
 	page := &codePage{app: app}
 	kit := app.kit
-	page.tree = tree.New(kit, []table.Column{{Name: "Files"}})
-	page.tree.FoldersFirst = true
-	page.tree.Children = page.outline
-	page.tree.OnCursor = page.picked
-	page.view = code.New(kit)
+	page.header = app.column(8, kit.Insets(12, 20, 12, 8))
+	page.makeFind()
+	page.footer = app.column(0, kit.Insets(12, 20, 8, 8))
+	page.browser = browser.New(kit, browser.Layout{Above: page.header, Below: page.footer})
+	page.browser.OnPick = page.picked
+	page.browser.OnShow = func(path string) {
+		page.path = path
+		page.settle()
+	}
+	page.browser.OnList = func() { page.changed = true }
+	page.view = page.browser.View
 	page.view.OnPick = func(int, int) { page.changed = true }
 	page.view.OnMenu = func(_ int, point stdimage.Point) {
 		page.settle()
 		app.popup.Open(page.menuItems(), point, app.root.GetWidget().Rect, false)
 	}
-	page.tree.Keys = func() bool { return !page.view.HasKeys() }
-
-	factor := kit.Factor()
-	filled := func(child widget.PreferredSizeLocateableWidget) *widget.Container {
-		holder := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
-			widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}),
-		)))
-		holder.AddChild(child)
-		return holder
-	}
-	side := widgets.NewSideWidth(filled(page.tree), int(filesWidth*factor), int(8*factor), factor, kit.Theme)
-	widgets.Keep(kit, side, func(target *widgets.SideWidth, scale float64) { target.Rescale(scale) })
-
-	page.header = app.column(8, kit.Insets(12, 20, 12, 8))
-	page.makeFind()
-	page.footer = app.column(0, kit.Insets(12, 20, 8, 8))
-	right := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
-		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
-	)))
-	right.AddChild(page.header, page.view, page.footer)
-	page.container = widget.NewContainer(widget.ContainerOpts.Layout(kit.GridLayout(8, 0,
-		widget.GridLayoutOpts.Columns(2), widget.GridLayoutOpts.Stretch([]bool{false, true}, []bool{true}),
-	)))
-	page.container.AddChild(side, right)
 	return page
 }
 
 func (page *codePage) register(window *pixframe.Window) {
-	page.tree.Register(window)
-	page.view.Register(window)
+	page.browser.Register(window)
 }
 
 // makeFind makes the field to look for a text in.
@@ -163,60 +127,29 @@ func (page *codePage) makeFind() {
 
 // reset forgets the folder on show, as for another project.
 func (page *codePage) reset() {
-	page.folder, page.files, page.more, page.listing, page.problem = "", nil, false, nil, ""
-	page.tree.SetState(tree.State{Sort: -1})
-	page.tree.SetRows(nil)
-	page.show("")
+	page.folder, page.path = "", ""
+	page.browser.Open(nil)
+	page.settle()
 }
 
 // enter is the page coming on show: what changed on disk is read.
 func (page *codePage) enter() {
-	folder := page.app.project.Folder
-	if page.folder != folder {
-		page.reset()
-		page.folder = folder
-	}
-	if folder == "" {
+	opened := page.app.project.Folder
+	if page.folder == opened {
+		page.browser.Reload()
 		return
 	}
-	page.list()
-	if page.path != "" && !strings.HasSuffix(page.path, "/") {
-		if source, err := codebase.Read(folder, page.path); err != nil || source != page.view.Text() {
-			page.show(page.path)
-		}
+	page.reset()
+	page.folder = opened
+	if opened != "" {
+		page.browser.Open(folder(opened))
 	}
 }
 
-// leave is the page going from show: the tree, with no place, takes neither
-// the mouse nor Escape.
-func (page *codePage) leave() {
-	page.tree.Escape()
-	page.tree.SetLocation(stdimage.Rectangle{})
-	page.view.SetLocation(stdimage.Rectangle{})
-}
-
-// list has the files listed, which can take a while in a large folder.
-func (page *codePage) list() {
-	if page.listing != nil && page.listing.folder == page.folder {
-		return
-	}
-	started := &listing{folder: page.folder, done: make(chan listed, 1)}
-	page.listing = started
-	go func() {
-		files, more, err := codebase.Files(started.folder)
-		started.done <- listed{files: files, more: more, err: err}
-	}()
-}
+// leave is the page going from show.
+func (page *codePage) leave() { page.browser.Leave() }
 
 func (page *codePage) poll() {
-	if page.listing != nil {
-		select {
-		case done := <-page.listing.done:
-			page.listing = nil
-			page.take(done)
-		default:
-		}
-	}
 	if page.app.page != onCode {
 		return
 	}
@@ -231,152 +164,13 @@ func (page *codePage) poll() {
 	}
 }
 
-// take shows the files listed, the tree open as it was.
-func (page *codePage) take(done listed) {
-	page.problem, page.changed = "", true
-	if done.err != nil {
-		page.problem = sentence(done.err.Error())
-		return
+// picked is told of what was picked in the tree. A folder has no text.
+func (page *codePage) picked(pick browser.Pick) {
+	page.path = pick.Path
+	if pick.Folder {
+		page.browser.Clear()
 	}
-	page.more = done.more
-	if len(page.files) > 0 && slices.Equal(page.files, done.files) {
-		return
-	}
-	page.files = done.files
-	state := page.tree.State()
-	top := rowsOf(page.folder, done.files)
-	page.tree.SetRows([]*tree.Row{top})
-	page.tree.SetState(state)
-	page.tree.Open(top, true)
-	page.reveal()
-}
-
-// topKey names the row of the application's folder, over all others.
-const topKey = "."
-
-// rowsOf are the files as rows under their folders, all under one for the
-// application's.
-func rowsOf(name string, files []string) *tree.Row {
-	top := &tree.Row{Cells: []table.Cell{table.TextCell(filepath.Base(name))}, Key: topKey, Folder: true, Value: node{}}
-	folders := map[string]*tree.Row{".": top}
-	var folder func(name string) *tree.Row
-	folder = func(name string) *tree.Row {
-		if found := folders[name]; found != nil {
-			return found
-		}
-		made := &tree.Row{Cells: []table.Cell{table.TextCell(path.Base(name))}, Key: path.Base(name) + "/", Folder: true, Value: node{path: name + "/"}}
-		folders[name] = made
-		over := folder(path.Dir(name))
-		over.Children = append(over.Children, made)
-		return made
-	}
-	for _, each := range files {
-		over := folder(path.Dir(each))
-		over.Children = append(over.Children, &tree.Row{
-			Cells: []table.Cell{table.TextCell(path.Base(each))}, Key: path.Base(each),
-			Lazy: slices.Contains(outlined, path.Ext(each)), Value: node{path: each},
-		})
-	}
-	foldersFirst(top)
-	return top
-}
-
-// foldersFirst has the folders over the files at every depth, each in the
-// order they came.
-func foldersFirst(row *tree.Row) {
-	slices.SortStableFunc(row.Children, func(first *tree.Row, second *tree.Row) int {
-		switch {
-		case first.Folder == second.Folder:
-			return 0
-		case first.Folder:
-			return -1
-		}
-		return 1
-	})
-	for _, each := range row.Children {
-		foldersFirst(each)
-	}
-}
-
-// outline are a file's functions and types, as rows under it.
-func (page *codePage) outline(row *tree.Row) []*tree.Row {
-	file, ok := row.Value.(node)
-	if !ok {
-		return nil
-	}
-	source, err := codebase.Read(page.folder, file.path)
-	if err != nil {
-		return nil // picking the file says why
-	}
-	var rows []*tree.Row
-	for _, each := range units.Outline(file.path, source) {
-		rows = append(rows, &tree.Row{
-			Cells: []table.Cell{table.TextCell(each.Name)}, Key: fmt.Sprintf("%s:%d", each.Name, each.First),
-			Colour: page.app.palette.Accent, Value: node{path: file.path, unit: &each},
-		})
-	}
-	return rows
-}
-
-// picked is told of a row picked in the tree.
-func (page *codePage) picked(row *tree.Row) {
-	expected := page.expected
-	page.expected = nil
-	if row == nil || row == expected {
-		return
-	}
-	picked, ok := row.Value.(node)
-	if !ok {
-		return
-	}
-	if picked.path != page.path {
-		page.show(picked.path)
-	}
-	if picked.unit == nil {
-		page.view.Unpick()
-	} else if first, last, ok := page.now(*picked.unit); ok {
-		page.view.Pick(first, last)
-	}
-	page.changed = true
-}
-
-// now is where a unit listed is in the file on show, which may have changed
-// since.
-func (page *codePage) now(listed units.Unit) (int, int, bool) {
-	first, last, found := 0, 0, false
-	for _, each := range units.Outline(page.path, page.view.Text()) {
-		if each.Name == listed.Name && (!found || each.First <= listed.First) {
-			first, last, found = each.First, each.Last, true
-		}
-	}
-	return first, last, found
-}
-
-// show shows a file, or a folder, which has no text.
-func (page *codePage) show(picked string) {
-	page.path, page.unread = picked, ""
-	source := ""
-	if picked != "" && !strings.HasSuffix(picked, "/") {
-		var err error
-		if source, err = codebase.Read(page.folder, picked); err != nil {
-			page.unread = sentence(err.Error())
-		}
-	}
-	page.view.SetText(picked, source)
-	page.changed = true
 	page.settle()
-}
-
-// reveal puts the tree's cursor on what is on show.
-func (page *codePage) reveal() {
-	keys := []string{topKey}
-	for each := range strings.SplitAfterSeq(page.path, "/") {
-		if each != "" {
-			keys = append(keys, each)
-		}
-	}
-	page.tree.SetCursor(page.tree.Find(keys))
-	page.expected = page.tree.Cursor()
 }
 
 // open shows a place something was asked about.
@@ -387,9 +181,8 @@ func (page *codePage) open(place question.Place) {
 		return
 	}
 	app.show(onCode)
-	page.show(place.File)
-	page.reveal()
-	if place.First > 0 && page.unread == "" {
+	page.goTo(place)
+	if place.First > 0 && page.browser.Unread() == nil {
 		first, same := place.Find(page.view.Text())
 		page.view.Pick(first-1, first-1+place.Last-place.First)
 		if !same {
@@ -400,12 +193,23 @@ func (page *codePage) open(place question.Place) {
 	app.refresh()
 }
 
+// goTo shows a place's file, or picks its folder.
+func (page *codePage) goTo(place question.Place) {
+	if place.File != "" && !place.IsFolder() {
+		page.browser.Show(place.File)
+		return
+	}
+	page.path = place.File
+	page.browser.Files.Show(place.File)
+	page.browser.Clear()
+}
+
 // settle works out what can be asked about, the likeliest first: the
 // function a line is in rather than the line.
 func (page *codePage) settle() {
 	page.places, page.place = nil, 0
 	whole := question.Place{File: page.path}
-	if first, last, ok := page.view.Picked(); ok && page.path != "" && !whole.IsFolder() && page.unread == "" {
+	if first, last, ok := page.view.Picked(); ok && page.path != "" && !whole.IsFolder() && page.browser.Unread() == nil {
 		source := page.view.Text()
 		marked := page.lines(first, last, "")
 		unit, inside := units.Enclosing(page.path, source, first, code.DefaultTabWidth)
@@ -420,7 +224,7 @@ func (page *codePage) settle() {
 			page.places = append(page.places, marked, page.lines(unit.First, unit.Last, unit.Name))
 		}
 	}
-	if page.path != "" && page.unread == "" {
+	if page.path != "" && page.browser.Unread() == nil {
 		page.places = append(page.places, whole)
 	}
 	page.places = append(page.places, question.Place{})
@@ -523,19 +327,18 @@ func (page *codePage) rebuild() {
 		title = "…" + string(letters[len(letters)-titleLetters+1:])
 	}
 	add(title, true)
+	listed := page.browser.Files.List()
 	switch {
-	case page.problem != "":
-		add(page.problem, false)
-	case page.unread != "":
-		add(page.unread, false)
-	case page.listing != nil && len(page.files) == 0:
+	case page.browser.Problem() != nil || page.browser.Unread() != nil:
+		// The browser says why, in the file's place.
+	case page.browser.Listing() && len(listed.Files) == 0:
 		add("Listing the files…", false)
-	case len(page.files) == 0:
+	case len(listed.Files) == 0:
 		add("There are no files yet.", false)
-	case page.path == "" && page.more:
+	case page.path == "" && listed.More:
 		add("There are more files than are listed. Connect a folder further in to see the rest.", false)
 	case page.path == "":
-		add(counted(len(page.files), "file")+". Pick one at the left, then a line, a function or a type in it.", false)
+		add(counted(len(listed.Files), "file")+". Pick one at the left, then a line, a function or a type in it.", false)
 	}
 
 	var places []widget.PreferredSizeLocateableWidget
@@ -574,8 +377,8 @@ func (page *codePage) rebuild() {
 // colours.
 func (page *codePage) restyle() {
 	page.makeFind()
-	page.files = nil
-	page.enter()
+	page.browser.Files.Restyle()
+	page.changed = true
 }
 
 // material is what is picked, to go along with a question; false for a
