@@ -109,6 +109,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 			say("Affects: "+shown.Affects, theme.Dim)
 		}
 		app.addFigure(made.container, shown.Figure, part.Options(shown.Kind, shown.Version()), &page.inside)
+		app.addCode(made.container, shown.Title, shown.Code, &page.inside)
 	}
 	_, reviewed := part.Reviewed(shown.Scope)
 	if reviewed && !settled && shown.Source != "" {
@@ -116,6 +117,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 	}
 	if settled && shown.State == part.Accepted && (shown.Kind == part.Iteration || shown.Kind == part.Step) {
 		say(shown.Body, theme.Text) // what will be built is read again
+		app.addCode(made.container, shown.Title, shown.Code, &page.inside)
 	}
 	if shown.Outcome != "" && shown.Outcome != shown.Title {
 		say(outcomeLead(shown)+shown.Outcome, kind)
@@ -206,6 +208,7 @@ func (page *specifyPage) addProposal(onto *widget.Container, shown *part.Part) {
 			for _, more := range versionLines(version) {
 				box.AddChild(app.wrapped(app.kit, more, theme.Text, &page.half))
 			}
+			app.addCode(box, version.Title, version.Code, &page.half)
 		}
 		sides.AddChild(box)
 	}

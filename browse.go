@@ -12,6 +12,7 @@ import (
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/code"
 	"github.com/wolfgarnet/pixframe/code/browser"
+	"github.com/wolfgarnet/pixframe/diff"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/syntax/units"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
@@ -32,14 +33,18 @@ const (
 
 // folder is where the browser's files come from: what codebase lists and
 // reads.
-type folder string
+type folder struct {
+	path string
+	// suggested is a file with what is suggested in it, nil for as it is.
+	suggested func(path string, source string) *diff.File
+}
 
 func (folder folder) List() (browser.List, error) {
-	files, more, err := codebase.Files(string(folder))
+	files, more, err := codebase.Files(folder.path)
 	if err != nil {
 		return browser.List{}, err
 	}
-	list := browser.List{Top: filepath.Base(string(folder)), More: more}
+	list := browser.List{Top: filepath.Base(folder.path), More: more}
 	for _, each := range files {
 		list.Files = append(list.Files, browser.File{Path: each})
 	}
@@ -47,8 +52,11 @@ func (folder folder) List() (browser.List, error) {
 }
 
 func (folder folder) Read(path string) (browser.Content, error) {
-	source, err := codebase.Read(string(folder), path)
-	return browser.Content{Text: source}, err
+	source, err := codebase.Read(folder.path, path)
+	if err != nil {
+		return browser.Content{}, err
+	}
+	return browser.Content{Text: source, Change: folder.suggested(path, source)}, nil
 }
 
 // codePage is the application's code to read, and to ask about: its files,
@@ -74,6 +82,11 @@ type codePage struct {
 	// again on the next tick, as the view tells of it while it is laid out.
 	changed bool
 	sought  string
+	// explained is what is said of the code, place by place; nil for
+	// nothing. pointing says its note is to be brought in sight, once the
+	// code has its place on the screen.
+	explained *explanation
+	pointing  bool
 
 	width slot
 	foot  slot
@@ -89,6 +102,7 @@ func newCodePage(app *app) *codePage {
 	page.browser.OnPick = page.picked
 	page.browser.OnShow = func(path string) {
 		page.path = path
+		page.annotate()
 		page.settle()
 	}
 	page.browser.OnList = func() { page.changed = true }
@@ -127,7 +141,7 @@ func (page *codePage) makeFind() {
 
 // reset forgets the folder on show, as for another project.
 func (page *codePage) reset() {
-	page.folder, page.path = "", ""
+	page.folder, page.path, page.explained = "", "", nil
 	page.browser.Open(nil)
 	page.settle()
 }
@@ -142,12 +156,15 @@ func (page *codePage) enter() {
 	page.reset()
 	page.folder = opened
 	if opened != "" {
-		page.browser.Open(folder(opened))
+		page.browser.Open(folder{path: opened, suggested: page.suggested})
 	}
 }
 
 // leave is the page going from show.
-func (page *codePage) leave() { page.browser.Leave() }
+func (page *codePage) leave() {
+	page.forget()
+	page.browser.Leave()
+}
 
 func (page *codePage) poll() {
 	if page.app.page != onCode {
@@ -157,6 +174,10 @@ func (page *codePage) poll() {
 		page.sought = sought
 		page.view.Find(sought)
 		page.next(1)
+	}
+	if page.pointing && !page.view.GetWidget().Rect.Empty() {
+		page.pointing = false
+		page.view.ShowNote("explained")
 	}
 	if page.changed {
 		page.settle()
@@ -181,12 +202,14 @@ func (page *codePage) open(place question.Place) {
 		return
 	}
 	app.show(onCode)
+	page.forget()
 	page.goTo(place)
 	if place.First > 0 && page.browser.Unread() == nil {
-		first, same := place.Find(page.view.Text())
-		page.view.Pick(first-1, first-1+place.Last-place.First)
-		if !same {
-			app.window.Notices.Notify("This code has changed since: these are the lines it was at")
+		if first, same := place.Find(page.view.Text()); same {
+			page.view.Pick(first-1, first-1+place.Last-place.First)
+		} else {
+			page.view.Unpick()
+			app.window.Notices.Notify("The lines this was about are not in the file as they were: it has changed since")
 		}
 	}
 	page.settle()
@@ -209,7 +232,7 @@ func (page *codePage) goTo(place question.Place) {
 func (page *codePage) settle() {
 	page.places, page.place = nil, 0
 	whole := question.Place{File: page.path}
-	if first, last, ok := page.view.Picked(); ok && page.path != "" && !whole.IsFolder() && page.browser.Unread() == nil {
+	if first, last, ok := page.view.Picked(); ok && page.path != "" && !whole.IsFolder() && page.browser.Unread() == nil && !page.suggests() {
 		source := page.view.Text()
 		marked := page.lines(first, last, "")
 		unit, inside := units.Enclosing(page.path, source, first, code.DefaultTabWidth)
@@ -327,6 +350,11 @@ func (page *codePage) rebuild() {
 		title = "…" + string(letters[len(letters)-titleLetters+1:])
 	}
 	add(title, true)
+	if page.explained != nil {
+		page.addExplained()
+		page.addFind()
+		return
+	}
 	listed := page.browser.Files.List()
 	switch {
 	case page.browser.Problem() != nil || page.browser.Unread() != nil:
@@ -360,6 +388,12 @@ func (page *codePage) rebuild() {
 	})
 	page.header.AddChild(app.flow(&page.width, asks...))
 
+	page.addFind()
+}
+
+// addFind puts the field to look for a text under a file.
+func (page *codePage) addFind() {
+	app, theme := page.app, page.app.palette
 	if page.path != "" && !strings.HasSuffix(page.path, "/") {
 		row := widget.NewContainer(
 			widget.ContainerOpts.Layout(app.kit.GridLayout(8, 0, widget.GridLayoutOpts.Columns(4), widget.GridLayoutOpts.Stretch([]bool{true, false, false, false}, nil))),

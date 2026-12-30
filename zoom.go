@@ -81,7 +81,7 @@ func (app *app) inDialog(make func()) {
 
 // dialogOpen says something to read or write in lies over the window.
 func (app *app) dialogOpen() bool {
-	return app.talk.isOpen() || app.box.isOpen() || app.reader.isOpen() ||
+	return app.talk.isOpen() || app.box.isOpen() || app.reader.isOpen() || app.changesShown.isOpen() ||
 		app.forms.IsOpen() || app.picker.IsOpen() || app.help.IsOpen()
 }
 
@@ -136,6 +136,9 @@ func (app *app) afterZoom(dialogs bool) {
 	}
 	if app.reader.isOpen() {
 		app.reader.build()
+	}
+	if app.changesShown.isOpen() {
+		app.changesShown.build()
 	}
 }
 

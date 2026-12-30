@@ -516,9 +516,6 @@ func (page *buildPage) makeFooter(made *build.Build) {
 	page.footer.AddChild(app.flow(&page.bar, buttons...))
 }
 
-// changesShown is how many letters of the changes are shown at once.
-const changesShown = 60000
-
 // discard forgets a build, and removes its copy, once the user says so.
 func (page *buildPage) discard(made *build.Build) {
 	app := page.app

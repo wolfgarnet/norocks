@@ -135,6 +135,8 @@ type Part struct {
 	Icon string `json:"icon,omitempty"`
 	// Figure says some of it as a chart; nil for none.
 	Figure *Figure `json:"figure,omitempty"`
+	// Code is the code it is about, to be shown with what is said of it.
+	Code []Spot `json:"code,omitempty"`
 
 	State   State      `json:"state"`
 	Outcome string     `json:"outcome,omitempty"`
@@ -184,6 +186,7 @@ type Version struct {
 	Name    string   `json:"name,omitempty"`
 	Icon    string   `json:"icon,omitempty"`
 	Figure  *Figure  `json:"figure,omitempty"`
+	Code    []Spot   `json:"code,omitempty"`
 	Links   []Link   `json:"links,omitempty"`
 }
 
@@ -209,7 +212,7 @@ func (part *Part) Stands() bool { return !part.Replaced() && part.State != Dropp
 
 // Version is what the part says now.
 func (part *Part) Version() Version {
-	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices, Name: part.Name, Icon: part.Icon, Figure: part.Figure, Links: part.Links}
+	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices, Name: part.Name, Icon: part.Icon, Figure: part.Figure, Code: part.Code, Links: part.Links}
 }
 
 // worded is the version to look back at: its words, without the links.
@@ -224,7 +227,7 @@ func (part *Part) become(version Version) {
 	part.Earlier = append(slices.Clone(part.Earlier), part.worded())
 	part.Title, part.Body, part.Topic = version.Title, version.Body, version.Topic
 	part.Why, part.Affects, part.Choices = version.Why, version.Affects, version.Choices
-	part.Name, part.Icon, part.Figure = version.Name, version.Icon, version.Figure
+	part.Name, part.Icon, part.Figure, part.Code = version.Name, version.Icon, version.Figure, version.Code
 }
 
 // Settled says whether nothing more is asked of the product manager or the

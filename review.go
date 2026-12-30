@@ -481,37 +481,7 @@ func (app *app) reviewText(id string) string {
 }
 
 // showChanges shows the files a build changed, and the lines.
-func (app *app) showChanges(made *build.Build) {
-	changes, err := made.Changes()
-	if err != nil {
-		app.window.Notices.Notify(sentence(err.Error()))
-		return
-	}
-	var out strings.Builder
-	for _, each := range changes {
-		fmt.Fprintf(&out, "%-8s %s\n", each.How, each.Path)
-	}
-	for _, each := range changes {
-		if out.Len() > changesShown {
-			out.WriteString("\n… the rest is too long to show here: see the files themselves\n")
-			break
-		}
-		diff, err := made.Diff(each)
-		if err != nil {
-			diff = sentence(err.Error()) + "\n"
-		}
-		out.WriteString("\n═══ " + each.Path + " · " + each.How + "\n\n" + diff)
-	}
-	text := []rune(out.String())
-	if len(text) > 2*changesShown {
-		text = append(text[:2*changesShown], []rune("\n… cut here: see the files themselves")...)
-	}
-	lead := "Since the build began. Lines with + are new, with - gone."
-	if made.Tree == "" {
-		lead += " Your own changes in the folder are among them."
-	}
-	app.reader.open(read{title: "What changed", lead: lead, figure: whereChanged(made, changes), text: spaced(string(text))})
-}
+func (app *app) showChanges(made *build.Build) { app.changesShown.open(made) }
 
 // foldersShown is how many folders a change is shown spread over; the rest are
 // one.

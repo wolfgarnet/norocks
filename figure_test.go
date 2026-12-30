@@ -183,5 +183,5 @@ func TestWhereAChangeIs(t *testing.T) {
 	assert.Equal(t, []part.FigureRow{{Name: "app", Value: 23}, {Name: "Beside these folders", Value: 3}}, whereChanged(made, changes).Rows)
 	app.showChanges(made)
 	tick(t, app, 1280, 820)
-	assert.True(t, shows(app.reader.body, "Where the change is"))
+	assert.True(t, shows(app.changesShown.panel, "Where the change is"))
 }

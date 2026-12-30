@@ -170,6 +170,7 @@ func (page *sessionPage) addCard(onto *widget.Container, inside *slot, shown *pa
 	say(shown.Why, theme.Text)
 	say(shown.Affects, dim)
 	app.addFigure(box, shown.Figure, part.Options(shown.Kind, shown.Version()), &page.within)
+	app.addCode(box, shown.Title, shown.Code, &page.within)
 	if len(shown.Choices) > 0 {
 		say("The choices: "+strings.Join(shown.Choices, ", "), dim)
 	}
@@ -209,6 +210,7 @@ func (page *sessionPage) addSteps(onto *widget.Container, inside *slot, first st
 		if each.Body != "" {
 			box.AddChild(app.wrapped(app.kit, each.Body, theme.Text, &page.within))
 		}
+		app.addCode(box, each.Title, each.Code, &page.within)
 	}
 }
 

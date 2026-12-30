@@ -130,8 +130,10 @@ func TestBuildingAnIteration(t *testing.T) {
 	assert.Contains(t, app.specText(), "| Iteration 1: Show the time | 24 |")
 	assert.True(t, app.board.Planned("one"))
 	press(t, app, app.works.footer, "What changed · 1 file")
-	assert.Contains(t, app.reader.shown.text, "+package clock")
-	app.reader.close()
+	require.True(t, app.changesShown.isOpen())
+	assert.Equal(t, "clock.go", app.changesShown.browser.Shown())
+	assert.Contains(t, app.changesShown.browser.View.Text(), "package clock")
+	app.changesShown.close()
 
 	require.NoError(t, app.close())
 	again := opened(t, options{store: app.store})

@@ -113,10 +113,12 @@ type app struct {
 	box    *askBox
 	talk   *talkWindow
 	reader *reader
-	ready  *readyPage
-	works  *buildPage
-	setup  *settingsPage
-	rails  *railsPage
+	// changesShown shows what a build changed.
+	changesShown *changesWindow
+	ready        *readyPage
+	works        *buildPage
+	setup        *settingsPage
+	rails        *railsPage
 	// suggesting is the agent looking for guard rails to suggest, nil for not,
 	// and suggestFailure why it last came to nothing.
 	suggesting     *asking
@@ -295,6 +297,7 @@ func newApp(given options) (*app, error) {
 	result.rails = newRailsPage(result)
 	result.keeping = newKeepPage(result)
 	result.box, result.reader = &askBox{app: result}, &reader{app: result}
+	result.changesShown = newChangesWindow(result)
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.dialogs.kit)
 	result.specify = newSpecifyPage(result)
@@ -305,7 +308,8 @@ func newApp(given options) (*app, error) {
 	result.forms.Register(result.window)
 	result.talk.register(result.window)
 	result.box.register(result.window)
-	result.reader.register(result.window)
+	result.changesShown.register(result.window)
+	result.reader.register(result.window) // opened from what changed too
 	result.popup.Register(result.window)  // opened from the box too
 	result.picker.Register(result.window) // opened from the box too
 	result.window.AddKeyTaker(func() bool { return result.focused() != nil })
@@ -514,6 +518,7 @@ func (app *app) switchTheme() {
 	app.describe.rebuild()
 	app.specify.document.Restyle()
 	app.browser.restyle()
+	app.changesShown.browser.Files.Restyle()
 	app.editing.collect()
 	app.editing.rebuild()
 	app.refresh()
@@ -734,7 +739,7 @@ func (app *app) escape() bool {
 		app.leaveEditors()
 		return true
 	}
-	if app.page == onCode && app.browser.stopFinding() {
+	if app.page == onCode && (app.browser.stopFinding() || app.browser.stopExplaining()) {
 		return true
 	}
 	if app.page == onSession && app.session.looksBack {
