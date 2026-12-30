@@ -173,6 +173,7 @@ func (page *settingsPage) rebuild() {
 	page.addProgram()
 	page.addModel()
 	page.addEffort()
+	page.addOwn()
 	builds := page.box(theme.Iteration, "Builds begin in")
 	page.modes.Show(app.mode())
 	builds.AddChild(page.modes.Container())

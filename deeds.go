@@ -31,6 +31,8 @@ type deed struct {
 	text   string
 	when   time.Time
 	failed bool
+	// skill is the skill used; "" for none.
+	skill string
 	// entry is where all of it is kept; nil where only this is known.
 	entry *build.Entry
 }
@@ -55,7 +57,7 @@ func (app *app) stints(answer *question.Answer) []*stint {
 				now = &stint{asked: "You: " + each.Text, began: each.When}
 				made = append(made, now)
 			case each.Kind == build.Did:
-				now.deeds = append(now.deeds, deed{text: shortDeed(each.Text, built.Folder), when: each.When, failed: each.Failed, entry: each})
+				now.deeds = append(now.deeds, deed{text: shortDeed(each.Text, built.Folder), when: each.When, failed: each.Failed, skill: each.Skill, entry: each})
 			}
 		}
 	}
@@ -82,8 +84,8 @@ func (app *app) within(job string, entry *build.Entry) bool {
 func (stint *stint) skills() []string {
 	var used []string
 	for _, each := range stint.deeds {
-		if each.entry != nil && each.entry.Skill != "" && !each.failed && !slices.Contains(used, each.entry.Skill) {
-			used = append(used, each.entry.Skill)
+		if each.skill != "" && !each.failed && !slices.Contains(used, each.skill) {
+			used = append(used, each.skill)
 		}
 	}
 	return used
@@ -114,12 +116,14 @@ func ofTurn(turn *question.Turn) *stint {
 	made := &stint{asked: "You: " + turn.Asked, began: turn.When}
 	for _, each := range turn.Did {
 		text := "Read " + each.Path
-		if each.Path == "" {
+		if each.Skill != "" {
+			text = "Use the skill " + each.Skill
+		} else if each.Path == "" {
 			text = "Searched for " + each.Search
 		} else if each.Search != "" {
 			text = "Searched " + each.Path + " for " + each.Search
 		}
-		made.deeds = append(made.deeds, deed{text: text})
+		made.deeds = append(made.deeds, deed{text: text, skill: each.Skill})
 	}
 	return made
 }

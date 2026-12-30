@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 20
+const version = 21
 
 const fileName = "project.json"
 
@@ -92,6 +92,9 @@ type Agent struct {
 	Program string `json:"program,omitempty"`
 	Model   string `json:"model,omitempty"`
 	Effort  string `json:"effort,omitempty"`
+	// Own has the user's skills and CLAUDE.md used in answers and plans too,
+	// not only in the work.
+	Own bool `json:"own,omitempty"`
 }
 
 // Written is a spec in the application's folder.

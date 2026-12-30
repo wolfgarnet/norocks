@@ -85,6 +85,9 @@ func (app *app) start(request agent.Request, materials []material.Material) (*as
 	if err != nil {
 		return nil, err
 	}
+	if request, err = app.withOwn(request); err != nil {
+		return nil, err
+	}
 	if request.Folder != "" {
 		if info, err := os.Stat(request.Folder); err != nil || !info.IsDir() {
 			return nil, fmt.Errorf("the application's folder, %s, can't be read: choose where it is now", shortPath(request.Folder))

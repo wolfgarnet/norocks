@@ -9,6 +9,8 @@ type Look struct {
 	Path    string `json:"path,omitempty"`
 	Search  string `json:"search,omitempty"`
 	Changed bool   `json:"changed,omitempty"`
+	// Skill is one of the user's that was used.
+	Skill string `json:"skill,omitempty"`
 }
 
 // looksKept is how many are remembered; the oldest go first.
@@ -21,7 +23,7 @@ type Looks []Look
 func (looks Looks) Add(added Look) Looks {
 	kept := Looks{added}
 	for _, each := range looks {
-		if each.Path == added.Path && each.Search == added.Search {
+		if each.Path == added.Path && each.Search == added.Search && each.Skill == added.Skill {
 			kept[0].Changed = added.Changed || each.Changed
 			continue
 		}

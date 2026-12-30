@@ -48,6 +48,8 @@ type Request struct {
 	// Folder is where the agent may read and search files, and nowhere
 	// else; "" leaves it without tools.
 	Folder string
+	// Skills are the user's it may use; none keeps all of theirs out.
+	Skills []Skill
 }
 
 // Event is something the agent reported. The last one of a run has Done or
@@ -69,12 +71,14 @@ type Event struct {
 	Err   error
 }
 
-// Look is a file the agent opened or changed, as it names it, or what it
-// searched for.
+// Look is a file the agent opened or changed, as it names it, what it
+// searched for, or a skill it used.
 type Look struct {
 	Path    string
 	Search  string
 	Changed bool
+	// Skill is one of the user's it took up.
+	Skill string
 }
 
 // lookOf is what a tool looks at; nil for one that looks at nothing named.
@@ -83,6 +87,7 @@ func lookOf(tool string, input json.RawMessage) *Look {
 		File     string `json:"file_path"`
 		Notebook string `json:"notebook_path"`
 		Pattern  string `json:"pattern"`
+		Skill    string `json:"skill"`
 	}
 	if json.Unmarshal(input, &read) != nil {
 		return nil
@@ -91,6 +96,10 @@ func lookOf(tool string, input json.RawMessage) *Look {
 		read.File = read.Notebook
 	}
 	switch tool {
+	case "Skill":
+		if read.Skill != "" {
+			return &Look{Skill: skillName(read.Skill)}
+		}
 	case "Read":
 		if read.File != "" {
 			return &Look{Path: read.File}
@@ -124,22 +133,37 @@ func Unread(name string) bool {
 
 // arguments are the command line for a request. The agent loads none of the
 // user's hooks, plugins or instructions, and has no tools, or with a folder
-// only those that read, which --restricted keeps inside it.
-func (settings Settings) arguments(request Request) []string {
+// only those that read, which --restricted keeps inside it. It may use the
+// skills carried in a folder, "" for none, which safe mode would leave out:
+// --restricted still does so with everything else of the user's.
+func (settings Settings) arguments(request Request, carried string) []string {
+	tools, usual := "", "--safe-mode"
+	if request.Folder != "" {
+		tools = "Read,Grep,Glob"
+	}
+	if carried != "" {
+		tools, usual = strings.TrimPrefix(tools+",Skill", ","), "--restricted"
+	}
 	arguments := append(slices.Clone(settings.Command),
-		"-p", "--safe-mode", "--strict-mcp-config",
+		"-p", usual, "--strict-mcp-config",
 		"--no-session-persistence",
 		"--output-format", "stream-json", "--verbose", "--include-partial-messages",
 		"--system-prompt", request.System,
 		"--json-schema", request.Schema,
 	)
 	if request.Folder == "" {
-		arguments = append(arguments, "--tools", "")
+		arguments = append(arguments, "--tools", tools)
 	} else {
-		arguments = append(arguments, "--restricted", "--tools", "Read,Grep,Glob", "--disallowedTools")
+		if usual != "--restricted" {
+			arguments = append(arguments, "--restricted")
+		}
+		arguments = append(arguments, "--tools", tools, "--disallowedTools")
 		for _, pattern := range unread {
 			arguments = append(arguments, "Read(**/"+pattern+")")
 		}
+	}
+	if carried != "" {
+		arguments = append(arguments, skillArguments(request, carried)...)
 	}
 	if settings.Model != "" {
 		arguments = append(arguments, "--model", settings.Model)
@@ -200,7 +224,16 @@ func run(ctx context.Context, settings Settings, directory string, request Reque
 	}
 	running, stop := context.WithCancel(ctx)
 	defer stop()
-	arguments := settings.arguments(request)
+	carried := ""
+	if len(request.Skills) > 0 {
+		folder, remove, err := carry(request.Skills)
+		if err != nil {
+			return Event{Err: err}
+		}
+		defer remove()
+		carried = folder
+	}
+	arguments := settings.arguments(request, carried)
 	command := exec.CommandContext(running, arguments[0], arguments[1:]...)
 	command.Dir = directory
 	if request.Folder != "" {
@@ -376,6 +409,7 @@ func activity(content json.RawMessage) string {
 		Input struct {
 			File    string `json:"file_path"`
 			Pattern string `json:"pattern"`
+			Skill   string `json:"skill"`
 		} `json:"input"`
 	}
 	if json.Unmarshal(content, &blocks) != nil {
@@ -385,6 +419,8 @@ func activity(content json.RawMessage) string {
 	for _, block := range blocks {
 		switch {
 		case block.Type != "tool_use":
+		case block.Input.Skill != "":
+			said = "Using the skill " + skillName(block.Input.Skill)
 		case block.Input.File != "":
 			said = "Reading " + filepath.Base(block.Input.File)
 		case block.Input.Pattern != "":

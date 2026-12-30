@@ -231,6 +231,8 @@ func (list *besideList) addLooked(by goesBy) {
 	list.content.AddChild(app.wrapped(app.kit, "\nIt has looked at", app.palette.Dim, &list.inside))
 	for _, each := range by.looked[:min(len(by.looked), looksShown)] {
 		switch {
+		case each.Skill != "":
+			list.addLine(nil, markSkill, "Used the skill "+each.Skill, "", nil)
 		case each.Search != "":
 			list.addLine(nil, markSearch, "Searched for "+each.Search, "", nil)
 		case each.Changed:
@@ -244,6 +246,8 @@ func (list *besideList) addLooked(by goesBy) {
 			var out strings.Builder
 			for _, each := range by.looked {
 				switch {
+				case each.Skill != "":
+					out.WriteString("Used the skill " + each.Skill + "\n")
 				case each.Search != "":
 					out.WriteString("Searched for " + each.Search + "\n")
 				case each.Changed:
@@ -345,6 +349,7 @@ func (page *homePage) goesBy() goesBy {
 			page.goes.show()
 		}))
 	}
+	by.lines = append(by.lines, app.ownLines()...)
 	by.add = page.goes.moreItems
 	return by
 }
@@ -385,6 +390,7 @@ func (page *sessionPage) goesBy() goesBy {
 		}
 		by.lines = append(by.lines, app.lineOf(each, flip))
 	}
+	by.lines = append(by.lines, app.ownLines()...)
 	by.add = func() []menu.Item {
 		return app.addItems(func(added material.Material) {
 			if _, err := added.Read(); err != nil {
@@ -439,6 +445,7 @@ func (page *sessionPage) specGoesBy() goesBy {
 		}
 		by.lines = append(by.lines, app.lineOf(each, flip))
 	}
+	by.lines = append(by.lines, app.ownLines()...)
 	by.add = func() []menu.Item {
 		return []menu.Item{{Name: "A document, for everything in this project…", Run: func() { app.pickDocument(app.addDocument) }}}
 	}
@@ -460,7 +467,7 @@ func (app *app) lookedIn(made *build.Build) material.Looks {
 // lookIn is a look of the agent's as it is kept: the file from the folder it
 // worked in.
 func lookIn(folder string, look agent.Look) material.Look {
-	made := material.Look{Path: look.Path, Search: look.Search, Changed: look.Changed}
+	made := material.Look{Path: look.Path, Search: look.Search, Changed: look.Changed, Skill: look.Skill}
 	if look.Path == "" || folder == "" {
 		return made
 	}

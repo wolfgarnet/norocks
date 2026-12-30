@@ -304,6 +304,7 @@ can work on.
   phase 21.
 - [x] **Phase 23: Figures.** Charts and pictograms with a choice, a risk or an
   explanation, where they say more than words. Built before phase 22.
+- [x] **Phase 24: Your skills in answers too.** A setting, off from the start.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
   would touch; the map of cards; a guided start.
 
@@ -1130,6 +1131,28 @@ and wide; values that are zero, below zero or not numbers; a figure with no sour
 left out; choices always on one scale; and what the user settles is the same with or
 without it.
 
+### Phase 24: your skills in answers and plans, as built
+The work follows the user's `CLAUDE.md` and skills, but a plan was agreed to without
+them, so it could go against their own rules. In Settings, for a project, answers and
+plans can go by them too (`own.go`, `agent/own.go`, `prompt/own.go`).
+- **Off from the start.** Off, nothing is different: safe mode, as before.
+- **`CLAUDE.md`**: the account's, and those from the top of the application's repository
+  down to its folder. The app reads them and sends them with what is asked, as Claude
+  Code leaves them out when only reading is allowed. One that is too large, or can't be
+  read, is told of and nothing is sent.
+- **Skills**: the account's, those synced to it, and the application's. Not those of
+  plugins, nor Claude Code's own. Where two have one name, the account's counts.
+- **Still only reading.** `--restricted` stays, so the user's settings, hooks and commands
+  are left out. The skills are handed over in a folder of links, made for the run and
+  taken away after it. What a skill would run on being opened is not run, and it gets no
+  tools beside those that read. Its own files can be read where the code can.
+- **Seen:** both are in the list of what Claude goes by, to be read there, and a skill
+  used is among the actions, for an answer as for the work.
+- Checked with Claude Code 2.1.358 against a made-up server: it reads in the application's
+  folder and the skills' only, not through a link out of them, and not files that tend to
+  hold secrets; and no hook ran.
+- The project's file is version 21.
+
 ## Open questions
 Phase 22: is the list in A right? Should B be there at all, and off from the start?
 Is what C tells of right?
@@ -1206,3 +1229,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: phase 23 built, without lines.
 - 2026-12-29: a chart can be asked for, and an answer can compare what it names.
 - 2026-12-30: flow charts, and the skills used listed with what the agent did.
+- 2026-12-30: phase 24 built: the user's skills and `CLAUDE.md` in answers and plans, when chosen.

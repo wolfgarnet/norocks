@@ -38,6 +38,7 @@ questions.go questions: asking, follow-ups, the page with every answer
 bubble.go    a message as a bubble, there and in a session
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
+own.go       the user's CLAUDE.md and skills, for answers and plans when chosen
 with.go      what goes along with what is written on Start, on its button
 beside.go    the list at the right: what the agent goes by, and looked at
 along.go     what goes along with a question, and the prompt to read
@@ -128,6 +129,8 @@ docs/        living specs
 - Outside a build, the agent reads files only in the application's folder,
   connected by the user, and only through `--restricted`. Every request goes
   with it.
+- The user's skills and `CLAUDE.md` count in the work, and elsewhere only when
+  chosen for the project (`Agent.Own`): then without hooks, or running anything.
 - Files that tend to hold secrets (`agent.Unread`) are kept from the agent
   and from the Code page alike.
 - Apart from a build, which runs with the agent's own modes and the user's

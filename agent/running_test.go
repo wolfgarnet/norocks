@@ -29,8 +29,8 @@ func TestWhatItRunsWithIsRead(t *testing.T) {
 
 func TestTheEffortChosenIsAskedFor(t *testing.T) {
 	settings := Settings{Command: []string{"claude"}, Effort: "high"}
-	assert.Contains(t, settings.arguments(Request{}), "--effort")
+	assert.Contains(t, settings.arguments(Request{}, ""), "--effort")
 	assert.Contains(t, settings.workArguments(Work{}), "--effort")
 	settings.Effort = ""
-	assert.NotContains(t, settings.arguments(Request{}), "--effort")
+	assert.NotContains(t, settings.arguments(Request{}, ""), "--effort")
 }

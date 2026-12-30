@@ -178,6 +178,9 @@ func (app *app) showPrompt(request agent.Request, materials []material.Material)
 	if err != nil {
 		return err
 	}
+	if whole, err = app.withOwn(whole); err != nil {
+		return err
+	}
 	app.reader.open(read{title: "The whole prompt", lead: "Just what would be sent, with line breaks shown as such.", text: legible(whole)})
 	return nil
 }
