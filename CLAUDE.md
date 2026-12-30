@@ -55,6 +55,7 @@ browse.go    the Code page: pixframe's code browser, asking about what is
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
 snippet.go   code beside what is said: from its file, suggested, or an example; asked for
+findings.go  what the review says of places in it, as notes under its lines
 describe.go  the Describe page: what the app is, in the user's words
 specify.go   the Specify page: the parts beside the spec, what is written
 iterate.go   the same page on the iterations and their plans
@@ -140,6 +141,7 @@ docs/        living specs
 - Question templates are in `questions.json` beside the settings.
 - Code a reply names (`part.Spot`) is found by its text. When it is gone, say so: never
   show other lines in its place. What is in no file is an `Example`, and said to be one.
+  What is found in a review is looked for in the build's folder (`app.inReview`).
 - Outside a build, the agent reads files only in the application's folder,
   connected by the user, and only through `--restricted`. Every request goes
   with it.

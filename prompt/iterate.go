@@ -49,9 +49,8 @@ func systemOf(scope string) string {
 // schemaOf is a reply's shape with the kinds a scope has.
 func schemaOf(schema string, scope string) string {
 	if _, reviewed := part.Reviewed(scope); reviewed {
-		// The code is that of the copy the work is in, and the window shows
-		// the application's own.
-		schema = strings.ReplaceAll(schema, spotSchema+",", "")
+		// What is found is in the work as it is: nothing is suggested.
+		schema = strings.ReplaceAll(schema, spotSchema, workSpotSchema)
 		return strings.ReplaceAll(schema, `"question", "decision", "requirement", "risk", "note"`, `"decision", "risk", "note"`)
 	}
 	kind := `"step"`

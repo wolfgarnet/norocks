@@ -16,6 +16,7 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/part"
 )
 
@@ -54,11 +55,14 @@ func (source changedSource) Read(path string) (browser.Content, error) {
 			return browser.Content{Change: diff.Between(path, before, after)}, nil
 		}
 	}
-	return browser.Content{}, build.ErrUnchanged
+	// Something can be said of a file that is as it was.
+	text, err := codebase.Read(source.build.Folder, path)
+	return browser.Content{Text: text}, err
 }
 
 // changesWindow shows what a build changed: its files, and the lines of the
-// one picked. It is read; what is found in it is settled in the review.
+// one picked, with what the review says of them. It is read; what is found in
+// it is settled in the review.
 type changesWindow struct {
 	app     *app
 	ui      *ebitenui.UI
@@ -73,13 +77,22 @@ type changesWindow struct {
 	spreads bool
 	bounds  stdimage.Rectangle
 	opening bool
-	width   slot
+	// findings are what is said of places in it, and at the one gone to, -1 for
+	// none. pointing says it is to be brought in sight, once the code has its
+	// place on the screen.
+	findings []finding
+	at       int
+	pointing bool
+	// talk is the conversation it was opened from, "" for none.
+	talk  string
+	width slot
 }
 
 func newChangesWindow(app *app) *changesWindow {
 	shown := &changesWindow{app: app}
 	app.inDialog(func() { shown.browser = browser.New(app.kit, browser.Layout{Width: changedFiles}) })
 	shown.browser.Files.Tree.PressOpens = true
+	shown.browser.OnShow = shown.annotate
 	shown.browser.OnList = func() {
 		if shown.isOpen() && shown.browser.Shown() == "" && len(shown.changes) > 0 {
 			shown.browser.Show(shown.changes[0].Path)
@@ -108,6 +121,7 @@ func (shown *changesWindow) open(made *build.Build) {
 	}
 	app.leaveEditors()
 	shown.made, shown.changes, shown.opening = made, changes, true
+	shown.findings, shown.at, shown.pointing, shown.talk = app.findings(made), -1, false, ""
 	shown.spread = whereChanged(made, changes)
 	shown.spreads = float64(app.window.Bounds().Dy()) >= spreadHeight*app.dialogs.factor
 	shown.browser.Open(changedSource{build: made, changes: changes})
@@ -116,7 +130,12 @@ func (shown *changesWindow) open(made *build.Build) {
 
 func (shown *changesWindow) close() {
 	shown.made, shown.changes, shown.spread = nil, nil, nil
+	shown.findings = nil
 	shown.browser.Open(nil) // the texts are not kept
+	if talk := shown.talk; talk != "" {
+		shown.talk = ""
+		shown.app.talk.open(talk)
+	}
 }
 
 func (shown *changesWindow) build() { shown.app.inDialog(shown.make) }
@@ -152,11 +171,20 @@ func (shown *changesWindow) make() {
 		lead += " Your own changes in the folder are among them."
 	}
 	header.AddChild(app.wrapped(app.kit, lead, theme.Dim, &shown.width))
+	if len(shown.findings) > 0 {
+		header.AddChild(app.wrapped(app.kit, shown.where(), theme.Text, &shown.width))
+	}
 	if shown.spreads {
 		app.addFigure(header, shown.spread, nil, &shown.width)
 	}
 
 	var buttons []widget.PreferredSizeLocateableWidget
+	if len(shown.findings) > 0 {
+		if len(shown.findings) > 1 {
+			buttons = append(buttons, app.button("← Previous finding", "What the review says, place by place", theme.Button, theme.Text, func() { shown.step(-1) }))
+		}
+		buttons = append(buttons, app.button("Next finding →", "What the review says, place by place", theme.Accent, theme.OnKind, func() { shown.step(1) }))
+	}
 	if shown.spread != nil {
 		label := "Show where the change is"
 		if shown.spreads {
@@ -198,4 +226,8 @@ func (shown *changesWindow) update() {
 		shown.build()
 	}
 	shown.ui.Update()
+	if shown.pointing && shown.isOpen() && !shown.browser.View.GetWidget().Rect.Empty() {
+		shown.pointing = false
+		shown.browser.View.ShowNote(shown.findings[shown.at].key())
+	}
 }

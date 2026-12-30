@@ -14,6 +14,7 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/build"
 	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/prompt"
@@ -43,7 +44,8 @@ type excerpt struct {
 
 // excerptOf works out what is shown of a place, from its file's text now; ""
 // for one that can't be read. Only what is found there is said to be there.
-func excerptOf(spot part.Spot, source string) excerpt {
+// before gives its text before the work, nil when it is about none.
+func excerptOf(spot part.Spot, source string, before func() string) excerpt {
 	whole := func(text string) code.Excerpt {
 		return code.ExcerptOf(spot.File, text, 0, strings.Count(text, "\n")).Unnumbered()
 	}
@@ -61,6 +63,12 @@ func excerptOf(spot part.Spot, source string) excerpt {
 		return excerpt{code: code.ExcerptOf(spot.File, source, at, at+count-1), lead: "As it was suggested, and is now · " + where(at, count)}
 	}
 	at, found := spot.Find(source)
+	if !found && before != nil {
+		text := before()
+		if was, there := spot.Find(text); there {
+			return excerpt{code: code.ExcerptOf(spot.File, text, was, was+spot.Lines()-1), lead: "Taken away by the work · was " + where(was, spot.Lines())}
+		}
+	}
 	switch made, suggested := spot.Change(source); {
 	case suggested:
 		return excerpt{code: code.ExcerptOfChange(diff.Between(spot.File, source, made), linesAround), lead: "A suggestion, nothing is changed · " + where(at, spot.Lines())}
@@ -83,13 +91,22 @@ func spotKey(spot part.Spot) string {
 }
 
 // excerpt is what is shown of a place. The file is read again only when it
-// has changed: a page is made often.
-func (app *app) excerpt(spot part.Spot) excerpt {
-	folder, stamp := app.project.Folder, ""
+// has changed: a page is made often. scope is where what is said belongs.
+func (app *app) excerpt(scope string, spot part.Spot) excerpt {
+	folder, stamp, made := app.codeFolder(scope), "", app.inReview(scope)
 	if !spot.Example {
 		stamp = codebase.Stamp(folder, spot.File)
 	}
 	key := folder + "\n" + spotKey(spot)
+	var before func() string
+	if made != nil {
+		key = made.Base + "\n" + key
+		before = func() string {
+			// As if it were gone, only the text there was is read.
+			text, _, _ := made.Texts(build.Change{Path: spot.File, How: "gone"})
+			return text
+		}
+	}
 	if kept, ok := app.excerpts[key]; ok && kept.stamp == stamp {
 		return kept
 	}
@@ -98,19 +115,20 @@ func (app *app) excerpt(spot part.Spot) excerpt {
 		// One that can't be read has none of the lines, and says so.
 		source, _ = codebase.Read(folder, spot.File)
 	}
-	made := excerptOf(spot, source)
-	made.stamp = stamp
+	worked := excerptOf(spot, source, before)
+	worked.stamp = stamp
 	if len(app.excerpts) >= excerptsKept {
 		clear(app.excerpts)
 	}
-	app.excerpts[key] = made
-	return made
+	app.excerpts[key] = worked
+	return worked
 }
 
 // addCode shows the code something is about, where it names any, and offers
-// to show it in its file. Without a folder there are only examples.
-func (app *app) addCode(onto *widget.Container, title string, spots []part.Spot, within *slot) {
-	if app.project.Folder == "" {
+// to show it in its file, or for a review in what changed. scope is where what
+// is said belongs. Without a folder there are only examples.
+func (app *app) addCode(onto *widget.Container, scope string, title string, spots []part.Spot, within *slot) {
+	if app.codeFolder(scope) == "" {
 		spots = slices.DeleteFunc(slices.Clone(spots), func(spot part.Spot) bool { return !spot.Example })
 	}
 	if len(spots) == 0 {
@@ -126,7 +144,7 @@ func (app *app) addCode(onto *widget.Container, title string, spots []part.Spot,
 		shown = spots[:placesShown]
 	}
 	for _, each := range shown {
-		app.addSpot(onto, each, within)
+		app.addSpot(onto, scope, each, within)
 	}
 	var buttons []widget.PreferredSizeLocateableWidget
 	if left := len(spots) - len(shown); left > 0 {
@@ -134,9 +152,12 @@ func (app *app) addCode(onto *widget.Container, title string, spots []part.Spot,
 	}
 	places := slices.DeleteFunc(slices.Clone(spots), func(spot part.Spot) bool { return spot.Example })
 	if len(places) > 0 {
-		label := "Show it in the code"
+		label, run := "Show it in the code", func() { app.browser.explain(title, places) }
 		if slices.ContainsFunc(places, func(spot part.Spot) bool { return spot.Instead != nil }) {
 			label = "Show the change in the code"
+		}
+		if made := app.inReview(scope); made != nil {
+			label, run = "Show it in what changed", func() { app.changesShown.explain(made, title, places) }
 		}
 		if len(places) > 1 {
 			label += " · " + counted(len(places), "place")
@@ -147,7 +168,7 @@ func (app *app) addCode(onto *widget.Container, title string, spots []part.Spot,
 				files = append(files, each.File)
 			}
 		}
-		buttons = append(buttons, app.kit.FlatButton(label, strings.Join(files, "\n"), func() { app.browser.explain(title, places) }))
+		buttons = append(buttons, app.kit.FlatButton(label, strings.Join(files, "\n"), run))
 	}
 	if len(buttons) > 0 {
 		onto.AddChild(app.flow(within, buttons...))
@@ -160,8 +181,8 @@ func (app *app) unfold(key string) {
 }
 
 // addSpot shows one place: what it is, its lines, and what is said of them.
-func (app *app) addSpot(onto *widget.Container, spot part.Spot, within *slot) {
-	theme, made := app.palette, app.excerpt(spot)
+func (app *app) addSpot(onto *widget.Container, scope string, spot part.Spot, within *slot) {
+	theme, made := app.palette, app.excerpt(scope, spot)
 	box := app.column(8, app.kit.InsetsSimple(12))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
 		return widgets.EdgedImage(theme.Background, theme.Border, int(pieceRadius*scale), max(1, int(scale)))
@@ -201,16 +222,13 @@ func (topic topic) inCode() (prompt.Drawable, bool) {
 	if shown == nil || shown.Proposal != nil || !shown.Stands() || len(shown.Code) > 0 || !slices.Contains([]part.Kind{part.Step, part.Decision, part.Risk, part.Note}, shown.Kind) {
 		return prompt.Drawable{}, false
 	}
-	// A review is about a copy, and what is shown is of the application's
-	// own folder.
-	_, reviewed := part.Reviewed(shown.Scope)
-	return prompt.Drawable{Title: shown.Title, Body: shown.Body, Why: shown.Why}, !reviewed
+	return prompt.Drawable{Title: shown.Title, Body: shown.Body, Why: shown.Why}, true
 }
 
 // canShowCode says something can be asked to be shown in the code.
 func (app *app) canShowCode(key string) bool {
 	about, ok := app.topic(key)
-	if !ok || app.demo || app.project.Folder == "" || app.draws[codeOf(key)] != nil {
+	if !ok || app.demo || app.codeFolder(about.scope()) == "" || app.draws[codeOf(key)] != nil {
 		return false
 	}
 	_, ok = about.inCode()
@@ -226,7 +244,7 @@ func (app *app) showCode(key string) {
 	said, _ := about.inCode()
 	name := codeOf(key)
 	delete(app.undrawn, name)
-	run, err := app.start(prompt.ShowCode(said, app.project.Folder), nil)
+	run, err := app.start(prompt.ShowCode(said, app.codeFolder(about.scope())), nil)
 	if err != nil {
 		app.undrawn[name] = sentence(err.Error())
 	} else {

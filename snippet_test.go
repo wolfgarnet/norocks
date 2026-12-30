@@ -53,7 +53,7 @@ func TestWhatIsShownOfAPlace(t *testing.T) {
 		"an example that is there":   {part.Spot{File: "a.go", Text: add, Example: true}, "An example, not in your code · a.go", "total += each", false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			made := excerptOf(test.spot, harvest)
+			made := excerptOf(test.spot, harvest, nil)
 			assert.Equal(t, test.lead, made.lead)
 			assert.Equal(t, test.gone, made.gone)
 			if test.code != "" {
@@ -61,7 +61,7 @@ func TestWhatIsShownOfAPlace(t *testing.T) {
 			}
 		})
 	}
-	made := excerptOf(part.Spot{File: "a.go", First: 9, Text: add, Instead: text("\t\ttotal += 2 * each")}, harvest)
+	made := excerptOf(part.Spot{File: "a.go", First: 9, Text: add, Instead: text("\t\ttotal += 2 * each")}, harvest, nil)
 	assert.Contains(t, made.code.Text(), "total += 2 * each")
 	assert.Contains(t, made.code.Text(), "return total", "with what is around it")
 	assert.Equal(t, 6, made.code.Lines(), "the line as it was is there too")
@@ -152,20 +152,15 @@ func TestShowMeInTheCode(t *testing.T) {
 
 func TestCodeInAConversation(t *testing.T) {
 	app, _ := browsing(t, cause)
-	app.board.Add(part.Part{ID: "adds", Kind: part.Note, Title: "It adds"}, part.Part{ID: "found", Kind: part.Note, Title: "It adds", Scope: part.Review("one")})
+	app.board.Add(part.Part{ID: "adds", Kind: part.Note, Title: "It adds"})
 	app.show(onSpecify)
-	for id, count := range map[string]int{"adds": 2, "found": 0} {
-		key := partTopic(id)
-		next(t, app, `{"answer":"In a loop.",`+whereItAdds+`}`)
-		app.talk.open(key)
-		require.True(t, app.talk.start("How does it work?"))
-		until(t, app, "the reply", func() bool { return len(app.talks) == 0 })
-		tick(t, app, 1280, 820)
-		assert.Len(t, snippets(app.talk.bubbles), count, id)
-		app.talk.close()
-	}
-	app.talk.open(partTopic("adds"))
+	key := partTopic("adds")
+	next(t, app, `{"answer":"In a loop.",`+whereItAdds+`}`)
+	app.talk.open(key)
+	require.True(t, app.talk.start("How does it work?"))
+	until(t, app, "the reply", func() bool { return len(app.talks) == 0 })
 	tick(t, app, 1280, 820)
+	assert.Len(t, snippets(app.talk.bubbles), 2)
 	press(t, app, app.talk.bubbles, "Show it in the code")
 	assert.Equal(t, onCode, app.page)
 	assert.False(t, app.talk.isOpen(), "it would be over the code")

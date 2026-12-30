@@ -53,8 +53,11 @@ func TestCodeIsAskedForWhereItCanBeShown(t *testing.T) {
 	}
 	reviewed := schemaOf(roundSchema, part.Review("one"))
 	assert.True(t, json.Valid([]byte(reviewed)))
-	assert.NotContains(t, reviewed, `"first_line"`, "the work is in a copy")
-	assert.NotContains(t, reviewSystem, `"instead"`)
+	assert.Contains(t, reviewed, `"first_line"`)
+	for _, each := range []string{reviewed, reviewSystem} {
+		assert.NotContains(t, each, `"instead"`, "it is told as it is")
+		assert.NotContains(t, each, `"example": {`)
+	}
 }
 
 func TestReadingWhatIsShownInTheCode(t *testing.T) {

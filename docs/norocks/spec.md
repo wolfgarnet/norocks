@@ -314,8 +314,8 @@ can work on.
 - [ ] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
 - [ ] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
 - [x] **Phase 28: Code in the explanation.** Snippets of the code there is, and examples of
-  what would be, beside the words. Built before 26, as 29 is to be; 29 to 32 are proposed below.
-- [ ] **Phase 29: What happened, explained.** Notes on the changed lines in "What changed".
+  what would be, beside the words. Built before 26, as 29 was; 30 to 32 are proposed below.
+- [x] **Phase 29: What happened, explained.** Notes on the changed lines in "What changed".
 - [ ] **Phase 30: What would change.** A plan's suggestions as one change, over all files.
 - [ ] **Phase 31: Kept after the merge.** "What changed" for work whose copy is gone.
 - [ ] **Phase 32: By step of the plan.** Changes sorted under the steps they belong to.
@@ -1354,6 +1354,21 @@ In `snippet.go`; the snippet is pixframe's `code.Snippet`.
 - A finding has "Show it in what changed". This is why reviews had no places until now:
   the Code page shows the application's folder, and this window shows the copy.
 
+#### Phase 29, as built
+In `findings.go`, `changed.go` and `snippet.go`.
+- **The check names places** in the work, one to three for a decision or a risk, and its cards
+  show the lines as any others do. They are read from the copy the work is in.
+- **"What changed"** has a note under the lines for each: decisions, risks, and those settled
+  dimmed. "Next finding" and "Previous finding" go through them, from file to file.
+- **"Show it in what changed"** is under a finding, where others have "Show it in the code".
+- **Lines taken away** are said to be, and the note is on them as they were.
+- **Lines that are neither** there nor were are said over the file. No others are pointed at.
+- **Conversations about a finding** show code too, and "Show me in the code" is there for what the
+  builder reported, which names no places itself. Both were left out in phase 28.
+- **Once the copy is gone,** the lines are looked for in the application's folder. "What changed"
+  can't be opened then, until phase 31.
+- Not tried with the real agent yet.
+
 #### Phase 30: what would change
 - **"What would change"** beside a plan: the same window, with every suggestion of the plan
   made in memory, by file, each with its step as a note. No file is written.
@@ -1476,3 +1491,4 @@ its notifications whenever wanted.
 - 2026-12-30: phases 28 to 32 proposed: snippets and examples in explanations, and code to say what
   happened and what would.
 - 2026-12-30: phase 28 built: code beside what is said, from the file, suggested or an example.
+- 2026-12-30: phase 29 built: what the review finds is explained under the lines that changed.

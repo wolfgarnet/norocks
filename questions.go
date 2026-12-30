@@ -861,7 +861,7 @@ func (page *questionsPage) makeSection(answer *question.Answer, path []int) *wid
 	}
 	box.AddChild(app.markdown(section.Body, inside)...)
 	app.addFigure(box, section.Figure, nil, inside)
-	app.addCode(box, section.Title, section.Code, inside)
+	app.addCode(box, "", section.Title, section.Code, inside)
 	key := sectionTopic(answer.ID, path)
 	app.addWaiting(box, key, inside)
 	buttons := []widget.PreferredSizeLocateableWidget{app.kit.FlatButton(app.talkLabel(key, section.Thread), "A conversation about this section alone", func() { app.talk.open(key) })}

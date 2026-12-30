@@ -81,7 +81,7 @@ func (page *sessionPage) tellSteps(scope string) {
 		if each.Body != "" {
 			page.say(each.Body, page.app.palette.Text)
 		}
-		page.app.addCode(page.content, each.Title, each.Code, &page.inside)
+		page.app.addCode(page.content, each.Scope, each.Title, each.Code, &page.inside)
 	}
 }
 
@@ -262,7 +262,7 @@ func (page *sessionPage) addStep(index int, step *part.Part, about []*part.Part,
 	if step.Body != "" {
 		box.AddChild(app.wrapped(app.kit, step.Body, theme.Text, &page.within))
 	}
-	app.addCode(box, step.Title, step.Code, &page.within)
+	app.addCode(box, step.Scope, step.Title, step.Code, &page.within)
 	page.content = box
 	for _, each := range append([]*part.Part{step}, about...) {
 		if page.open(each) {
@@ -305,7 +305,7 @@ func (app *app) addRemark(onto *widget.Container, shown *part.Part) {
 	}
 	app.addPoint(onto, mark, ink, shown.Title, shown.Body)
 	app.addFigure(onto, shown.Figure, nil, &slot{})
-	app.addCode(onto, shown.Title, shown.Code, &slot{})
+	app.addCode(onto, shown.Scope, shown.Title, shown.Code, &slot{})
 }
 
 // besideEachOther puts boxes next to each other as far as there is room.

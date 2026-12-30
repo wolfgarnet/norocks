@@ -33,6 +33,20 @@ const spotSchema = `"code": {"type": "array", "items": {"type": "object", "addit
       "instead": {"type": "string", "description": "The lines as they would be, \"\" when they would go. Left out for no suggestion"},
       "example": {"type": "boolean", "description": "The lines are in no file"}}}}`
 
+// workSpotRules are the same for work that is checked.
+const workSpotRules = `
+
+A decision or a risk can have "code": 1 to 3 places in the changes, which the window shows under your words and in the list of what changed, each with your note:
+- Give them where the lines show what was decided, or what is wrong. The reader may not read code: the words must say all of it without them.
+- "note" says in one to three plain sentences what the lines do, and what to notice.
+- "first_line" and "text" are 1 to 30 whole lines just as the file in your working folder has them, without line numbers and without the + or - of the changes. They are how the place is found again: read the file for them, never write them from memory. For something that was taken away, give the lines as they were, with the number they had then.`
+
+const workSpotSchema = `"code": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["file", "first_line", "text", "note"], "properties": {
+      "file": {"type": "string", "description": "The path from your working folder"},
+      "first_line": {"type": "integer"},
+      "text": {"type": "string", "description": "The lines, as the file has them"},
+      "note": {"type": "string"}}}}`
+
 // readSpots reads the code named. One that can't be looked for is left out,
 // and so is a file kept from the agent: the words say it all.
 func readSpots(written json.RawMessage) []part.Spot {

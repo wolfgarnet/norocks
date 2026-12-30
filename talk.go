@@ -99,6 +99,15 @@ func (app *app) topic(key string) (topic, bool) {
 // saidTopic is a key for one thing said in a conversation, by its place.
 func saidTopic(key string, place int) string { return key + "#" + strconv.Itoa(place+1) }
 
+// scope is where what it is about belongs; "" for a section, as an answer goes
+// by the application's own folder.
+func (topic topic) scope() string {
+	if topic.part != nil {
+		return topic.part.Scope
+	}
+	return ""
+}
+
 func (topic topic) title() string {
 	if topic.part != nil {
 		return topic.part.Title
@@ -557,7 +566,7 @@ func (talk *talkWindow) reply(about topic, place int) {
 	}
 	talk.bubble(shown, app.palette.Raised, app.palette.Text, false)
 	if len(each.Code) > 0 {
-		app.comesIn(talk.bubbles, 12, talk.news.came("code "+key), func(onto *widget.Container) { app.addCode(onto, each.Asked, each.Code, &talk.width) })
+		app.comesIn(talk.bubbles, 12, talk.news.came("code "+key), func(onto *widget.Container) { app.addCode(onto, about.scope(), each.Asked, each.Code, &talk.width) })
 	}
 	if each.Figure != nil {
 		inside := &slot{width: max(0, talk.width.width-int(12*app.kit.Factor()))}
@@ -843,9 +852,6 @@ func (app *app) heard(key string, said string, reply prompt.Said) {
 	}
 	exchange := part.Exchange{Asked: said, Reply: reply.Reply, Figure: reply.Figure, Code: reply.Code}
 	if about.part != nil {
-		if _, reviewed := part.Reviewed(about.part.Scope); reviewed {
-			exchange.Code = nil // it is of the copy, not of the application's own folder
-		}
 		about.part.Thread = append(about.part.Thread[:len(about.part.Thread):len(about.part.Thread)], exchange)
 	} else {
 		about.section.Thread = append(about.section.Thread, exchange)
