@@ -321,6 +321,7 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 	if title != "" && answer.Free && !answer.Named && len(answer.Turns) == 1 {
 		answer.Title = title
 	}
+	app.putAside(answer, made.ForLater)
 	turn := answer.Last()
 	if len(made.Work) > 0 && !slices.ContainsFunc(made.Work, func(each part.Part) bool { return each.Kind != part.Note && each.Kind != part.Risk }) {
 		// Nothing to do and nothing to decide: it is an answer.
@@ -350,6 +351,9 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 			title = answer.Title
 		}
 		job = app.board.AddJob(title, turn.Asked)
+		if len(answer.Jobs) > 0 {
+			answer.Aim = nil // it was about the work before
+		}
 		answer.Jobs = append(answer.Jobs, job)
 	} else if found := app.board.Find(job); !strings.Contains(found.Body, turn.Asked) {
 		found.Body += "\n\n" + turn.Asked
@@ -393,7 +397,9 @@ func (app *app) responseRequest(answer *question.Answer) agent.Request {
 		after = first.Job()
 		told.Parts = slices.Concat(told.Parts, []*part.Part{app.board.Find(after)}, app.board.In(after).Parts)
 	}
-	return prompt.Respond(told, answer, job, after)
+	request := prompt.Respond(told, answer, job, after)
+	request.Prompt = prompt.Aim(request.Prompt, answer.Aim)
+	return request
 }
 
 // tellDecided sends what the user decided, for what follows from it.

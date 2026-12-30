@@ -1,6 +1,6 @@
 # No Rocks: Living Spec
 
-Status: **version 1 built; version 2 built up to phase 24, but for phase 22**. Phases
+Status: **version 1 built; version 2 built up to phase 25, but for phase 22; phase 25 to be tried**. Phases
 wait for confirmation.
 
 ## Goal
@@ -305,7 +305,7 @@ can work on.
 - [x] **Phase 23: Figures.** Charts and pictograms with a choice, a risk or an
   explanation, where they say more than words. Built before phase 22.
 - [x] **Phase 24: Your skills in answers too.** A setting, off from the start.
-- [ ] **Phase 25: Guard rails, said.** Proposed below, for before phase 22. What the project
+- [x] **Phase 25: Guard rails, said.** Built before phase 22. What the project
   is, isn't, always does and leaves alone, and what a session is about.
 - [ ] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
 - [ ] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
@@ -1220,6 +1220,24 @@ agent's judgement: it will miss some, and nag about others.
   never rewrites their text. It is the second file the app writes in the application's
   folder.
 
+#### Phase 25, as built
+The rails are in `rail/`, the page in `rails.go`, a session's line in `aim.go`.
+- **They go along** in `app.compose`, which all that is asked passes, the work too. What is
+  only suggested doesn't.
+- **"Never"** can be chosen for "Hands off" with files, folders or commands named, and the
+  card says that the app can't stop the agent yet.
+- **A rail is added in a form**, from its group's "Add…", in place of a box on the page.
+- **Suggestions** turned down aren't made again. Taking, changing and removing can be undone.
+- **A session's goal** shows once its work is begun, as the plan says it itself before
+  that; or at once when the user writes it, under More. What the user wrote counts over
+  the plan's, until the session gets another piece of work.
+- **For later** is filled by answers, plans and the builder's report. A card's own
+  conversation doesn't add to it yet: it says that something belongs elsewhere, as before.
+  In the work on an iteration of the spec, which has no session, it is a note in the review.
+- **The file** is `docs/guard-rails.md`, or where the user wants it, but never `CLAUDE.md`.
+- The project's file is version 24.
+- Not tried with the real Claude Code: how well it keeps to a rail is for the user to judge.
+
 #### Phase 26: noticed
 - **A plan** is compared with the rails before it is shown. A step that crosses one says
   which, and why the agent wants it.
@@ -1338,3 +1356,5 @@ its notifications whenever wanted.
   under that name is copied the first time it starts.
 - 2026-12-30: guard rails proposed, as phases 25 to 27, begun before phase 22. A control center
   noted for after them.
+- 2026-12-30: phase 25 built: guard rails go along with all that is asked, and a session
+  has its goal and what is for later at its top.

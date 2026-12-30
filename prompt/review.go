@@ -74,7 +74,7 @@ const Reported = "The agent that built it says so"
 // plan is a decision to settle, what it is unsure of a risk, and the rest
 // notes. One without the headings is a note.
 func Report(text string) []part.Part {
-	titles := map[string]string{builtHeading: "What a user can do now", tryHeading: "How to try it"}
+	titles := map[string]string{builtHeading: "What a user can do now", tryHeading: "How to try it", laterHeading: "Left for later"}
 	var parts []part.Part
 	known := false
 	for _, note := range split(text) {
@@ -85,7 +85,7 @@ func Report(text string) []part.Part {
 		heading := strings.Trim(note.Title, "*: ")
 		var kind part.Kind
 		switch heading {
-		case builtHeading, tryHeading:
+		case builtHeading, tryHeading, laterHeading:
 			known = true
 			if note.Title = titles[heading]; note.Body != "" {
 				parts = append(parts, note)

@@ -175,7 +175,7 @@ func (app *app) moveTo(path string) {
 
 // hasContent says there is something in the project besides its folder.
 func (app *app) hasContent() bool {
-	return len(app.board.Parts)+len(app.project.Answers)+len(app.project.Builds) > 0 || strings.TrimSpace(app.describe.editor.GetText()) != ""
+	return len(app.board.Parts)+len(app.project.Answers)+len(app.project.Builds)+len(app.project.Rails.Rails) > 0 || strings.TrimSpace(app.describe.editor.GetText()) != ""
 }
 
 // useFolder lets the agent read a folder; "" lets it read none.

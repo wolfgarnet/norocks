@@ -17,15 +17,15 @@ func TestWritingASpec(t *testing.T) {
 		require.NoError(t, err)
 		return string(data)
 	}
-	require.NoError(t, WriteSpec(folder, place, "first", "", false))
+	require.NoError(t, WriteFile(folder, place, "first", "", false))
 	assert.Equal(t, "first", read())
-	require.NoError(t, WriteSpec(folder, place, "second", Sum("first"), false), "as this app left it")
+	require.NoError(t, WriteFile(folder, place, "second", Sum("first"), false), "as this app left it")
 
 	require.NoError(t, os.WriteFile(filepath.Join(folder, place), []byte("by hand"), 0o600))
 	require.NoError(t, os.Chmod(filepath.Join(folder, place), 0o600))
-	assert.ErrorIs(t, WriteSpec(folder, place, "third", Sum("second"), false), ErrOthers)
+	assert.ErrorIs(t, WriteFile(folder, place, "third", Sum("second"), false), ErrOthers)
 	assert.Equal(t, "by hand", read())
-	require.NoError(t, WriteSpec(folder, place, "third", Sum("second"), true))
+	require.NoError(t, WriteFile(folder, place, "third", Sum("second"), true))
 	assert.Equal(t, "third", read())
 	info, err := os.Stat(filepath.Join(folder, place))
 	require.NoError(t, err)
@@ -48,7 +48,7 @@ func TestASpecStaysInTheFolder(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(outside, "mine.md"), []byte("mine"), 0o600))
 	require.NoError(t, os.Symlink(filepath.Join(outside, "mine.md"), filepath.Join(folder, "link.md")))
 	for _, place := range []string{"../spec.md", "/tmp/spec.md", "docs/spec.md", "link.md", "spec.go", ".git/spec.md", ""} {
-		assert.Error(t, WriteSpec(folder, place, "x", "", true), place)
+		assert.Error(t, WriteFile(folder, place, "x", "", true), place)
 	}
 	entries, err := os.ReadDir(outside)
 	require.NoError(t, err)

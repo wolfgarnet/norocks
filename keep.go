@@ -304,7 +304,7 @@ func (page *keepPage) writeAndCommit(made *build.Build, message string, replace 
 		if made.SpecPath == path && made.Spec != "" && made.Tree != "" {
 			left = made.Spec
 		}
-		err := codebase.WriteSpec(made.Folder, path, text, left, replace)
+		err := codebase.WriteFile(made.Folder, path, text, left, replace)
 		if errors.Is(err, codebase.ErrOthers) {
 			app.window.Ask(widgets.Question{
 				Title: "Replace the spec that is there?", Yes: "Replace", No: "Keep it", Risky: true,

@@ -314,7 +314,7 @@ func (app *app) work(made *build.Build, said string, documents []material.Materi
 	}
 	settings := app.agent()
 	session, err := agent.Begin(settings, agent.Work{
-		Folder: made.Folder, Mode: made.Mode, Session: made.Session, Resume: made.Begun, Rules: prompt.BuildRules, Said: said,
+		Folder: made.Folder, Mode: made.Mode, Session: made.Session, Resume: made.Begun, Rules: prompt.BuildRules, Said: prompt.Aim(said, app.writtenAim(made.Iteration)),
 	})
 	if err != nil {
 		made.Add(build.Entry{Kind: build.Problem, Text: app.explain(err), When: app.now()})
@@ -418,6 +418,7 @@ func (app *app) takeStep(working *working, step agent.Step) {
 		app.dropWork(working)
 		if made.Ended = step.Done; step.Done {
 			made.Open = nil
+			app.keepForLater(made.Iteration, made.LastSaid())
 		}
 		if step.Err != nil {
 			working.session.Stop()

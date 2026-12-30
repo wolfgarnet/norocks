@@ -251,6 +251,9 @@ func (app *app) running() int {
 	if app.naming != nil {
 		count++
 	}
+	if app.suggesting != nil {
+		count++
+	}
 	count += len(app.draws)
 	return count
 }
@@ -293,6 +296,7 @@ func (app *app) pollAgent() {
 		}
 	}
 	app.pollDrawings()
+	app.pollSuggesting()
 	if app.naming != nil {
 		if last, ended := app.naming.poll(); ended {
 			app.finishNaming(last)
@@ -678,6 +682,10 @@ func (app *app) close() error {
 	if app.naming != nil {
 		running = append(running, app.naming)
 		app.naming = nil
+	}
+	if app.suggesting != nil {
+		running = append(running, app.suggesting)
+		app.suggesting = nil
 	}
 	for name, each := range app.draws {
 		running = append(running, each.run)

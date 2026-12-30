@@ -132,6 +132,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	clear(app.unseen)
 	app.checkDue = nil
 	app.linkFailure, app.linksSought, app.namingFailure = "", false, ""
+	app.suggestFailure = ""
 	clear(app.undrawn)
 	clear(app.asksStill)
 	app.talk.reset()

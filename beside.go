@@ -349,7 +349,7 @@ func (page *homePage) goesBy() goesBy {
 			page.goes.show()
 		}))
 	}
-	by.lines = append(by.lines, app.ownLines()...)
+	by.lines = append(append(by.lines, app.railLines()...), app.ownLines()...)
 	by.add = page.goes.moreItems
 	return by
 }
@@ -390,7 +390,7 @@ func (page *sessionPage) goesBy() goesBy {
 		}
 		by.lines = append(by.lines, app.lineOf(each, flip))
 	}
-	by.lines = append(by.lines, app.ownLines()...)
+	by.lines = append(append(by.lines, app.railLines()...), app.ownLines()...)
 	by.add = func() []menu.Item {
 		return app.addItems(func(added material.Material) {
 			if _, err := added.Read(); err != nil {
@@ -445,7 +445,7 @@ func (page *sessionPage) specGoesBy() goesBy {
 		}
 		by.lines = append(by.lines, app.lineOf(each, flip))
 	}
-	by.lines = append(by.lines, app.ownLines()...)
+	by.lines = append(append(by.lines, app.railLines()...), app.ownLines()...)
 	by.add = func() []menu.Item {
 		return []menu.Item{{Name: "A document, for everything in this project…", Run: func() { app.pickDocument(app.addDocument) }}}
 	}

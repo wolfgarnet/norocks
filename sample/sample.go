@@ -5,6 +5,7 @@ package sample
 import (
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/question"
+	"github.com/wolfgarnet/norocks/rail"
 )
 
 // Title is the made-up project's name.
@@ -223,4 +224,14 @@ func Work(again bool) (string, string, []part.Part) {
 				{Name: "Looks like the workshop's own", Choice: 1, Value: 1}, {Name: "Looks like the workshop's own", Choice: 2, Value: 3},
 			}}},
 	}, steps...)
+}
+
+// Rails are the made-up guard rails suggested.
+func Rails() []rail.Rail {
+	return []rail.Rail{
+		{Group: rail.Is, Text: "An invoice app for small workshops, used on the spot", Why: "The description begins with it."},
+		{Group: rail.Isnt, Text: "It isn't bookkeeping", Why: "You agreed that it only shows what is paid."},
+		{Group: rail.Always, Text: "Everything works without a signal", Why: "The description says an invoice must never be lost for that."},
+		{Group: rail.HandsOff, Text: "The numbers of invoices already sent", Why: "The customer has them on paper."},
+	}
 }

@@ -46,6 +46,9 @@ picking.go   the documents picked for a question by the app
 ready.go     the Ready page: the check, the spec in the repository, the log
 reader.go    something to read over the window
 next.go      accepting what is presented, the recap
+rails.go     the Guard rails page: what the agent stays within, suggested, in the
+             repository
+aim.go       what a session is about, at its top, and what is for later
 templates.go the page where the questions are changed
 browse.go    the Code page: the files, the one picked, asking about it
 describe.go  the Describe page: what the app is, in the user's words
@@ -74,6 +77,7 @@ motion.go    what is new comes in, the dots beat, what was settled lights up
 theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
+rail/        a project's guard rails, and those suggested; no UI
 question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
@@ -116,6 +120,8 @@ docs/        living specs
   Look at one with `board.In(scope)`; change through the whole board.
 - One session is one piece of work. What may be another is the user's to say
   (`Answer.Held`), and a plan replaced is kept (`Turn.Before`).
+- A guard rail is the user's: the agent's are `Set.Suggested` until taken. All that is
+  asked passes `app.compose`, which adds them.
 - A change to the board goes through `app.change`, so it can be undone.
 
 ## Data
@@ -142,8 +148,8 @@ docs/        living specs
 - A copy to build in is in `.claude/worktrees/` of the repository, kept from git in
   its `info/exclude`; beside the repository only when committed files build from what
   lies there (`build.placeFor`).
-- The app writes one file in the application's folder, the spec, and only
-  when the user asks (`codebase.WriteSpec`).
+- The app writes two files in the application's folder, the spec and the guard rails,
+  and only when the user asks (`codebase.WriteFile`). Never the user's `CLAUDE.md`.
 - What the user wrote goes to the agent on standard input, never in its
   arguments, which others on the computer can read.
 

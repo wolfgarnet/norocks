@@ -65,6 +65,8 @@ const (
 	onSettings
 	// onKeep is accepted work committed, merged and pushed.
 	onKeep
+	// onRails is what the agent stays within, in all of the project.
+	onRails
 )
 
 // app is the window and the project it shows.
@@ -114,6 +116,11 @@ type app struct {
 	ready  *readyPage
 	works  *buildPage
 	setup  *settingsPage
+	rails  *railsPage
+	// suggesting is the agent looking for guard rails to suggest, nil for not,
+	// and suggestFailure why it last came to nothing.
+	suggesting     *asking
+	suggestFailure string
 	// keeping is the page where accepted work is kept.
 	keeping *keepPage
 	// working is the work under way, each an agent of its own.
@@ -285,6 +292,7 @@ func newApp(given options) (*app, error) {
 	result.browser, result.ready = newCodePage(result), newReadyPage(result)
 	result.works = newBuildPage(result)
 	result.setup = newSettingsPage(result)
+	result.rails = newRailsPage(result)
 	result.keeping = newKeepPage(result)
 	result.box, result.reader = &askBox{app: result}, &reader{app: result}
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
@@ -383,6 +391,8 @@ func (app *app) show(page page) {
 	case onKeep:
 		app.keeping.look()
 		app.body.AddChild(app.keeping.container)
+	case onRails:
+		app.body.AddChild(app.rails.container)
 	}
 	app.refresh()
 }
@@ -447,6 +457,7 @@ func (app *app) refresh() {
 	app.works.rebuild()
 	app.setup.rebuild()
 	app.keeping.rebuild()
+	app.rails.rebuild()
 	app.talk.rebuild()
 	app.setMenus()
 	app.window.SetTitle(app.project.Name() + " — No Rocks")
@@ -764,7 +775,7 @@ func (app *app) makeStrip() *widget.Container {
 		app.stripWidth.width = max(0, app.root.GetWidget().Rect.Dx()-int(40*app.kit.Factor()))
 	}
 	switch app.page {
-	case onCode, onQuestions, onTemplates, onSettings:
+	case onCode, onQuestions, onTemplates, onSettings, onRails:
 		row.AddChild(app.flow(&app.stripWidth, steps...))
 		return row
 	}

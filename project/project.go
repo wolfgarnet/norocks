@@ -20,11 +20,12 @@ import (
 	"github.com/wolfgarnet/norocks/material"
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/question"
+	"github.com/wolfgarnet/norocks/rail"
 )
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 23
+const version = 24
 
 const fileName = "project.json"
 
@@ -78,6 +79,10 @@ type Project struct {
 	Looked map[string]material.Looks `json:"looked,omitempty"`
 	// HideBeside keeps the list of what the agent goes by out of sight.
 	HideBeside bool `json:"hide_beside,omitempty"`
+	// Rails are its guard rails, and RailsWritten those as last written to the
+	// application's folder.
+	Rails        rail.Set `json:"rails,omitzero"`
+	RailsWritten Written  `json:"rails_written,omitzero"`
 	// Conclusions are those of conversations not used or dropped yet, by
 	// what they are about.
 	Conclusions map[string]string `json:"conclusions,omitempty"`
@@ -139,7 +144,7 @@ func (project *Project) SpecTitle() string {
 // Empty says there is nothing in it to keep.
 func (project *Project) Empty() bool {
 	return project.Title == "" && strings.TrimSpace(project.Description) == "" && len(project.Parts) == 0 &&
-		len(project.Answers) == 0 && project.Folder == ""
+		len(project.Answers) == 0 && project.Folder == "" && project.Rails.IsZero()
 }
 
 // Store is the folder the projects are in.

@@ -123,6 +123,10 @@ type Answer struct {
 	// what came back to its last turn, while the user is asked whose it is.
 	From string `json:"from,omitempty"`
 	Held *Held  `json:"held,omitempty"`
+	// Aim is what the user says it is about, over what its plan says; nil for
+	// nothing. Asides are what came up beside that.
+	Aim    *part.Aim `json:"aim,omitempty"`
+	Asides []*Aside  `json:"asides,omitempty"`
 	// Looked is what the agent looked at by itself for it.
 	Looked material.Looks `json:"looked,omitempty"`
 	// Changed is when something last came of it.

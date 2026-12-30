@@ -240,7 +240,7 @@ func (app *app) placeSpec() {
 func (app *app) writeSpec() {
 	open := app.board.In("").LeftOpen()
 	if len(open) == 0 {
-		app.putSpec(false)
+		app.putSpec()
 		return
 	}
 	var lines []string
@@ -253,26 +253,34 @@ func (app *app) writeSpec() {
 	app.window.Ask(widgets.Question{
 		Title: "Write the spec with " + counted(len(open), "part") + " open?", Yes: "Write it", No: "Not yet",
 		Text: strings.Join(lines, "\n") + "\n\nThe file lists them as left open. Nothing is decided for you.",
-	}, func() { app.putSpec(false) })
+	}, func() { app.putSpec() })
 }
 
-// putSpec writes the file. One that isn't as this app left it is replaced
-// only when the user says so.
-func (app *app) putSpec(replace bool) {
+// putSpec writes the file.
+func (app *app) putSpec() {
 	path, text := app.specPath(), app.specText()
-	err := codebase.WriteSpec(app.project.Folder, path, text, app.project.Written.Sum, replace)
+	app.putFile(path, text, app.project.Written.Sum, false, func() {
+		app.project.Written = project.Written{Path: path, Sum: codebase.Sum(text), Open: len(app.board.In("").LeftOpen()), When: app.now()}
+	})
+}
+
+// putFile writes a file the user asked for in the application's folder, and
+// runs written once it is there. One that isn't as this app left it is replaced
+// only when the user says so.
+func (app *app) putFile(path string, text string, left string, replace bool, written func()) {
+	err := codebase.WriteFile(app.project.Folder, path, text, left, replace)
 	if errors.Is(err, codebase.ErrOthers) {
 		app.window.Ask(widgets.Question{
 			Title: "Replace the file that is there?", Yes: "Replace", No: "Keep it", Risky: true,
 			Text: path + " isn't as this app left it: someone else wrote or changed it. Replacing it loses what they wrote.",
-		}, func() { app.putSpec(true) })
+		}, func() { app.putFile(path, text, left, true, written) })
 		return
 	}
 	if err != nil {
 		app.window.Notices.Notify(sentence(err.Error()))
 		return
 	}
-	app.project.Written = project.Written{Path: path, Sum: codebase.Sum(text), Open: len(app.board.In("").LeftOpen()), When: app.now()}
+	written()
 	app.window.Notices.Notify("Written to " + path)
 	app.refresh()
 }

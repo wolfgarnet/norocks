@@ -209,6 +209,7 @@ func (app *app) menuList() []menu.Menu {
 			action("Build", "Ctrl+7", func() { app.showBuild("") }),
 			action("Review", "Ctrl+8", func() { app.showReview("") }),
 			action("Keep it", "Ctrl+9", func() { app.showKeep("") }),
+			action("Guard rails", "", func() { app.show(onRails) }),
 			menu.Separator,
 			action("Switch theme", "Ctrl+T", app.switchTheme),
 		}},

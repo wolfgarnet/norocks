@@ -27,6 +27,7 @@ const (
 	markChanged
 	markLeftOut
 	markSkill
+	markRail
 )
 
 // The marks are drawn on a square of markGrid, in lines of markLine.
@@ -69,6 +70,7 @@ var markLines = map[glyph][][]spot{
 	markSpec:     {sheet(), {{9.5, 11}, {15.5, 11}}, {{9.5, 15.5}, {15.5, 15.5}}},
 	markCode:     {{{8, 6}, {2.5, 12}, {8, 18}}, {{16, 6}, {21.5, 12}, {16, 18}}},
 	markSkill:    {{{12, 3}, {14.5, 9.5}, {21, 12}, {14.5, 14.5}, {12, 21}, {9.5, 14.5}, {3, 12}, {9.5, 9.5}, {12, 3}}},
+	markRail:     {{{3, 9}, {21, 9}}, {{3, 15}, {21, 15}}, {{7, 4}, {7, 20}}, {{17, 4}, {17, 20}}},
 	markSearch:   {ring(10.5, 10.5, 6.5, 0, 4), {{15.5, 15.5}, {21, 21}}},
 	markLeftOut:  {ring(12, 12, 9, 0, 4), {{6, 6}, {18, 18}}},
 	markChanged:  {{{4, 20}, {5, 15.5}, {16, 4.5}, {19.5, 8}, {8.5, 19}, {4, 20}}},

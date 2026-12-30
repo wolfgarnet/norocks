@@ -25,8 +25,8 @@ func Sum(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// SpecProblem says why a spec can't be written to a path in the folder, or
-// "".
+// SpecProblem says why a spec, or another file of this app's, can't be written
+// to a path in the folder, or "".
 func SpecProblem(path string) string {
 	switch {
 	case !strings.EqualFold(filepath.Ext(path), ".md"):
@@ -34,7 +34,7 @@ func SpecProblem(path string) string {
 	case !filepath.IsLocal(filepath.FromSlash(path)):
 		return "a path inside the application's folder"
 	case slices.Contains(strings.Split(filepath.ToSlash(path), "/"), ".git"), agent.Unread(path):
-		return "not a place for a spec"
+		return "not a place for it"
 	}
 	return ""
 }
@@ -68,13 +68,13 @@ func sumIn(root *os.Root, path string) (string, error) {
 	return Sum(string(data)), nil
 }
 
-// WriteSpec writes a spec to a path in the folder, whole or not at all, and
-// never outside it. left is the sum of the file as this app last wrote it,
+// WriteFile writes a text, as a spec, to a path in the folder, whole or not at
+// all, and never outside it. left is the sum of the file as this app last wrote it,
 // "" for never: one that is otherwise is ErrOthers, unless replace says to
 // write over it.
-func WriteSpec(folder string, path string, text string, left string, replace bool) error {
+func WriteFile(folder string, path string, text string, left string, replace bool) error {
 	if problem := SpecProblem(path); problem != "" {
-		return fmt.Errorf("the spec's place must be %s", problem)
+		return fmt.Errorf("its place must be %s", problem)
 	}
 	root, err := os.OpenRoot(folder)
 	if err != nil {
@@ -94,12 +94,12 @@ func WriteSpec(folder string, path string, text string, left string, replace boo
 		mode = info.Mode().Perm()
 	}
 	if err := root.MkdirAll(filepath.Dir(local), 0o755); err != nil {
-		return fmt.Errorf("making the spec's folder: %w", err)
+		return fmt.Errorf("making its folder: %w", err)
 	}
 	beside := local + "." + rand.Text()[:8]
 	file, err := root.OpenFile(beside, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
-		return fmt.Errorf("writing the spec: %w", err)
+		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	_, err = file.WriteString(text)
 	err = errors.Join(err, file.Sync(), file.Close())
@@ -107,7 +107,7 @@ func WriteSpec(folder string, path string, text string, left string, replace boo
 		err = root.Rename(beside, local)
 	}
 	if err != nil {
-		return fmt.Errorf("writing the spec: %w", errors.Join(err, root.Remove(beside)))
+		return fmt.Errorf("writing %s: %w", path, errors.Join(err, root.Remove(beside)))
 	}
 	return nil
 }

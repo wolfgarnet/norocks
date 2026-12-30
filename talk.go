@@ -282,7 +282,8 @@ func (app *app) starters(key string, kind part.Kind) []menu.Item {
 	if len(own) > 0 {
 		items = append(items, menu.Item{Name: "Your questions", Items: own})
 	}
-	return append(items, menu.Item{Name: "Write your own…", Run: func() { app.talk.open(key) }})
+	items = append(items, menu.Item{Name: "Write your own…", Run: func() { app.talk.open(key) }})
+	return append(items, menu.Item{Name: "Make this a guard rail…", Run: func() { app.railFrom(key) }})
 }
 
 // onRightPress runs something with where a widget was pressed by the right

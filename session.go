@@ -272,6 +272,7 @@ func (page *sessionPage) rebuild() {
 	page.head.AddChild(app.ends(back, app.wrapped(app.kit, brief(answer.Title, 80), theme.Dim, &slot{}),
 		app.menuButton("More ▼", "Everything else that can be done here", func() []menu.Item { return page.items(answer) })))
 
+	page.addAim(answer)
 	if page.looksBack {
 		page.news.begin(answer.ID + "/plan")
 		name := page.newScreen(func() string { return page.lookBack(answer.Job()) })
@@ -1337,6 +1338,7 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	if !page.beside.shows() && !app.demo {
 		items = append(items, menu.Item{Name: "What Claude goes by", Items: app.besideItems(page.beside)})
 	}
+	add("What this session is about…", func() { app.writeAim(answer) })
 	add("Rename…", func() { app.renameSession(answer) })
 	if made != nil && !made.Removed && !app.building(job) {
 		if made.Settling() {

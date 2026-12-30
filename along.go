@@ -30,7 +30,8 @@ func (app *app) compose(request agent.Request, materials []material.Material) (a
 	if err != nil {
 		return agent.Request{}, err
 	}
-	return prompt.With(request, given), nil
+	// Here, as all that is asked passes here: nothing goes without them.
+	return prompt.Rails(prompt.With(request, given), app.project.Rails.Rails), nil
 }
 
 // along is what goes with a question being written: what always does, what
