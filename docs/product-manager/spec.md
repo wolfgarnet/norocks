@@ -1230,3 +1230,4 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-29: a chart can be asked for, and an answer can compare what it names.
 - 2026-12-30: flow charts, and the skills used listed with what the agent did.
 - 2026-12-30: phase 24 built: the user's skills and `CLAUDE.md` in answers and plans, when chosen.
+- 2026-12-30: a button with more words than fit has them on more lines.

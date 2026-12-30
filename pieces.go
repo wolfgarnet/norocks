@@ -214,9 +214,70 @@ func (app *app) holdProse(shown *prose, slot *slot) *widget.Container {
 	return holder
 }
 
+// wrappingFlow is pixframe's, but a button too wide for it has its words on more
+// lines, as what the agent suggests to say can be long.
+type wrappingFlow struct {
+	*widgets.FlowLayout
+	face *text.Face
+	// width is the last it had, and whole the labels that were cut.
+	width int
+	whole map[*widget.Text]cutLabel
+}
+
+// cutLabel is a label as given, and with its longest words cut.
+type cutLabel struct{ given, shown string }
+
+// fit has each button be no wider than the layout.
+func (layout *wrappingFlow) fit(children []widget.PreferredSizeLocateableWidget) {
+	if layout.width <= 0 {
+		return
+	}
+	for _, child := range children {
+		button, ok := child.(*widget.Button)
+		if !ok || button.Text() == nil {
+			continue
+		}
+		label := button.Text()
+		if cut, known := layout.whole[label]; known && label.Label == cut.shown {
+			label.Label = cut.given
+		}
+		delete(layout.whole, label)
+		position := widget.TextPositionCenter
+		label.MaxWidth = 0
+		if wide, _ := button.PreferredSize(); wide > layout.width {
+			words, _ := label.PreferredSize()
+			room := float64(max(1, layout.width-(wide-words)))
+			cut := cutLabel{given: label.Label, shown: cutWords(label.Label, room, false, func(word string) float64 {
+				length, _ := text.Measure(word, *layout.face, 0)
+				return length
+			})}
+			if cut.shown != cut.given {
+				layout.whole[label] = cut
+				label.Label = cut.shown
+			}
+			label.MaxWidth, position = room, widget.TextPositionStart
+		}
+		label.SetPosition(&widget.TextPositioning{HTextPosition: position, VTextPosition: widget.TextPositionCenter})
+	}
+}
+
+func (layout *wrappingFlow) PreferredSize(children []widget.PreferredSizeLocateableWidget) (int, int) {
+	layout.fit(children)
+	return layout.FlowLayout.PreferredSize(children)
+}
+
+func (layout *wrappingFlow) Layout(children []widget.PreferredSizeLocateableWidget, rect stdimage.Rectangle) {
+	layout.width = rect.Dx()
+	layout.fit(children)
+	layout.FlowLayout.Layout(children, rect)
+}
+
 // flow lays widgets along, wrapping onto more lines.
 func (app *app) flow(slot *slot, children ...widget.PreferredSizeLocateableWidget) *widget.Container {
-	layout := widgets.NewFlowLayout(int(flowGap*app.kit.Factor()), app.relayout)
+	layout := &wrappingFlow{
+		FlowLayout: widgets.NewFlowLayout(int(flowGap*app.kit.Factor()), app.relayout),
+		face:       app.strong.TextFace(), whole: map[*widget.Text]cutLabel{}, // the widest a button has
+	}
 	if slot.width > 0 {
 		// Told the width it will have, it is as tall at once as it will be.
 		layout.Layout(nil, stdimage.Rect(0, 0, slot.width, 0))
