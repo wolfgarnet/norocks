@@ -9,8 +9,8 @@ import (
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/project"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/project"
 )
 
 // saveTicks is how often what changed is saved: twice a second.

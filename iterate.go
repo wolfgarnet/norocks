@@ -9,7 +9,7 @@ import (
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // scope is whose parts are worked on: those on show, else the spec's.

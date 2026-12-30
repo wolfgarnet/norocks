@@ -1,10 +1,10 @@
-# productmanager
+# norocks
 
 A desktop app on top of Claude Code in which a product manager steers an AI
 agent through building an application: by asking in their own words, or through
 a spec and its iterations. The agent proposes,
 the product manager decides. Built on pixframe (`../pixframe`). See
-`docs/product-manager/spec.md`.
+`docs/norocks/spec.md`.
 
 ## Commands
 
@@ -120,11 +120,13 @@ docs/        living specs
 
 ## Data
 
-- Projects are in `$XDG_DATA_HOME/productmanager/projects/` (else
+- Projects are in `$XDG_DATA_HOME/norocks/projects/` (else
   `~/.local/share/`), the user's alone (`0600`): they say what is planned.
-- Settings are in `os.UserConfigDir()/productmanager/settings.json`.
+- Settings are in `os.UserConfigDir()/norocks/settings.json`.
   A project's own (account, program, model, effort) are in its file, over those:
   run the agent with `app.agent()`.
+- The app was called productmanager: what it kept under that name is copied once
+  (`config.Adopt`), and stays there.
 - Question templates are in `questions.json` beside the settings.
 - Outside a build, the agent reads files only in the application's folder,
   connected by the user, and only through `--restricted`. Every request goes

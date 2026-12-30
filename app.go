@@ -23,13 +23,13 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/config"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/project"
-	"github.com/wolfgarnet/productmanager/prompt"
-	"github.com/wolfgarnet/productmanager/question"
-	"github.com/wolfgarnet/productmanager/sample"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/config"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/project"
+	"github.com/wolfgarnet/norocks/prompt"
+	"github.com/wolfgarnet/norocks/question"
+	"github.com/wolfgarnet/norocks/sample"
 )
 
 // revealTicks is how long after one part of a reply the next shows, at 60
@@ -449,7 +449,7 @@ func (app *app) refresh() {
 	app.keeping.rebuild()
 	app.talk.rebuild()
 	app.setMenus()
-	app.window.SetTitle(app.project.Name() + " — Product manager")
+	app.window.SetTitle(app.project.Name() + " — No Rocks")
 	within := app.board.In(app.scope())
 	settled, total := within.Progress()
 	app.status.Right = "Saved as you work · ? for help"

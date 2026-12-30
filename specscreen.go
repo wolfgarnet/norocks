@@ -10,9 +10,9 @@ import (
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/prompt"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/prompt"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 // openSpec shows the spec, the list of iterations or a plan as anything

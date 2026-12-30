@@ -8,8 +8,8 @@ import (
 
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/agent/agenttest"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/agent/agenttest"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 func sought(app *app) func() bool { return func() bool { return app.linking == nil } }

@@ -8,8 +8,8 @@ import (
 
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 // namedAtMost is how many of the parts about to be accepted are named.

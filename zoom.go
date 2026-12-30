@@ -11,8 +11,8 @@ import (
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/config"
-	"github.com/wolfgarnet/productmanager/lettering"
+	"github.com/wolfgarnet/norocks/config"
+	"github.com/wolfgarnet/norocks/lettering"
 )
 
 // The sizes of text, the window's before scaling and the others beside it.

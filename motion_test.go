@@ -14,8 +14,8 @@ import (
 
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/config"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/config"
 )
 
 // coming are what is on its way in, one in another counted too.

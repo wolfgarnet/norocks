@@ -10,11 +10,11 @@ import (
 
 	"github.com/wolfgarnet/pixframe/history"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/material"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/prompt"
-	"github.com/wolfgarnet/productmanager/sample"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/material"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/prompt"
+	"github.com/wolfgarnet/norocks/sample"
 )
 
 // closeWait is how long closing waits for a stopped agent to be gone.

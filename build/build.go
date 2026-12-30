@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/material"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/material"
 )
 
 // Kind is what an entry in a build's log is.

@@ -14,12 +14,12 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/codebase"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/project"
-	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/codebase"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/project"
+	"github.com/wolfgarnet/norocks/prompt"
 )
 
 const (

@@ -8,8 +8,8 @@ import (
 
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/material"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/material"
 )
 
 // goesAlong is what goes with what is written on Start, told on a button

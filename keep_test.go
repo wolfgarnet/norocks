@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // accepted is an app whose built work was accepted, built in a copy or in

@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/agent/agenttest"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/agent/agenttest"
 )
 
 var request = agent.Request{System: "Be brief", Prompt: "An app", Schema: "{}"}

@@ -13,7 +13,7 @@ import (
 
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 const (

@@ -13,9 +13,9 @@ import (
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/prompt"
 )
 
 // linksProgress keys the text on the search for links among those on runs.

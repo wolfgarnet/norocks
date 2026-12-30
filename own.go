@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/material"
-	"github.com/wolfgarnet/productmanager/prompt"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/material"
+	"github.com/wolfgarnet/norocks/prompt"
 )
 
 // withOwn is a request with the user's own CLAUDE.md and skills, where the

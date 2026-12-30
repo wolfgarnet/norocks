@@ -14,10 +14,10 @@ import (
 
 	"github.com/wolfgarnet/pixframe/fonts"
 
-	"github.com/wolfgarnet/productmanager/lettering"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/question"
-	"github.com/wolfgarnet/productmanager/sample"
+	"github.com/wolfgarnet/norocks/lettering"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/question"
+	"github.com/wolfgarnet/norocks/sample"
 )
 
 // recorder is a clipboard of the test's own: the real one is never touched.

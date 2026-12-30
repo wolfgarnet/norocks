@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/norocks/agent"
 )
 
 // Script is an agent that runs a shell script. Its arguments and prompt are

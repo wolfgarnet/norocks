@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/norocks/agent"
 )
 
 // accounts gives the user two accounts and a program that knows them; its

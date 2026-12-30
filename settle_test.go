@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 // sameFile is an agent that writes the same file whatever it is asked, and

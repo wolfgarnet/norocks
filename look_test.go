@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/config"
+	"github.com/wolfgarnet/norocks/config"
 )
 
 func TestZoomingThePagesAndTheDialogs(t *testing.T) {

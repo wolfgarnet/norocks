@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wolfgarnet/productmanager/material"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/material"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // Section is one matter of an answer.

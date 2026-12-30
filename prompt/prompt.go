@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // system is the agent's role and the rule everything follows.

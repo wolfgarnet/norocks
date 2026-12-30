@@ -12,9 +12,9 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // entriesShown is how many of the last entries a build shows, and

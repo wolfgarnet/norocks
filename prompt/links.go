@@ -3,8 +3,8 @@ package prompt
 import (
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // linkLimit is the most links a part takes from one reply: with more, none

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/norocks/agent"
 )
 
 const (

@@ -1,4 +1,4 @@
-module github.com/wolfgarnet/productmanager
+module github.com/wolfgarnet/norocks
 
 go 1.26.0
 

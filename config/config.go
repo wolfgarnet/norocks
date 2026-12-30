@@ -11,11 +11,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/norocks/agent"
 )
 
 // AppName names the app's folders.
-const AppName = "productmanager"
+const AppName = "norocks"
 
 // Settings are the user's.
 type Settings struct {

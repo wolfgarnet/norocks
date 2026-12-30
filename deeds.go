@@ -10,9 +10,9 @@ import (
 
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 // deedsShown is how much of what was done in a stint is listed: the latest.

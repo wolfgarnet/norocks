@@ -15,7 +15,7 @@ import (
 
 	"github.com/wolfgarnet/pixframe/atomicfile"
 
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // Template is a question asked often.

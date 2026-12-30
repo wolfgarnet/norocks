@@ -1,6 +1,6 @@
-// Command productmanager helps a product manager steer an AI agent through
+// Command norocks helps a product manager steer an AI agent through
 // building an application: to a spec first, then through its iterations,
-// with every decision theirs. See docs/product-manager/spec.md.
+// with every decision theirs. See docs/norocks/spec.md.
 package main
 
 import (
@@ -15,8 +15,8 @@ import (
 	"github.com/wolfgarnet/pixframe/clip"
 	"github.com/wolfgarnet/pixframe/crash"
 
-	"github.com/wolfgarnet/productmanager/config"
-	"github.com/wolfgarnet/productmanager/project"
+	"github.com/wolfgarnet/norocks/config"
+	"github.com/wolfgarnet/norocks/project"
 )
 
 func main() {
@@ -27,11 +27,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	settings, settingsErr := config.Load(path)
 	store, err := project.DefaultStore(config.AppName)
 	if err != nil {
 		log.Fatal(err)
 	}
+	// What was kept under the app's former name comes along. It ends here when
+	// that fails: begun with nothing, it would not be looked for again.
+	for _, folder := range []string{filepath.Dir(path), filepath.Dir(store.Folder)} {
+		if err := config.Adopt(filepath.Join(filepath.Dir(folder), config.FormerName), folder); err != nil {
+			log.Fatal(err)
+		}
+	}
+	settings, settingsErr := config.Load(path)
 	app, err := newApp(options{
 		scale: ebiten.Monitor().DeviceScaleFactor(), clipboard: clip.Open(),
 		store: store, settings: settings, settingsPath: path, demo: *demo,

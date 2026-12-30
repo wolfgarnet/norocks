@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/material"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/material"
 )
 
 // Own adds how the user wants work done, and that there are skills.

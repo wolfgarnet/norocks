@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/agent"
+	"github.com/wolfgarnet/norocks/agent"
 )
 
 // ErrOthers is a file there that this app didn't write, or that was changed

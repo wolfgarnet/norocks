@@ -15,7 +15,7 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/material"
+	"github.com/wolfgarnet/norocks/material"
 )
 
 // The box's size before scaling; a smaller window makes it smaller.

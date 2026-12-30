@@ -20,10 +20,10 @@ import (
 	"github.com/wolfgarnet/pixframe/tree"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/codebase"
-	"github.com/wolfgarnet/productmanager/material"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/codebase"
+	"github.com/wolfgarnet/norocks/material"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 const (

@@ -123,7 +123,7 @@ func saysFor(path string) string {
 // carry makes a folder that hands over skills and nothing else that lies
 // beside them, such as commands to run by themselves; remove takes it away.
 func carry(skills []Skill) (folder string, remove func(), err error) {
-	folder, err = os.MkdirTemp("", "productmanager-skills-")
+	folder, err = os.MkdirTemp("", "norocks-skills-")
 	if err != nil {
 		return "", nil, fmt.Errorf("handing over the skills: %w", err)
 	}

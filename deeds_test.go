@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/material"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/material"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 // atItsWork is a session with work under way, and what adds to its log.

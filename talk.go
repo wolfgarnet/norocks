@@ -20,11 +20,11 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/prompt"
-	"github.com/wolfgarnet/productmanager/question"
-	"github.com/wolfgarnet/productmanager/sample"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/prompt"
+	"github.com/wolfgarnet/norocks/question"
+	"github.com/wolfgarnet/norocks/sample"
 )
 
 // The conversation's sizes before scaling: its own, the height until the

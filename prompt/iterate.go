@@ -3,8 +3,8 @@ package prompt
 import (
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // buildSystem is the agent's role once there is a spec to build from.

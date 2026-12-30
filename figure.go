@@ -12,7 +12,7 @@ import (
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // The sizes in a figure, before scaling.

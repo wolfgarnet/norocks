@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // The most letters of the texts in a figure.

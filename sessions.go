@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/prompt"
-	"github.com/wolfgarnet/productmanager/question"
-	"github.com/wolfgarnet/productmanager/sample"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/prompt"
+	"github.com/wolfgarnet/norocks/question"
+	"github.com/wolfgarnet/norocks/sample"
 )
 
 // stage is where something asked stands, and so what its screen shows: one

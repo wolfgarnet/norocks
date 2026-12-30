@@ -12,9 +12,9 @@ import (
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/codebase"
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/project"
+	"github.com/wolfgarnet/norocks/codebase"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/project"
 )
 
 // readyPage is what is still open, the spec written to the repository, and

@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/build"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // asksTwo asks two questions and waits, and each time after only listens.

@@ -1,4 +1,4 @@
-# Product manager: Living Spec
+# No Rocks: Living Spec
 
 Status: **version 1 built; version 2, phase 15 built, to be tried**. Phases wait for
 confirmation.
@@ -330,7 +330,7 @@ can work on.
 - **While it runs,** the page shows the parts' titles as they are written.
   Nothing enters the project before the whole reply is there, so cancelling
   or failing changes nothing.
-- **On disk:** `$XDG_DATA_HOME/productmanager/projects/<id>/project.json`,
+- **On disk:** `$XDG_DATA_HOME/norocks/projects/<id>/project.json`,
   else under `~/.local/share`, the user's alone to read. Saved twice a second
   while something changes, on leaving a project and on closing. The project
   last changed opens at the start.
@@ -1244,3 +1244,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-30: charts in the conversations too, where one asked for was drawn with characters.
 - 2026-12-30: copies are in the repository, out of the way, and a question outlasts the
   agent that asked it.
+- 2026-12-30: the app is called No Rocks, `norocks`; it was productmanager. What it kept
+  under that name is copied the first time it starts.

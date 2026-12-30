@@ -14,8 +14,8 @@ import (
 
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/config"
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/config"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 const inShort = `{"title":"Digital clock","work":{"meaning":"The clock shows digits.","goal":"One reads the time at a glance","today":"Hands and no numbers","not_part_of_this":["An alarm"],"parts":[

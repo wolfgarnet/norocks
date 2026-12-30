@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/codebase"
-	"github.com/wolfgarnet/productmanager/material"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/codebase"
+	"github.com/wolfgarnet/norocks/material"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 const (

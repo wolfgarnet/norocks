@@ -11,7 +11,7 @@ import (
 	"github.com/wolfgarnet/pixframe/keys"
 	"github.com/wolfgarnet/pixframe/menu"
 
-	"github.com/wolfgarnet/productmanager/part"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // keySections are the keys on the help page.

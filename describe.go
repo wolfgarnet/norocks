@@ -9,8 +9,8 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
-	"github.com/wolfgarnet/productmanager/part"
-	"github.com/wolfgarnet/productmanager/sample"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/sample"
 )
 
 // headings are what a description is asked to say, each a button that

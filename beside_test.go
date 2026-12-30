@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/wolfgarnet/productmanager/agent/agenttest"
-	"github.com/wolfgarnet/productmanager/material"
+	"github.com/wolfgarnet/norocks/agent/agenttest"
+	"github.com/wolfgarnet/norocks/material"
 )
 
 // looks are the lines of an agent that opens a file and searches, before a

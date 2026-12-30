@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 const questionSystem = `You answer questions about an application for the product manager who is responsible for it. They may not be technical: use plain words, and explain the technical ones you can't do without.

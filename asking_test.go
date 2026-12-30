@@ -13,10 +13,10 @@ import (
 
 	"github.com/wolfgarnet/pixframe"
 
-	"github.com/wolfgarnet/productmanager/agent"
-	"github.com/wolfgarnet/productmanager/agent/agenttest"
-	"github.com/wolfgarnet/productmanager/config"
-	"github.com/wolfgarnet/productmanager/project"
+	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/agent/agenttest"
+	"github.com/wolfgarnet/norocks/config"
+	"github.com/wolfgarnet/norocks/project"
 )
 
 const clocks = `{"title":"Two clocks","parts":[

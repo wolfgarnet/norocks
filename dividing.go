@@ -6,8 +6,8 @@ import (
 
 	"github.com/ebitenui/ebitenui/widget"
 
-	"github.com/wolfgarnet/productmanager/prompt"
-	"github.com/wolfgarnet/productmanager/question"
+	"github.com/wolfgarnet/norocks/prompt"
+	"github.com/wolfgarnet/norocks/question"
 )
 
 // makeDividing asks whether what was asked for is part of the work there is.
