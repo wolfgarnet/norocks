@@ -48,7 +48,8 @@ func TestACopyIsApart(t *testing.T) {
 	tree, inside, branch, err := Copy(folder, "count")
 	require.NoError(t, err)
 	assert.Equal(t, "iteration/count", branch)
-	assert.Equal(t, filepath.Join(filepath.Dir(top), "farm-count"), tree)
+	assert.Equal(t, filepath.Join(top, ".claude", "worktrees", "count"), tree)
+	assert.Equal(t, 1, Look(folder).Uncommitted, "git isn't told of it as the user's")
 	assert.Equal(t, filepath.Join(tree, "app"), inside)
 	assert.NoFileExists(t, filepath.Join(tree, "mine.txt"))
 	other, _, second, err := Copy(folder, "count")
@@ -75,6 +76,11 @@ func TestACopyIsApart(t *testing.T) {
 	assert.FileExists(t, filepath.Join(top, "mine.txt"))
 	assert.FileExists(t, filepath.Join(folder, "old.go"))
 	require.NoError(t, made.Discard(), "once is enough")
+	require.NoError(t, (&Build{Source: folder, Tree: other, Branch: second}).Discard())
+	assert.NoDirExists(t, filepath.Join(top, ".claude"), "nothing is left of them")
+	excluded, err := os.ReadFile(filepath.Join(top, ".git", "info", "exclude"))
+	require.NoError(t, err)
+	assert.Equal(t, 1, strings.Count(string(excluded), "/.claude/worktrees/\n"), "said once")
 
 	inPlace := &Build{Source: folder, Folder: folder, Base: state.Head}
 	require.NoError(t, inPlace.Discard())

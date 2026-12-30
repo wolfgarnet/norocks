@@ -1,6 +1,5 @@
 // Package build keeps what is done in building an iteration: where it is
-// built, what was said and done, and what changed. It knows nothing of the UI
-// or of any agent.
+// built, what was said and done, and what changed. It knows nothing of the UI.
 package build
 
 import (
@@ -8,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wolfgarnet/productmanager/agent"
 	"github.com/wolfgarnet/productmanager/material"
 )
 
@@ -75,6 +75,9 @@ type Build struct {
 	// Ended says the agent ended its last turn by itself, rather than being
 	// stopped or failing.
 	Ended bool `json:"ended,omitempty"`
+	// Open are the questions the agent waits for answers to, the first first.
+	// They outlast the agent, as when the computer stops.
+	Open []*Open `json:"open,omitempty"`
 	// Checked is the Print of the work when it was last checked, "" for
 	// never, and Unseen the files whose changes the check wasn't given.
 	Checked string   `json:"checked,omitempty"`
@@ -95,6 +98,29 @@ type Build struct {
 	Removed   bool      `json:"removed,omitempty"`
 	Spec      string    `json:"spec,omitempty"`
 	SpecPath  string    `json:"spec_path,omitempty"`
+}
+
+// Open is something the agent asked and waits for: questions answered together,
+// with the answers given so far.
+type Open struct {
+	ID      string           `json:"id"`
+	List    []agent.Question `json:"list"`
+	Answers []string         `json:"answers,omitempty"`
+}
+
+// Asked is something asked, by its ID; nil for none.
+func (build *Build) Asked(id string) *Open {
+	for _, each := range build.Open {
+		if each.ID == id {
+			return each
+		}
+	}
+	return nil
+}
+
+// Settled takes something asked away, as it is answered or no longer waits.
+func (build *Build) Settled(id string) {
+	build.Open = slices.DeleteFunc(build.Open, func(each *Open) bool { return each.ID == id })
 }
 
 // Worked says the agent has done something in it.

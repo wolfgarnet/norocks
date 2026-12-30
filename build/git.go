@@ -108,9 +108,8 @@ func Found(folder string) error {
 	return err
 }
 
-// Copy makes a worktree of the last commit beside the repository, on a
-// branch of its own. Beside it, as code may name what lies next to it. It
-// says where in it the folder is.
+// Copy makes a worktree of the last commit, on a branch of its own. It says
+// where in it the folder is.
 func Copy(folder string, name string) (tree string, inside string, branch string, err error) {
 	state := Look(folder)
 	if state.Head == "" {
@@ -122,7 +121,7 @@ func Copy(folder string, name string) (tree string, inside string, branch string
 	}
 	branch = "iteration/" + name
 	for count := 2; ; count++ {
-		tree = filepath.Join(filepath.Dir(state.top), filepath.Base(state.top)+"-"+strings.ReplaceAll(strings.TrimPrefix(branch, "iteration/"), "/", "-"))
+		tree = placeFor(state.top, strings.ReplaceAll(strings.TrimPrefix(branch, "iteration/"), "/", "-"))
 		_, missing := os.Lstat(tree)
 		_, known := git(folder, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 		if errors.Is(missing, fs.ErrNotExist) && known != nil {
@@ -132,6 +131,9 @@ func Copy(folder string, name string) (tree string, inside string, branch string
 			return "", "", "", fmt.Errorf("making a copy at %s: %w", tree, ErrTaken)
 		}
 		branch = "iteration/" + name + "-" + strconv.Itoa(count)
+	}
+	if err := hide(state.top, tree); err != nil {
+		return "", "", "", fmt.Errorf("making a copy to build in: %w", err)
 	}
 	if _, err := git(folder, "worktree", "add", "-b", branch, tree, state.Head); err != nil {
 		return "", "", "", fmt.Errorf("making a copy to build in: %w", err)
@@ -156,6 +158,7 @@ func (build *Build) Discard() error {
 	} else if _, err := git(build.Source, "worktree", "prune"); err != nil {
 		return fmt.Errorf("removing the copy: %w", err)
 	}
+	tidy(build.Tree)
 	if _, err := git(build.Source, "show-ref", "--verify", "--quiet", "refs/heads/"+build.Branch); err != nil {
 		return nil // gone already
 	}

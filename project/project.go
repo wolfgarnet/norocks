@@ -24,7 +24,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 22
+const version = 23
 
 const fileName = "project.json"
 
@@ -209,6 +209,9 @@ func (store Store) Load(id string) (*Project, error) {
 	}
 	loaded.Parts = slices.DeleteFunc(loaded.Parts, func(each *part.Part) bool { return each == nil })
 	loaded.Builds = slices.DeleteFunc(loaded.Builds, func(each *build.Build) bool { return each == nil })
+	for _, each := range loaded.Builds {
+		each.Open = slices.DeleteFunc(each.Open, func(open *build.Open) bool { return open == nil || len(open.Answers) >= len(open.List) })
+	}
 	loaded.Answers = slices.DeleteFunc(loaded.Answers, func(each *question.Answer) bool { return each == nil || len(each.Turns) == 0 })
 	if loaded.Version < 3 {
 		// Until then, parts came only with a reply.

@@ -336,7 +336,7 @@ func (page *sessionPage) makeStage(answer *question.Answer, stands stage) string
 	case planned:
 		return page.makePlan(answer)
 	case needsYou:
-		return page.makeAsked(app.at(answer.Job()).waiting[0])
+		return page.makeAsked(app.firstAsked(answer.Job()))
 	case stopped, finished, keptIt:
 		page.makeResult(answer, stands)
 	}
@@ -1042,6 +1042,10 @@ func (page *sessionPage) makeAsked(asked *waiting) string {
 		choices = append(choices, page.main("Answer with these", "", func() { app.answerNext(asked, asked.chosen(shown)) }))
 	}
 	page.offers(page.content, choices...)
+	if asked.build != nil {
+		page.say("Claude was stopped while it waited for this. It goes on once you have answered.", theme.Dim)
+		page.offers(page.content, app.small.FlatButton("Go on without an answer", "Claude doesn't decide it: it may ask again", func() { app.goOn(asked.build, "") }))
+	}
 	about := fmt.Sprintf("%s/%d", asked.id(), place)
 	page.write(about, "Or answer in your own words")
 	return about
@@ -1204,7 +1208,7 @@ func (page *sessionPage) submit() {
 		page.settle("Answer", func() error { return app.inWords(shown, text) })
 		return
 	case needsYou:
-		first := app.at(answer.Job()).waiting[0]
+		first := app.firstAsked(answer.Job())
 		if first.permission != nil {
 			page.refuse(first)
 			return

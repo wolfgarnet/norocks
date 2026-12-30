@@ -93,7 +93,7 @@ func TestBuildingAnIteration(t *testing.T) {
 	made := app.build("one")
 	require.NotNil(t, made)
 	require.NotEmpty(t, made.Tree)
-	assert.Equal(t, filepath.Dir(source), filepath.Dir(made.Tree))
+	assert.Equal(t, filepath.Join(source, ".claude", "worktrees"), filepath.Dir(made.Tree))
 
 	until(t, app, "the first question", asked(app))
 	tick(t, app, 1280, 820)

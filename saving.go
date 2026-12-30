@@ -133,6 +133,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.checkDue = nil
 	app.linkFailure, app.linksSought, app.namingFailure = "", false, ""
 	clear(app.undrawn)
+	clear(app.asksStill)
 	app.talk.reset()
 	for key, conclusion := range opened.Conclusions {
 		if _, ok := app.topic(key); ok {

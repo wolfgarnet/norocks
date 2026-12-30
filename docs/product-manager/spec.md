@@ -582,8 +582,16 @@ a script in the app's place:
   settings file.
 - **The agent's questions** show as cards, and the answers become answered
   questions in the plan, so they are in the decision log.
-- **A copy** is a git worktree beside the application's folder, as code may name
-  what lies next to it: `<app>-<iteration>`, on `iteration/<iteration>`.
+- **A copy** is a git worktree on `iteration/<iteration>`. Since 2026-12-30 it is in
+  `.claude/worktrees/<iteration>` of the repository, as Claude Code's own are, and git is
+  told in `info/exclude` to leave them out. Only when something committed that says what
+  the code is built from (`go.mod`, `package.json` and their like) names a thing next to
+  the repository is it beside it, `<app>-<iteration>`. Those there already stay: the
+  agent finds its conversation by the folder.
+- **A question outlasts the agent.** What it waits for an answer to is kept with the
+  build. After a crash or closing the app it is asked still, and answering goes on with
+  the work in the same conversation. Stopping the work takes it away. A permission is not
+  kept: the agent asks for it again.
 - **Stopped, failed or closed,** a build is gone on with in the same session,
   and the plan is told again as it is then. Once it has ended, more can be said
   to it.
@@ -1234,3 +1242,5 @@ rounds and explanations at once; Claude only to begin with.
 - 2026-12-30: phase 24 built: the user's skills and `CLAUDE.md` in answers and plans, when chosen.
 - 2026-12-30: a button with more words than fit has them on more lines.
 - 2026-12-30: charts in the conversations too, where one asked for was drawn with characters.
+- 2026-12-30: copies are in the repository, out of the way, and a question outlasts the
+  agent that asked it.

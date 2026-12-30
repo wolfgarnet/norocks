@@ -73,6 +73,34 @@ type waiting struct {
 	answers    []string
 	// picked are the options on for a question that takes several.
 	picked map[string]bool
+	// build is where it was left, for a question of work that was stopped.
+	build *build.Build
+}
+
+// left is a question a build was stopped at, for the user to answer still; nil
+// for none. The agent is told once it goes on.
+func (app *app) left(made *build.Build) *waiting {
+	if made == nil || made.Ended || made.Removed || len(made.Open) == 0 || app.building(made.Iteration) {
+		return nil
+	}
+	open := made.Open[0]
+	if app.asksStill[open] == nil {
+		// Kept, for what is picked in it.
+		app.asksStill[open] = &waiting{build: made, questions: &agent.Questions{ID: open.ID, List: open.List}, answers: slices.Clone(open.Answers), picked: map[string]bool{}}
+	}
+	return app.asksStill[open]
+}
+
+// firstAsked is what the user is asked first in work, under way or stopped; nil
+// for nothing.
+func (app *app) firstAsked(id string) *waiting {
+	if working := app.at(id); working != nil {
+		if len(working.waiting) == 0 {
+			return nil
+		}
+		return working.waiting[0]
+	}
+	return app.left(app.build(id))
 }
 
 // chosen are the options picked for a question that takes several.
@@ -117,6 +145,8 @@ func (app *app) buildLabel(id string) string {
 	switch {
 	case made == nil:
 		return "Build it…"
+	case app.left(made) != nil:
+		return "The build · needs you"
 	case working == nil:
 		if made.Ended {
 			if app.approved(made) {
@@ -276,7 +306,7 @@ func (app *app) tell(made *build.Build, said string, shown string) bool {
 }
 
 func (app *app) work(made *build.Build, said string, documents []material.Material) bool {
-	made.Ended = false
+	made.Ended, made.Open = false, nil
 	// They were for the work as it was.
 	made.Approved, made.Kept, made.Committed, made.Merged = time.Time{}, "", time.Time{}, time.Time{}
 	if app.keeping.iteration == made.Iteration {
@@ -378,13 +408,17 @@ func (app *app) takeStep(working *working, step agent.Step) {
 		working.waiting = append(working.waiting, &waiting{permission: step.Asks})
 		needs(step.Asks.Short)
 	case step.Wonders != nil:
+		made.Open = append(made.Open, &build.Open{ID: step.Wonders.ID, List: step.Wonders.List})
 		working.waiting = append(working.waiting, &waiting{questions: step.Wonders, picked: map[string]bool{}})
 		needs(step.Wonders.List[0].Text)
 	case step.Withdrawn != "":
 		working.waiting = slices.DeleteFunc(working.waiting, func(each *waiting) bool { return each.id() == step.Withdrawn })
+		made.Settled(step.Withdrawn)
 	case step.Done, step.Err != nil:
 		app.dropWork(working)
-		made.Ended = step.Done
+		if made.Ended = step.Done; step.Done {
+			made.Open = nil
+		}
 		if step.Err != nil {
 			working.session.Stop()
 			made.Add(build.Entry{Kind: build.Problem, Text: app.explain(step.Err), When: now})
@@ -449,31 +483,54 @@ func (app *app) refuse(asked *waiting, why string) {
 // answerNext answers the first question not answered yet. Once all are, the
 // agent gets them, and they are in the plan as what the user decided.
 func (app *app) answerNext(asked *waiting, answer string) {
-	working := app.askedBy(asked)
-	if answer = strings.TrimSpace(answer); working == nil || answer == "" {
+	working, made := app.askedBy(asked), asked.build
+	if working != nil {
+		made = working.build
+	}
+	if answer = strings.TrimSpace(answer); answer == "" || made == nil || working == nil && app.left(made) != asked {
 		return
+	}
+	last := len(asked.answers)+1 == len(asked.questions.List)
+	if working == nil && last {
+		if problem := app.canBuild(made.Iteration); problem != "" {
+			app.window.Notices.Notify(problem) // asked still
+			return
+		}
 	}
 	asked.answers = append(asked.answers, answer)
 	clear(asked.picked)
-	if len(asked.answers) < len(asked.questions.List) {
+	if open := made.Asked(asked.id()); open != nil {
+		open.Answers = slices.Clone(asked.answers)
+	}
+	if !last {
 		app.refresh()
 		return
 	}
-	working.answered(asked)
-	working.session.Answer(asked.questions, asked.answers)
+	made.Settled(asked.id())
+	if working != nil {
+		working.answered(asked)
+		working.session.Answer(asked.questions, asked.answers)
+	}
+	var said []string
 	for index, each := range asked.questions.List {
 		var choices []string
 		for _, option := range each.Options {
 			choices = append(choices, option.Label)
 		}
-		app.board.AddTo(working.build.Iteration, part.Part{
+		app.board.AddTo(made.Iteration, part.Part{
 			Kind: part.Question, Title: each.Text, Choices: choices, State: part.Answered, Outcome: asked.answers[index],
 			Source: askedInWork, When: app.now(),
 		})
-		working.build.Add(build.Entry{Kind: build.You, Text: each.Text + "\n" + asked.answers[index], When: app.now(), Within: true})
+		said = append(said, each.Text+"\n"+asked.answers[index])
+		if working != nil {
+			made.Add(build.Entry{Kind: build.You, Text: said[index], When: app.now(), Within: true})
+		}
 	}
 	// Undone, it would be gone from the plan while the agent goes by it.
 	app.steps.Clear()
+	if working == nil {
+		app.tell(made, "You asked me this before you were stopped, and I answer now. Go on from where you were.\n\n"+strings.Join(said, "\n\n"), strings.Join(said, "\n\n"))
+	}
 	app.refresh()
 }
 
@@ -493,6 +550,9 @@ func (app *app) setMode(made *build.Build, mode string) {
 
 // stopBuild stops the work on an iteration or a job. What is done stays.
 func (app *app) stopBuild(id string, why string) {
+	if made := app.build(id); made != nil {
+		made.Open = nil // they chose to stop it there
+	}
 	if found := app.at(id); found != nil {
 		app.stopWork([]*working{found}, why)
 	}

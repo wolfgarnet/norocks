@@ -137,6 +137,9 @@ docs/        living specs
   Claude Code settings (`agent.Begin`), the agent only reads.
 - Git is written to only when the user presses for it: a copy to build in, a
   commit, a merge, a push. A failed one leaves all as it was.
+- A copy to build in is in `.claude/worktrees/` of the repository, kept from git in
+  its `info/exclude`; beside the repository only when committed files build from what
+  lies there (`build.placeFor`).
 - The app writes one file in the application's folder, the spec, and only
   when the user asks (`codebase.WriteSpec`).
 - What the user wrote goes to the agent on standard input, never in its

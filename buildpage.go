@@ -209,6 +209,8 @@ func (page *buildPage) rebuild() {
 		if waiting := working.waiting; len(waiting) > 0 {
 			page.addAsked(waiting[0], len(waiting)-1)
 		}
+	} else if left := app.left(made); left != nil {
+		page.addAsked(left, 0)
 	}
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 	page.makeFooter(made)
@@ -433,6 +435,11 @@ func (page *buildPage) submit() {
 		return
 	}
 	working := app.at(page.iteration)
+	if left := app.left(made); left != nil {
+		page.editor.SetText("")
+		app.answerNext(left, text)
+		return
+	}
 	if working == nil {
 		if app.goOn(made, text) {
 			page.editor.SetText("")
@@ -485,7 +492,11 @@ func (page *buildPage) makeFooter(made *build.Build) {
 		return
 	}
 	page.footer.AddChild(page.editor)
-	buttons = append(buttons, app.button("Send", "Enter. The agent goes on, with this", theme.Accent, theme.OnKind, page.submit))
+	send, tip := "Send", "Enter. The agent goes on, with this"
+	if app.left(made) != nil {
+		send, tip = "Answer with this", "Enter. The agent goes on once all is answered"
+	}
+	buttons = append(buttons, app.button(send, tip, theme.Accent, theme.OnKind, page.submit))
 	if !made.Ended {
 		buttons = append(buttons, app.button("Go on", "From where it stopped", theme.Accent, theme.OnKind, func() { app.goOn(made, "") }))
 	}

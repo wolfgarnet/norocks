@@ -268,6 +268,7 @@ func (build *Build) RemoveCopy(into string) error {
 	} else if _, err := git(build.Source, "worktree", "prune"); err != nil {
 		return fmt.Errorf("removing the copy: %w", err)
 	}
+	tidy(build.Tree)
 	if _, err := git(build.Source, "branch", "-D", build.Branch); err != nil {
 		return fmt.Errorf("removing the branch: %w", err)
 	}

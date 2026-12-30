@@ -80,6 +80,8 @@ func (app *app) stage(answer *question.Answer) stage {
 		return keptIt
 	case slices.Contains(app.checkDue, job) || app.checking(job):
 		return checking
+	case app.left(made) != nil:
+		return needsYou
 	case !made.Ended:
 		return stopped
 	case len(app.toSettle(review)) > 0:
@@ -229,6 +231,7 @@ func (app *app) specEntry() (entry, bool) {
 	made := entry{title: "The spec: " + app.project.SpecTitle(), state: "settled", standing: isDone, when: app.project.Changed}
 	made.open = func() { app.openSpec("") }
 	open := len(spec.LeftOpen()) + len(iterations.LeftOpen())
+	left := slices.IndexFunc(app.project.Builds, func(each *build.Build) bool { return !app.isJob(each.Iteration) && app.left(each) != nil })
 	built := slices.IndexFunc(app.working, func(each *working) bool { return !app.isJob(each.build.Iteration) })
 	switch {
 	case built >= 0:
@@ -237,6 +240,9 @@ func (app *app) specEntry() (entry, bool) {
 		if len(app.working[built].waiting) > 0 {
 			made.state, made.standing = "has a question for you", wantsYou
 		}
+	case left >= 0:
+		id := app.project.Builds[left].Iteration
+		made.state, made.standing, made.open = "has a question for you", wantsYou, func() { app.showBuild(id) }
 	case app.asking != nil && !app.isJob(strings.TrimPrefix(app.asking.scope, part.Review(""))):
 		scope := app.asking.scope
 		made.state, made.standing, made.open = "working", isWorking, func() { app.openSpec(scope) }
@@ -493,6 +499,11 @@ func (app *app) needYou(but string) int {
 			count++
 		}
 	}
+	for _, each := range app.project.Builds {
+		if each.Iteration != but && app.left(each) != nil {
+			count++
+		}
+	}
 	return count
 }
 
@@ -534,7 +545,9 @@ func (app *app) sessionProgress(answer *question.Answer) string {
 	case thinking:
 		return app.answerProgress(app.answering[answer.ID])
 	case atWork, needsYou:
-		return app.doing(app.at(answer.Job()))
+		if working := app.at(answer.Job()); working != nil {
+			return app.doing(working)
+		}
 	case checking:
 		if app.checking(answer.Job()) {
 			return fmt.Sprintf("Checking that nothing was decided without you… %d s", app.seconds(app.asking))

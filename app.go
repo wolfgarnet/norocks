@@ -23,6 +23,7 @@ import (
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
 
+	"github.com/wolfgarnet/productmanager/build"
 	"github.com/wolfgarnet/productmanager/config"
 	"github.com/wolfgarnet/productmanager/part"
 	"github.com/wolfgarnet/productmanager/project"
@@ -199,6 +200,8 @@ type app struct {
 	// there is none.
 	draws   map[string]*drawing
 	undrawn map[string]string
+	// asksStill are the questions left by work that was stopped, as shown.
+	asksStill map[*build.Open]*waiting
 
 	// focusing gets the keys once focusWait ticks have gone.
 	focusing  *editor.Editor
@@ -229,6 +232,7 @@ func newApp(given options) (*app, error) {
 	}
 	result.project = &project.Project{}
 	result.asides, result.failures = map[string]*asking{}, map[string]failed{}
+	result.asksStill = map[*build.Open]*waiting{}
 	result.draws, result.undrawn = map[string]*drawing{}, map[string]string{}
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
 	result.unseen, result.models = map[string]bool{}, map[string]string{}
