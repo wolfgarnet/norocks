@@ -466,9 +466,14 @@ func (page *keepPage) removeCopy() {
 		if app.building(made.Iteration) {
 			return
 		}
-		page.run("Removing the copy…", func() error { return made.RemoveCopy(into) }, func(err error) {
+		end := ""
+		remove := func() (err error) {
+			end, err = made.RemoveCopy(into)
+			return err
+		}
+		page.run("Removing the copy…", remove, func(err error) {
 			if err == nil {
-				made.Removed = true
+				made.Removed, made.Last = true, end
 				app.examine(made.Iteration)
 			}
 		})
@@ -677,6 +682,9 @@ func (page *keepPage) addMerge(made *build.Build) {
 	switch {
 	case made.Removed:
 		page.say(box, "✓ Merged into "+stand.Into+". The copy is removed.", theme.Text)
+		if made.Readable() {
+			box.AddChild(app.flow(&page.inside, app.button("What changed", "Every line", theme.Button, theme.Text, func() { app.showChanges(made) })))
+		}
 	case len(stand.Commits) == 0 || stand.Settling:
 		page.say(box, "Commit first.", theme.Dim)
 	case stand.Merged:

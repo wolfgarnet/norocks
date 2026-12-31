@@ -487,8 +487,14 @@ func (page *buildPage) makeFooter(made *build.Build) {
 		page.footer.AddChild(app.wrapped(app.kit, page.problem, theme.Risk, &page.bar))
 	}
 	if made.Removed {
-		page.footer.AddChild(app.flow(&page.bar, app.button(app.reviewLabel(made), "Ctrl+8", theme.Button, theme.Text, func() { app.showReview(made.Iteration) }),
-			app.button(app.keepLabel(made), "Ctrl+9", theme.Button, theme.Text, func() { app.showKeep(made.Iteration) })))
+		buttons := []widget.PreferredSizeLocateableWidget{
+			app.button(app.reviewLabel(made), "Ctrl+8", theme.Button, theme.Text, func() { app.showReview(made.Iteration) }),
+			app.button(app.keepLabel(made), "Ctrl+9", theme.Button, theme.Text, func() { app.showKeep(made.Iteration) }),
+		}
+		if made.Readable() {
+			buttons = append(buttons, app.button("What changed", "Every line", theme.Button, theme.Text, func() { app.showChanges(made) }))
+		}
+		page.footer.AddChild(app.flow(&page.bar, buttons...))
 		return
 	}
 	page.footer.AddChild(page.editor)

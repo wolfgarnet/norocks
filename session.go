@@ -1325,7 +1325,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	}
 	if made != nil {
 		add("Everything Claude did", func() { app.showBuild(job) })
-		add("What changed", func() { app.showChanges(made) })
+		if made.Readable() {
+			add("What changed", func() { app.showChanges(made) })
+		}
 		if !made.Removed && made.Ended && !app.building(job) {
 			add("Check it for decisions made without you", func() {
 				app.checkSoon(job)

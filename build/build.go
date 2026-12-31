@@ -96,8 +96,11 @@ type Build struct {
 	Committed time.Time `json:"committed,omitzero"`
 	Merged    time.Time `json:"merged,omitzero"`
 	Removed   bool      `json:"removed,omitempty"`
-	Spec      string    `json:"spec,omitempty"`
-	SpecPath  string    `json:"spec_path,omitempty"`
+	// Last is the commit the work ended at, once the copy is removed; "" for
+	// one removed before that was kept.
+	Last     string `json:"last,omitempty"`
+	Spec     string `json:"spec,omitempty"`
+	SpecPath string `json:"spec_path,omitempty"`
 }
 
 // Open is something the agent asked and waits for: questions answered together,

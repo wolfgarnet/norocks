@@ -314,10 +314,10 @@ can work on.
 - [ ] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
 - [ ] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
 - [x] **Phase 28: Code in the explanation.** Snippets of the code there is, and examples of
-  what would be, beside the words. Built before 26, as 29 was; 30 to 32 are proposed below.
+  what would be, beside the words. Built before 26, as 29 and 31 were; 30 and 32 are proposed below.
 - [x] **Phase 29: What happened, explained.** Notes on the changed lines in "What changed".
 - [ ] **Phase 30: What would change.** A plan's suggestions as one change, over all files.
-- [ ] **Phase 31: Kept after the merge.** "What changed" for work whose copy is gone.
+- [x] **Phase 31: Kept after the merge.** "What changed" for work whose copy is gone.
 - [ ] **Phase 32: By step of the plan.** Changes sorted under the steps they belong to.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
@@ -1365,8 +1365,6 @@ In `findings.go`, `changed.go` and `snippet.go`.
 - **Lines that are neither** there nor were are said over the file. No others are pointed at.
 - **Conversations about a finding** show code too, and "Show me in the code" is there for what the
   builder reported, which names no places itself. Both were left out in phase 28.
-- **Once the copy is gone,** the lines are looked for in the application's folder. "What changed"
-  can't be opened then, until phase 31.
 - Not tried with the real agent yet.
 
 #### Phase 30: what would change
@@ -1378,6 +1376,20 @@ In `findings.go`, `changed.go` and `snippet.go`.
 #### Phase 31: kept after the merge
 - The commit the work ended at is kept with the build, and both sides are then read from git.
 - Work merged before this has no such commit: "What changed" isn't offered for it.
+
+#### Phase 31, as built
+In `build/`, `keep.go` and `findings.go`.
+- **The commit is noted when the copy is removed,** just before its branch goes (`Build.Last`). It
+  is in the branch the work was merged into, so git keeps it for as long as that has it.
+- **"What changed"** is then on the Build page, the review, the page to keep it on and under More, and says
+  that it is the work as it was then. What came after isn't in it.
+- **Findings** show their lines as the work had them. What is said in a conversation since goes by
+  the application as it is.
+- **What was never committed** went with the copy, and isn't shown.
+- **Work built in the application's own folder** has no copy to lose: it is still read from the
+  folder, so later changes there are among it, as before.
+- Work whose copy was removed before this isn't offered.
+- The project's file is version 27.
 
 #### Phase 32: by step of the plan
 - Each change gets an ID, and the agent says which step it belongs to. Those it leaves out,
@@ -1492,3 +1504,4 @@ its notifications whenever wanted.
   happened and what would.
 - 2026-12-30: phase 28 built: code beside what is said, from the file, suggested or an example.
 - 2026-12-30: phase 29 built: what the review finds is explained under the lines that changed.
+- 2026-12-31: phase 31 built: what changed can be read after the copy is removed.

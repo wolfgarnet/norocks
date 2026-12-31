@@ -7,6 +7,7 @@ import (
 	"github.com/wolfgarnet/pixframe/diff"
 
 	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/part"
 )
 
@@ -21,21 +22,22 @@ type finding struct {
 func (found finding) key() string { return found.title + "\n" + spotKey(found.spot) }
 
 // inReview is the build whose files the code named in a scope is in: a
-// review's, until its copy is gone. Nil says it is the application's own.
+// review's, unless its copy is gone and what changed can't be read. Nil says it
+// is the application's own.
 func (app *app) inReview(scope string) *build.Build {
 	id, reviewed := part.Reviewed(scope)
 	if !reviewed {
 		return nil
 	}
-	if made := app.build(id); made != nil && !made.Removed {
+	if made := app.build(id); made != nil && made.Readable() {
 		return made
 	}
 	return nil
 }
 
-// codeFolder is where the code named in a scope is.
+// codeFolder is where the code of a scope can be looked through.
 func (app *app) codeFolder(scope string) string {
-	if made := app.inReview(scope); made != nil {
+	if made := app.inReview(scope); made != nil && !made.Removed {
 		return made.Folder
 	}
 	return app.project.Folder
@@ -146,4 +148,12 @@ func (shown *changesWindow) where() string {
 		return counted(len(shown.findings), "place") + " explained from the review, under the lines."
 	}
 	return fmt.Sprintf("%d of %d  ·  %s", shown.at+1, len(shown.findings), brief(shown.findings[shown.at].title, 80))
+}
+
+// workText is a file as a build's work has it, or had when its copy went.
+func workText(made *build.Build, path string) (string, error) {
+	if made.Past() {
+		return made.AtLast(path)
+	}
+	return codebase.Read(made.Folder, path)
 }

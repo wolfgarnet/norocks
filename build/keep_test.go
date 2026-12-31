@@ -90,7 +90,8 @@ func TestMergingAndRemovingTheCopy(t *testing.T) {
 	write(t, filepath.Join(made.Folder, "spec.md"), "after\n")
 	write(t, filepath.Join(made.Source, "spec.md"), "before\n")
 	commit(t, made)
-	assert.ErrorIs(t, made.RemoveCopy(made.Into), ErrUnmerged)
+	_, err := made.RemoveCopy(made.Into)
+	assert.ErrorIs(t, err, ErrUnmerged)
 	assert.ErrorIs(t, made.Merge("other", ""), ErrElsewhere)
 	assert.Error(t, made.Merge(made.Into, ""), "a file is in the way")
 	assert.FileExists(t, filepath.Join(made.Source, "old.go"))
@@ -106,12 +107,47 @@ func TestMergingAndRemovingTheCopy(t *testing.T) {
 	assert.True(t, stand.Merged)
 
 	write(t, filepath.Join(made.Folder, "late.txt"), "late\n")
-	assert.Error(t, made.RemoveCopy(made.Into), "there is something in it that is nowhere else")
+	_, err = made.RemoveCopy(made.Into)
+	assert.Error(t, err, "there is something in it that is nowhere else")
 	assert.FileExists(t, filepath.Join(made.Folder, "late.txt"))
 	require.NoError(t, os.Remove(filepath.Join(made.Folder, "late.txt")))
-	require.NoError(t, made.RemoveCopy(made.Into))
+	before, err := made.Changes()
+	require.NoError(t, err)
+	spread, err := made.Lines(before)
+	require.NoError(t, err)
+	end, err := made.RemoveCopy(made.Into)
+	require.NoError(t, err)
 	assert.NoDirExists(t, made.Tree)
 	assert.Empty(t, said(t, top, "branch", "--list", made.Branch))
+
+	made.Removed = true
+	assert.False(t, made.Readable(), "of one removed before its end was kept")
+	made.Last = end
+	require.True(t, made.Past())
+	// What comes after it, committed or not, is not the work's.
+	write(t, filepath.Join(made.Source, "main.go"), "other\n")
+	said(t, top, "commit", "-q", "-am", "Later")
+	write(t, filepath.Join(made.Source, "later.go"), "later\n")
+	after, err := made.Changes()
+	require.NoError(t, err)
+	assert.Equal(t, paths(before), paths(after))
+	again, err := made.Lines(after)
+	require.NoError(t, err)
+	assert.Equal(t, spread, again)
+	want := map[string][2]string{"new new [1].go": {"", "new\n"}, "changed main.go": {"", "one\n2\n"}, "gone old.go": {"", ""}}
+	for _, each := range after {
+		was, is, err := made.Texts(each)
+		require.NoError(t, err, each.Path)
+		if texts, told := want[each.How+" "+each.Path]; told {
+			assert.Equal(t, texts[1], is, each.Path)
+			assert.Equal(t, each.How == "new", was == "", each.Path)
+		}
+	}
+	text, err := made.AtLast("main.go")
+	require.NoError(t, err)
+	assert.Equal(t, "one\n2\n", text)
+	_, err = made.AtLast("later.go")
+	assert.ErrorIs(t, err, ErrNotPlain)
 }
 
 func TestAConflictChangesNothing(t *testing.T) {

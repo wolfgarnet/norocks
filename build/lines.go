@@ -17,7 +17,8 @@ type Spread struct {
 // first: lines added or taken away, by the first folder where their paths
 // differ. "" is beside those folders. What is no text isn't counted.
 func (build *Build) Lines(changes []Change) ([]Spread, error) {
-	listed, err := git(build.Folder, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z", "--relative", build.Base, "--", ".")
+	folder, commits := build.since()
+	listed, err := git(folder, append(append([]string{"diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "-z", "--relative"}, commits...), "--", ".")...)
 	if err != nil {
 		return nil, fmt.Errorf("counting what changed: %w", err)
 	}

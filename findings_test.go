@@ -135,4 +135,6 @@ func TestACheckNamesPlaces(t *testing.T) {
 	app.refresh()
 	assert.True(t, shows(app.specify.cards, "These lines are not in clock.go"), "it isn't in the application's own folder")
 	assert.NotNil(t, buttons(app.specify.cards)["Show it in the code"])
+	app.showChanges(app.build("one"))
+	assert.False(t, app.changesShown.isOpen(), "where it ended wasn't kept")
 }

@@ -141,7 +141,8 @@ docs/        living specs
 - Question templates are in `questions.json` beside the settings.
 - Code a reply names (`part.Spot`) is found by its text. When it is gone, say so: never
   show other lines in its place. What is in no file is an `Example`, and said to be one.
-  What is found in a review is looked for in the build's folder (`app.inReview`).
+  What is found in a review is looked for in the build's folder (`app.inReview`),
+  and once the copy is gone in git, up to the commit it ended at (`Build.Last`).
 - Outside a build, the agent reads files only in the application's folder,
   connected by the user, and only through `--restricted`. Every request goes
   with it.

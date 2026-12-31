@@ -94,7 +94,11 @@ func spotKey(spot part.Spot) string {
 // has changed: a page is made often. scope is where what is said belongs.
 func (app *app) excerpt(scope string, spot part.Spot) excerpt {
 	folder, stamp, made := app.codeFolder(scope), "", app.inReview(scope)
-	if !spot.Example {
+	switch {
+	case spot.Example:
+	case made != nil && made.Past():
+		stamp = made.Last + codebase.Stamp(folder, spot.File)
+	default:
 		stamp = codebase.Stamp(folder, spot.File)
 	}
 	key := folder + "\n" + spotKey(spot)
@@ -113,9 +117,21 @@ func (app *app) excerpt(scope string, spot part.Spot) excerpt {
 	source := ""
 	if stamp != "" {
 		// One that can't be read has none of the lines, and says so.
-		source, _ = codebase.Read(folder, spot.File)
+		if made != nil {
+			source, _ = workText(made, spot.File)
+		} else {
+			source, _ = codebase.Read(folder, spot.File)
+		}
 	}
 	worked := excerptOf(spot, source, before)
+	if worked.gone && made != nil && made.Past() {
+		// What is said once the copy is gone goes by the application as it is.
+		if source, err := codebase.Read(folder, spot.File); err == nil {
+			if now := excerptOf(spot, source, nil); !now.gone {
+				worked = now
+			}
+		}
+	}
 	worked.stamp = stamp
 	if len(app.excerpts) >= excerptsKept {
 		clear(app.excerpts)

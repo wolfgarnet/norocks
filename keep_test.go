@@ -108,6 +108,35 @@ func TestKeepingTheWork(t *testing.T) {
 	require.Empty(t, app.keeping.trouble)
 	assert.NoDirExists(t, made.Tree)
 	assert.NotEmpty(t, app.canBuild("one"))
+	assert.NotEmpty(t, made.Last)
+	for name, on := range map[string]struct {
+		show func()
+		in   *widget.Container
+	}{
+		"kept":   {func() { app.showKeep("one") }, app.keeping.cards},
+		"built":  {func() { app.showBuild("one") }, app.works.footer},
+		"review": {func() { app.showReview("one") }, app.specify.heading},
+	} {
+		on.show()
+		tick(t, app, 1280, 820)
+		press(t, app, on.in, "What changed")
+		window := app.changesShown
+		require.True(t, window.isOpen(), name)
+		until(t, app, "the files", func() bool { return window.browser.Shown() != "" })
+		tick(t, app, 1280, 820)
+		assert.True(t, shows(window.panel, "As the work was when its copy was removed"))
+		assert.True(t, window.browser.Show("clock.go"))
+		assert.Contains(t, window.browser.View.Text(), "package clock")
+		window.close()
+	}
+	app.board.Add(part.Part{ID: "clock", Kind: part.Note, Title: "A clock", Scope: part.Review("one"), Code: []part.Spot{{File: "clock.go", First: 1, Text: "package clock", Note: "It is bare."}}})
+	require.NoError(t, os.WriteFile(filepath.Join(source, "clock.go"), []byte("package later\n"), 0o600))
+	app.showReview("one")
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(app.specify.cards, "clock.go · line 1"), "as the work had it")
+	assert.NotNil(t, buttons(app.specify.cards)["Show it in what changed"])
+	later := app.excerpt(part.Review("one"), part.Spot{File: "clock.go", First: 1, Text: "package later", Note: "Now."})
+	assert.False(t, later.gone, "what is said since goes by the application as it is")
 	for _, show := range []func(){func() { app.showBuild("one") }, func() { app.showReview("one") }, func() { app.showKeep("one") }} {
 		show()
 		tick(t, app, 1280, 820)

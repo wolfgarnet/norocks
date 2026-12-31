@@ -373,6 +373,9 @@ func (page *specifyPage) makeReviewHeading(id string) {
 	if count := len(app.seen(made).changes); count > 0 {
 		buttons = append(buttons, app.button("What changed · "+counted(count, "file"), "Every line", theme.Button, theme.Text, func() { app.showChanges(made) }))
 	}
+	if made.Past() {
+		buttons = append(buttons, app.button("What changed", "Every line", theme.Button, theme.Text, func() { app.showChanges(made) }))
+	}
 	buttons = append(buttons, app.kit.FlatButton(app.buildLabel(id), "What the agent did (Ctrl+7)", func() { app.showBuild(id) }))
 	page.heading.AddChild(app.flow(&page.bar, buttons...))
 }

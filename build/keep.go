@@ -256,23 +256,28 @@ func (build *Build) putAside(own string) (restore func() error, err error) {
 }
 
 // RemoveCopy removes the copy and its branch once the work is merged. A copy
-// with anything not committed in it stays.
-func (build *Build) RemoveCopy(into string) error {
+// with anything not committed in it stays. It gives the commit the work ended
+// at, which into has: what changed can be read by it when the copy is gone.
+func (build *Build) RemoveCopy(into string) (end string, err error) {
 	if build.Tree == "" || !build.within(into) {
-		return ErrUnmerged
+		return "", ErrUnmerged
+	}
+	head, err := git(build.Source, "rev-parse", "--verify", "refs/heads/"+build.Branch)
+	if err != nil {
+		return "", fmt.Errorf("finding where the work ended: %w", err)
 	}
 	if _, err := os.Lstat(build.Tree); !errors.Is(err, fs.ErrNotExist) {
 		if _, err := git(build.Source, "worktree", "remove", build.Tree); err != nil {
-			return fmt.Errorf("removing the copy: %w", err)
+			return "", fmt.Errorf("removing the copy: %w", err)
 		}
 	} else if _, err := git(build.Source, "worktree", "prune"); err != nil {
-		return fmt.Errorf("removing the copy: %w", err)
+		return "", fmt.Errorf("removing the copy: %w", err)
 	}
 	tidy(build.Tree)
 	if _, err := git(build.Source, "branch", "-D", build.Branch); err != nil {
-		return fmt.Errorf("removing the branch: %w", err)
+		return "", fmt.Errorf("removing the branch: %w", err)
 	}
-	return nil
+	return strings.TrimSpace(head), nil
 }
 
 // Destination is a place a branch can be pushed to.

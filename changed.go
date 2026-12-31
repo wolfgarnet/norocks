@@ -16,7 +16,6 @@ import (
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/norocks/build"
-	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/part"
 )
 
@@ -56,7 +55,7 @@ func (source changedSource) Read(path string) (browser.Content, error) {
 		}
 	}
 	// Something can be said of a file that is as it was.
-	text, err := codebase.Read(source.build.Folder, path)
+	text, err := workText(source.build, path)
 	return browser.Content{Text: text}, err
 }
 
@@ -114,6 +113,10 @@ func (shown *changesWindow) isOpen() bool { return shown.made != nil }
 // open shows what is changed now.
 func (shown *changesWindow) open(made *build.Build) {
 	app := shown.app
+	if !made.Readable() {
+		app.window.Notices.Notify("The copy is gone, and where the work ended wasn't kept then")
+		return
+	}
 	changes, err := made.Changes()
 	if err != nil {
 		app.window.Notices.Notify(sentence(err.Error()))
@@ -167,6 +170,9 @@ func (shown *changesWindow) make() {
 	header := app.column(8, app.kit.InsetsSimple(0))
 	header.AddChild(app.wrapped(app.large, "What changed · "+counted(len(shown.changes), "file"), theme.Strong, &shown.width))
 	lead := "Since the build began. Lines with + are new, with - gone."
+	if shown.made.Past() {
+		lead = "As the work was when its copy was removed. Lines with + were new, with - gone."
+	}
 	if shown.made.Tree == "" {
 		lead += " Your own changes in the folder are among them."
 	}

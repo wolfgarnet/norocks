@@ -177,9 +177,25 @@ type Change struct {
 	unknown bool
 }
 
+// Past says the copy is gone, and what changed is read from git: between the
+// commit the build began from and the one it ended at.
+func (build *Build) Past() bool { return build.Removed && build.Last != "" }
+
+// Readable says what changed can be read.
+func (build *Build) Readable() bool { return !build.Removed || build.Past() }
+
+// since is where to ask git what changed, and between what.
+func (build *Build) since() (folder string, commits []string) {
+	if build.Past() {
+		return build.Source, []string{build.Base, build.Last}
+	}
+	return build.Folder, []string{build.Base}
+}
+
 // Changes are the files changed since the build began, committed or not.
 func (build *Build) Changes() ([]Change, error) {
-	listed, err := git(build.Folder, "diff", "--no-ext-diff", "--no-renames", "--name-status", "-z", "--relative", build.Base, "--", ".")
+	folder, commits := build.since()
+	listed, err := git(folder, append(append([]string{"diff", "--no-ext-diff", "--no-renames", "--name-status", "-z", "--relative"}, commits...), "--", ".")...)
 	if err != nil {
 		return nil, fmt.Errorf("finding what changed: %w", err)
 	}
@@ -191,6 +207,9 @@ func (build *Build) Changes() ([]Change, error) {
 			how = "changed"
 		}
 		changes = append(changes, Change{Path: fields[index+1], How: how})
+	}
+	if build.Past() {
+		return changes, nil // what git wasn't told of went with the copy
 	}
 	fresh, err := git(build.Folder, "ls-files", "-z", "--others", "--exclude-standard", "--", ".")
 	if err != nil {
