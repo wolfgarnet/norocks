@@ -326,6 +326,9 @@ can work on.
 - [x] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
 - [x] **Phase 38: A partner to think with.** Claude talks an idea through, and argues; ideas have a place apart.
 - [x] **Phase 39: The work as a picture.** Start shows what Claude does, a lane for each piece of work.
+- [x] **Phase 40: A spec, explained.** A page over the window that takes one through a spec, a card at a time.
+- [ ] **Phase 41: What is really done.** A card checked against the code, and what changed in the spec since. Both before the rest of
+  phase 22.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1671,6 +1674,49 @@ In `lanes.go` and `home.go`.
 - **Guard rails** go along, but don't stop an idea: a way on that crosses one says so.
 - **Short:** a way on is a title and at most three lines. The rest is there when opened.
 
+### Phases 40 and 41: a spec, explained
+Asked for on 2026-12-31: specs are often written for the agent that builds from them, and there is much to digest. One should be able
+to see what a spec is about and what is done of it, with what is hard told in plain words and shown, as a row of cards, each to be
+made simpler or more technical. Approved the same day.
+
+#### Phase 40: a spec, explained
+- **A page over the window,** opened from More, and closed back to where one was. One picks a spec: the one made here, or a document of
+  the application's folder.
+- **The whole first:** what it is about in a few lines, a picture of it, and how much of it is done.
+- **Then a card at a time,** one for each phase or idea in it, in the order that explains it best: what it is, why it is there, how it
+  fits with the rest, and the words one needs to know.
+- **Four levels** for each card: very simple, in plain words, with more detail, technical. It stays where it was left.
+- **Show it:** step by step, side by side, as a sketch of a screen, as an everyday example, in the code. Claude can describe
+  charts and screens, and the window draws them; it can't make photos.
+- **Ask** about a card. What was asked and answered stays on it.
+- **The spec's own words** are a press away, so that what is said of them can be checked.
+- **Done, says the spec:** where a card has it from is told. Nothing is looked up in the code for it yet.
+- **A card is told when one gets to it,** and kept in the project, so nothing is paid for that isn't read.
+
+#### Phase 40, as built
+In `guides.go`, `guide/` and `prompt/guide.go`.
+- **Two kinds of request:** one finds the cards of the whole spec, given with its lines numbered; the others tell one card, given only
+  what the spec says on it and the names of the other cards.
+- **A card's words are cut from the spec by the app,** by the lines Claude names, so they are the spec's own. A card whose lines aren't
+  there is left out, and so is a status without the line that says it.
+- **How much is done** is counted by the app from the cards.
+- **A card is told once one has stayed at it** for two thirds of a second, so going past one asks for nothing. Until then, and
+  while Claude writes, its one line is there. When it fails it isn't tried again by itself.
+- **A level told before** is there at once. Another is told from the one nearest to it, so that it is the same told anew.
+- **One picture for each way:** made again, it takes the place of the one before.
+- **Documents to pick from** are those in the connected folder, with those named as specs first. Files that tend to hold secrets
+  are not among them.
+- **When the spec was changed** the page says so, and it can be read anew: cards whose words and title are as they were keep all that was
+  told, shown and asked. This much of phase 41 came along, as the page would else tell of a spec that isn't there.
+- **In a narrow window** the list of cards is a menu.
+- **Not done:** a spec over 600 thousand letters is refused.
+- Kept in the project's file, which is version 36.
+
+#### Phase 41: what is really done
+- **Check it in the code:** for a card, Claude looks for what the spec says is there, and shows where it found it, what is missing
+  and what it couldn't tell. What the spec says and what was found stand beside each other.
+- **Changed since:** a card whose part of the spec was changed says so, and shows what is new in it.
+
 ### Noted for after the guard rails: a control center
 Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
 skills and the other things that belong to the project.
@@ -1789,3 +1835,5 @@ its notifications whenever wanted.
 - 2026-12-31: Start for the work and ideas as thinking together, as phases 38 and 39, before the rest of phase 22.
 - 2026-12-31: phase 38 built: Claude talks an idea through, argues, says what it would mean, or only listens.
 - 2026-12-31: phase 39 built: the work on Start as lanes, from understanding to keeping. Ideas are listed under it.
+- 2026-12-31: phases 40 and 41 added, a spec explained and checked against the code, before the rest of phase 22.
+- 2026-12-31: phase 40 built: a spec, explained a card at a time.

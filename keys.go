@@ -46,6 +46,10 @@ var keySections = []help.Section{
 		{Key: "/", Does: "filter the files"},
 		{Key: "Ctrl+C", Does: "copy the lines picked"},
 	}},
+	{Name: "A spec, explained", Keys: []help.Key{
+		{Key: "← →", Does: "the card before or after"},
+		{Key: "Escape", Does: "back to where you were"},
+	}},
 	{Name: "Writing", Keys: []help.Key{
 		{Key: "Enter", Does: "take what was written on a part"},
 		{Key: "Shift+Enter", Does: "a new line"},

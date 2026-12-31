@@ -68,6 +68,7 @@ browse.go    the Code page: pixframe's code browser, asking about what is
              picked
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
+guides.go    a spec, explained: the page over the window with a card for each thing in it
 snippet.go   code beside what is said: from its file, suggested, or an example; asked for
 findings.go  what the review says of places in it, as notes under its lines
 describe.go  the Describe page: what the app is, in the user's words
@@ -104,6 +105,7 @@ agent/       runs the agent's command line: one request, events back;
 build/       a build's record, its copy in git, what changed, and keeping
              it: commit, merge, push; no UI
 codebase/    lists and reads the application's files, writes the spec; no UI
+guide/       a spec told as cards, at four levels; no UI
 material/    documents and other texts for the agent to go by; no UI
 prompt/      what the agent is asked, and its reply read into parts
 project/     projects on disk
@@ -207,6 +209,7 @@ docs/        living specs
   dialogs'; keep the kit in a closure that outlives that.
 - Names are in `app.strong`, titles in `app.large`, details in `app.small`.
 - Gaps are 0, 4, 8, 12, 20 or 32 (a test keeps them).
+- What a guide says of a spec is Claude's; the words it is from (`guide.Passage`) are cut from the spec by the app.
 - Theme colours in rounded images are read when made: a theme switch makes
   the cards, strip and buttons again.
 

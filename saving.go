@@ -134,6 +134,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.linkFailure, app.linksSought, app.namingFailure = "", false, ""
 	app.suggestFailure = ""
 	clear(app.undrawn)
+	app.guides.reset()
 	clear(app.excerpts)
 	clear(app.unfolded)
 	clear(app.asksStill)

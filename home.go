@@ -485,6 +485,7 @@ func (app *app) moreItems() []menu.Item {
 	if len(app.board.In("").Parts) > 0 {
 		items = append(items, menu.Item{Name: "What to build", Run: func() { app.openSpec(part.Listed) }})
 	}
+	items = append(items, menu.Item{Name: "Understand a spec…", Run: app.guides.open})
 	if app.project.Folder != "" {
 		items = append(items, menu.Item{Name: "The code", Run: func() { app.show(onCode) }})
 	}
