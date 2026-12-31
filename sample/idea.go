@@ -1,6 +1,7 @@
 package sample
 
 import (
+	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/prompt"
 	"github.com/wolfgarnet/norocks/question"
 )
@@ -32,4 +33,34 @@ func Ways(round int) prompt.Explored {
 		way(question.Fork, "It could go two ways", "One helps while shopping. The other sees to it that one needs to shop less often.", "Helps in the shop", "Plans the week"),
 		way(question.Scene, "Maria stands in the shop at five", "Her phone says what is missing at home. She walks one round, and is out in ten minutes. At home no one asks where the milk is."),
 	}}
+}
+
+// View is a made-up view of the idea; nil for those there is none of.
+func View(kind question.ViewKind) *question.View {
+	switch kind {
+	case question.InShort:
+		return &question.View{Kind: kind, Text: "A shopping list that a household shares. It follows the aisles, so that one walks through the shop once. *No agent here: this is made up.*"}
+	case question.AsSketch:
+		return &question.View{Kind: kind, Sketch: &part.Sketch{Title: "In the shop", Screens: []part.Screen{
+			{Name: "The list", Items: []part.SketchItem{
+				{Kind: part.SketchTabs, Lines: []string{"To get", "In the basket"}},
+				{Kind: part.SketchTitle, Text: "Fruit and vegetables"},
+				{Kind: part.SketchChoice, Text: "Apples, 6", On: true},
+				{Kind: part.SketchChoice, Text: "Carrots, a bag"},
+				{Kind: part.SketchTitle, Text: "Dairy"},
+				{Kind: part.SketchChoice, Text: "Milk, 2 litres"},
+				{Kind: part.SketchRow},
+				{Kind: part.SketchField, Note: "Something else…", In: 7},
+				{Kind: part.SketchButton, Text: "Add", In: 7},
+				{Kind: part.SketchButton, Text: "Done here", On: true},
+			}},
+			{Name: "At home", Items: []part.SketchItem{
+				{Kind: part.SketchTitle, Text: "Someone is in the shop now"},
+				{Kind: part.SketchPicture, Text: "Where on the round they are", Icon: "map"},
+				{Kind: part.SketchList, Lines: []string{"Apples, 6", "Carrots, a bag", "Milk, 2 litres"}},
+				{Kind: part.SketchButton, Text: "Ask for something more", On: true},
+			}},
+		}}}
+	}
+	return nil
 }

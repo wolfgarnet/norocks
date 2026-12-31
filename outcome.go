@@ -91,6 +91,8 @@ func (app *app) makeOf(answer *question.Answer, into outcome) {
 	for _, each := range so.RuledOut {
 		left.add(each, each.Section.Says())
 	}
+	sketches := sketchesOf(answer) // out until the user says so: what is in one isn't agreed on
+	along.names = append(along.names, sketches.names...)
 	fields := []form.Field{{Name: "along", Label: "Goes along", Kind: form.Checklist, Choices: along.names, Value: form.JoinPicked(in...), Required: true}}
 	add := func(name string, label string, from picks) {
 		if len(from.names) > 0 {
@@ -115,6 +117,11 @@ func (app *app) makeOf(answer *question.Answer, into outcome) {
 	app.forms.Open(form.Form{Title: title, Submit: submit, Fields: fields}, func(values form.Values) {
 		taken := values.Picked("along")
 		text := answer.Outline(slices.Contains(taken, began), along.of(taken), open.of(values.Picked("open")), left.of(values.Picked("left")))
+		for _, each := range taken {
+			if sketch := sketches.named[each]; sketch != nil {
+				text += "\n\nA sketch of how it could look, which they want along:\n\n" + sketch.Words()
+			}
+		}
 		switch into {
 		case toSpec:
 			app.specOf(answer, text)

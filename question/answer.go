@@ -19,6 +19,8 @@ type Section struct {
 	Figure *part.Figure `json:"figure,omitempty"`
 	// Code is the code it is about, to be shown with what is said of it.
 	Code []part.Spot `json:"code,omitempty"`
+	// Sketch is a way on with an idea as a screen; nil for none.
+	Sketch *part.Sketch `json:"sketch,omitempty"`
 	// Part is the ID of the part made of it in the spec, if one was.
 	Part string `json:"part,omitempty"`
 	// Thread is what was said about it, Earlier what it said before a
@@ -33,15 +35,15 @@ type Section struct {
 
 // Rewrite has the section say what was concluded about it.
 func (section *Section) Rewrite(title string, body string) {
-	section.Earlier = append(section.Earlier, part.Version{Title: section.Title, Body: section.Body, Figure: section.Figure, Code: section.Code})
-	section.Title, section.Body, section.Figure, section.Code = title, body, nil, nil
+	section.Earlier = append(section.Earlier, part.Version{Title: section.Title, Body: section.Body, Figure: section.Figure, Code: section.Code, Sketch: section.Sketch})
+	section.Title, section.Body, section.Figure, section.Code, section.Sketch = title, body, nil, nil, nil
 }
 
 // PutBack has it say what it said before.
 func (section *Section) PutBack() {
 	if count := len(section.Earlier); count > 0 {
 		before := section.Earlier[count-1]
-		section.Title, section.Body, section.Figure, section.Code = before.Title, before.Body, before.Figure, before.Code
+		section.Title, section.Body, section.Figure, section.Code, section.Sketch = before.Title, before.Body, before.Figure, before.Code, before.Sketch
 		section.Earlier = section.Earlier[:count-1]
 	}
 }
@@ -129,6 +131,8 @@ type Answer struct {
 	// the one the user is on.
 	Paths []*Path `json:"paths,omitempty"`
 	At    int     `json:"at,omitempty"`
+	// Views are an idea seen another way, the oldest first.
+	Views []*View `json:"views,omitempty"`
 	// ToSpec is when an idea was last taken into the spec, and Paper says it is a
 	// document; nil for no document.
 	ToSpec time.Time `json:"to_spec,omitzero"`

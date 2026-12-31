@@ -93,7 +93,10 @@ func (app *app) settleWay(answer *question.Answer, path []int, name string, chan
 				return
 			}
 			if section := answer.Section(path...); section != nil && section.Way != nil {
-				section.Title, section.Body, section.Figure, section.Code, section.Earlier = from.Title, from.Body, from.Figure, from.Code, from.Earlier
+				// What was shown of it since stays, as long as it says the same.
+				if section.Title != from.Title || section.Body != from.Body {
+					section.Title, section.Body, section.Figure, section.Code, section.Sketch, section.Earlier = from.Title, from.Body, from.Figure, from.Code, from.Sketch, from.Earlier
+				}
 				*section.Way = way
 			}
 			app.refresh()
@@ -239,6 +242,7 @@ func (page *sessionPage) makeWays(answer *question.Answer, turn int) {
 	if gist := answer.Turns[turn].Gist; gist != "" {
 		page.content.AddChild(app.markdown(gist, &page.inside)...)
 	}
+	page.addView(answer)
 	for place := range answer.Turns[turn].Sections {
 		page.addWay(page.content, &page.ways, answer, []int{turn, place}, true)
 	}
@@ -258,6 +262,7 @@ func (page *sessionPage) makeWays(answer *question.Answer, turn int) {
 	buttons := []widget.PreferredSizeLocateableWidget{
 		page.main(label, tip, func() { send("") }),
 		page.other(surpriseMe, "Ways on that are further off", func() { send(surpriseMe) }),
+		app.menuButton("Show it ▼", "In a few lines, as a chart, as a sketch of a screen or as code", func() []menu.Item { return app.viewItems(answer) }),
 		app.menuButton("Make something of it ▼", "A spec, a piece of work or a document. The idea stays", func() []menu.Item { return app.makeItems(answer) }),
 	}
 	if !page.beside.shows() {
@@ -296,6 +301,9 @@ func (page *sessionPage) addWay(onto *widget.Container, inside *slot, answer *qu
 	if parted := app.partedItems(answer, path); len(parted) > 0 {
 		pills = append(pills, app.smallMenu("Explored apart ▼", "The paths it has", func() []menu.Item { return parted }))
 	}
+	if way.Stand != question.RuledOut && len(app.showItems(key)) > 0 {
+		pills = append(pills, app.smallMenu("Show it ▼", "As a chart, a sketch of a screen or code", func() []menu.Item { return app.showItems(key) }))
+	}
 	ink := color.Color(theme.Strong)
 	if way.Stand == question.RuledOut {
 		ink = theme.Dim
@@ -305,6 +313,8 @@ func (page *sessionPage) addWay(onto *widget.Container, inside *slot, answer *qu
 		if section.Body != "" {
 			box.AddChild(app.markdown(section.Body, inside)...)
 		}
+		app.addFigure(box, section.Figure, nil, inside)
+		app.addSketch(box, section.Sketch, inside, func() []menu.Item { return app.sketchedItems(answer, path) })
 		app.addCode(box, "", section.Title, section.Code, inside)
 		if way.Against != "" {
 			box.AddChild(app.readable(app.kit, "Goes against: "+way.Against, theme.Risk, inside))
@@ -468,6 +478,7 @@ func (list *besideList) addIdea(answer *question.Answer) {
 			})
 		}
 	}
+	list.addViews(answer)
 	list.addCame(answer)
 	list.content.AddChild(app.flow(&list.inside,
 		app.kit.FlatButton("Write something down…", "What you have made up your mind on", func() { app.writeDown(answer) }),

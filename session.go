@@ -1405,6 +1405,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 		if len(answer.Paths) > 0 {
 			items = append(items, menu.Item{Name: "Paths", Items: app.pathItems(answer)})
 		}
+		if views := app.viewItems(answer); len(views) > 0 {
+			items = append(items, menu.Item{Name: "Show it", Items: views})
+		}
 		items = append(items, menu.Item{Name: "Make something of it", Items: app.makeItems(answer)})
 		if came := app.cameItems(answer); len(came) > 0 {
 			items = append(items, menu.Item{Name: "What came of it", Items: came})

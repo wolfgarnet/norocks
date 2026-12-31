@@ -21,8 +21,11 @@ type drawing struct {
 	// keys are the topics it is about, and said what they said then.
 	keys []string
 	said []prompt.Drawable
-	// code says it is to be shown in the code.
-	code bool
+	// code says it is to be shown in the code, and sketch as a screen.
+	code, sketch bool
+	// view is an idea seen another way, when it is that, and idea the idea.
+	view *question.View
+	idea string
 	// label says how it goes, where it was last shown.
 	label *widget.Text
 }
@@ -63,11 +66,14 @@ func (app *app) draw(name string, keys ...string) {
 	if app.draws[name] != nil || app.busy() {
 		return
 	}
-	made := &drawing{}
+	made, folder := &drawing{}, app.project.Folder
 	for _, key := range keys {
 		if about, ok := app.topic(key); ok {
 			if one, ok := about.drawable(); ok {
 				made.keys, made.said = append(made.keys, key), append(made.said, one)
+				if about.answer != nil {
+					folder = app.folderFor(about.answer)
+				}
 			}
 		}
 	}
@@ -75,7 +81,7 @@ func (app *app) draw(name string, keys ...string) {
 		return
 	}
 	delete(app.undrawn, name)
-	run, err := app.start(prompt.Draw(made.said, app.project.Folder), nil)
+	run, err := app.start(prompt.Draw(made.said, folder), nil)
 	if err != nil {
 		app.undrawn[name] = sentence(err.Error())
 	} else {
@@ -101,15 +107,28 @@ func (app *app) pollDrawings() {
 }
 
 func (app *app) drawingProgress(shown *drawing) string {
-	if shown.code {
-		return fmt.Sprintf("Claude is looking for it in the code… %d s", app.seconds(shown.run))
+	does := "making a chart of it"
+	switch {
+	case shown.view != nil:
+		does = seenHow[shown.view.Kind]
+	case shown.code:
+		does = "looking for it in the code"
+	case shown.sketch:
+		does = seenHow[question.AsSketch]
 	}
-	return fmt.Sprintf("Claude is making a chart of it… %d s", app.seconds(shown.run))
+	return fmt.Sprintf("Claude is %s… %d s", does, app.seconds(shown.run))
 }
 
 func (app *app) finishDrawing(name string, drawn *drawing, last agent.Event) {
-	if drawn.code {
+	switch {
+	case drawn.view != nil:
+		app.finishView(name, drawn, last)
+		return
+	case drawn.code:
 		app.finishCode(name, drawn, last)
+		return
+	case drawn.sketch:
+		app.finishSketch(name, drawn, last)
 		return
 	}
 	figures, whyNot, err := map[int]*part.Figure(nil), "", last.Err

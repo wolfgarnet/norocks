@@ -323,7 +323,7 @@ can work on.
 - [x] **Phase 34: An idea, explored.** Below. 35 to 37 are proposed there. Before phase 22 B and C.
 - [x] **Phase 35: What it becomes.** A spec, a piece of work or a document.
 - [x] **Phase 36: Paths.** An idea that branches and joins, and its map.
-- [ ] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
+- [x] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1585,6 +1585,24 @@ Of the whole idea, a path or a card, when asked for:
 - **As code:** what is there now, or an example of what would be, as in phase 28.
 - **Not photos or drawn pictures:** Claude Code writes text and can't make images.
 
+#### Phase 37, as built
+In `views.go`, `sketch.go`, `part/sketch.go`, `question/view.go` and `prompt/view.go`.
+- **"Show it"** is under the ways on, for the path on show: in a few lines, for someone new to it, as a chart, as a
+  sketch of a screen, or as code. It is shown under what the idea is taken to be, until the user goes on or puts it away.
+- **A view** (`question.View`) is of the idea as it was, and says when something was settled since. What is
+  only suggested doesn't count, as that changes with every round. All are kept, at the right and in the menu.
+- **"Say what should be different"** makes one again from the one before, which is kept too.
+- **On a card,** "Show it" has a chart, a sketch or the code of that way on, which are then on its card.
+  Saying it another way takes them off, and undoing brings them back.
+- **A sketch** is a list of plain things, which Claude names and the app lays out: up to three screens, a phone's or a
+  computer's. What can't be drawn is left out. It can be read as words. Nothing in it can be pressed.
+- **Nothing is agreed on by a view.** Claude isn't told of them in the next round. A sketch can go along with what is made of the
+  idea, as words, and is out until it is ticked.
+- **As code** without the application's folder has only examples.
+- **A chart asked for on a way on** was made and not shown on its card since phase 34. It is now.
+- The project's file is version 34.
+- Not tried with the real Claude.
+
 #### For all of them
 - **The rule stays:** the agent proposes, the user decides. An idea is kept apart from the board, so nothing in it
   is in the spec before phase 35 puts it there.
@@ -1706,3 +1724,4 @@ its notifications whenever wanted.
 - 2026-12-31: phase 34 built: an idea, explored in rounds.
 - 2026-12-31: phase 35 built: what an idea becomes.
 - 2026-12-31: phase 36 built: an idea that branches and joins, and its map.
+- 2026-12-31: phase 37 built: an idea seen another way, with sketches of screens.

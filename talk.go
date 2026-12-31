@@ -231,6 +231,7 @@ func (app *app) addWaiting(onto *widget.Container, key string, room *slot) {
 	}
 	app.addDrawing(onto, key, room)
 	app.addDrawing(onto, codeOf(key), room)
+	app.addDrawing(onto, sketchOf(key), room)
 }
 
 // forget drops what is kept about topics whose keys begin so.
@@ -282,6 +283,9 @@ func (app *app) starters(key string, kind part.Kind) []menu.Item {
 	}
 	if app.canDraw(key) {
 		items = append(items, menu.Item{Name: "Show it as a chart", Run: func() { app.draw(key, key) }})
+	}
+	if app.canSketch(key) {
+		items = append(items, menu.Item{Name: "Show it as a sketch of a screen", Run: func() { app.sketch(key, "") }})
 	}
 	if app.canShowCode(key) {
 		items = append(items, menu.Item{Name: "Show me in the code", Run: func() { app.showCode(key) }})

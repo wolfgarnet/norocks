@@ -101,6 +101,17 @@ func ShowCode(said Drawable, folder string) agent.Request {
 	return reading(agent.Request{System: showSystem, Schema: showSchema, Prompt: "<said>\n" + string(data) + "\n</said>\n\nShow this in the code.\n"}, folder)
 }
 
+// ShowIdea asks for an idea as code: what is there it would build on, and examples of
+// what would be. Without a folder there are only examples.
+func ShowIdea(said Drawable, folder string) agent.Request {
+	request := ShowCode(said, folder)
+	request.Prompt += "\nIt is an idea, and nothing of it is built. Show what is there that it would build on or change, and as an example the piece that says most about how it would be made.\n"
+	if folder == "" {
+		request.Prompt += "There is no code to read: give only examples, small enough to say the idea and in a language that fits it.\n"
+	}
+	return request
+}
+
 // ReadShown reads the code found, or why there is none.
 func ReadShown(done agent.Event) ([]part.Spot, string, error) {
 	var read struct {

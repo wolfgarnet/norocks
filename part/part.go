@@ -193,6 +193,7 @@ type Version struct {
 	Icon    string   `json:"icon,omitempty"`
 	Figure  *Figure  `json:"figure,omitempty"`
 	Code    []Spot   `json:"code,omitempty"`
+	Sketch  *Sketch  `json:"sketch,omitempty"` // of a way on with an idea only
 	Links   []Link   `json:"links,omitempty"`
 
 	Crosses []Crossing `json:"crosses,omitempty"`
