@@ -204,6 +204,10 @@ type Guide struct {
 	// LeftOut says what of the spec has no card.
 	LeftOut string  `json:"left_out,omitempty"`
 	Cards   []*Card `json:"cards"`
+	// NextAt is the card the spec says comes next: 1 is the first, and 0 is for none said.
+	NextAt int `json:"next_at,omitempty"`
+	// Undecided are the lines that say something is still open.
+	Undecided []Passage `json:"undecided,omitempty"`
 	// At is the card the user is at: 1 is the first, and 0 the whole.
 	At int `json:"at,omitempty"`
 	// Sum tells the text it was made of.

@@ -14,6 +14,9 @@ import (
 // ErrNoCards is a reply about a spec with no card that has its place in it.
 var ErrNoCards = errors.New("what came back has nothing that can be found in the spec. Try again")
 
+// undecidedMost is how many lines that leave something open are kept.
+const undecidedMost = 8
+
 // The most letters of a card's title, what is over it, and its line.
 const (
 	cardTitle = 60
@@ -28,6 +31,8 @@ const outlineSystem = `A person has to understand a spec that was written for an
 - A card's "title" says in 2 to 7 plain words what it is, not "Phase 7" alone; its number may be in it. "short" is one sentence that says what one gets of it.
 - "passages" are where the spec tells of it, as line numbers, which stand before each line. Give all that is needed to explain it, and no more.
 - "status" is done, under_way or not_begun, only as the spec says it itself, and then "status_line" is the line that does. Leave both out when it doesn't say. Never judge it yourself: that something is described in detail doesn't mean it is done.
+- "next_card" is the place of the card the spec itself says comes next, 1 is the first. Leave it out when it doesn't say, or when all is done.
+- "undecided" are the numbers of the lines, at most 8, where the spec says that something is still to be decided, or asks something nobody has answered. What is settled further down isn't among them.
 - "left_out" says in one sentence what of the spec has no card, as its history. Leave it out when nothing is.
 - "figure" is one picture of the whole, where there is one that helps: what it does in order, or how its parts lead to one another. How much is done is shown already.` + figureRules
 
@@ -44,6 +49,8 @@ var outlineSchema = `{"type": "object", "additionalProperties": false, "required
     "passages": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["from", "to"], "properties": {
       "from": {"type": "integer", "description": "The first line"},
       "to": {"type": "integer", "description": "The last line"}}}}}}},
+  "next_card": {"type": "integer"},
+  "undecided": {"type": "array", "items": {"type": "integer"}},
   "left_out": {"type": "string"}}}`
 
 // Outline asks for the cards of a spec. All it needs is given, so no files are read.
@@ -73,7 +80,9 @@ func ReadOutline(done agent.Event, text string) (*guide.Guide, error) {
 			Line     int             `json:"status_line"`
 			Passages []guide.Passage `json:"passages"`
 		} `json:"cards"`
-		LeftOut string `json:"left_out"`
+		LeftOut   string `json:"left_out"`
+		Next      int    `json:"next_card"`
+		Undecided []int  `json:"undecided"`
 	}
 	if err := json.Unmarshal(done.Reply, &read); err != nil {
 		return nil, fmt.Errorf("reading the reply: %w", err)
@@ -83,7 +92,12 @@ func ReadOutline(done agent.Event, text string) (*guide.Guide, error) {
 		Title: brief(read.Title, cardTitle), About: strings.TrimSpace(read.About), LeftOut: strings.TrimSpace(read.LeftOut),
 		Figure: readFigure(read.Figure, 0, true), Sum: guide.Sum(text), Text: text,
 	}
-	for _, each := range read.Cards {
+	for _, line := range read.Undecided {
+		if line >= 1 && line <= len(lines) && strings.TrimSpace(lines[line-1]) != "" && len(made.Undecided) < undecidedMost {
+			made.Undecided = append(made.Undecided, guide.Passage{From: line, To: line, Text: strings.TrimSpace(lines[line-1])})
+		}
+	}
+	for index, each := range read.Cards {
 		card := &guide.Card{Title: brief(each.Title, cardTitle), Group: brief(each.Group, cardTitle), Short: brief(each.Short, cardShort), Level: guide.Plain}
 		for _, place := range each.Passages {
 			place.From, place.To = max(1, place.From), min(len(lines), place.To)
@@ -104,6 +118,9 @@ func ReadOutline(done agent.Event, text string) (*guide.Guide, error) {
 			}
 		}
 		made.Cards = append(made.Cards, card)
+		if index+1 == read.Next {
+			made.NextAt = len(made.Cards) // some before it may have been left out
+		}
 	}
 	if len(made.Cards) == 0 {
 		return nil, ErrNoCards

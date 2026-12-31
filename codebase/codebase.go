@@ -131,6 +131,19 @@ func Stamp(folder string, path string) string {
 	return fmt.Sprint(info.Size(), " ", info.ModTime().UnixNano())
 }
 
+// Changed is when a file was last written to; zero for one that is kept from the agent, or
+// isn't there.
+func Changed(folder string, path string) time.Time {
+	if Stamp(folder, path) == "" {
+		return time.Time{}
+	}
+	info, err := os.Lstat(filepath.Join(folder, filepath.FromSlash(path)))
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
+}
+
 // Read is a file's text, its line ends as \n. It never leaves the folder.
 func Read(folder string, path string) (string, error) {
 	fail := func(err error) (string, error) { return "", fmt.Errorf("%s can't be shown: %w", path, err) }

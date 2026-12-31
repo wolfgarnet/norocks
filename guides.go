@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ebitenui/ebitenui"
 	"github.com/ebitenui/ebitenui/image"
@@ -61,8 +62,10 @@ type guideWindow struct {
 	// lost says why the cards can't be followed into the spec as it is now, "" when they are.
 	lost string
 	// files are the documents to pick from, and loading brings them.
-	files   []string
-	loading chan []string
+	files   []specFile
+	loading chan []specFile
+	// folds are the groups of them the user opened or closed.
+	folds map[string]bool
 	// runs is what Claude does for it, and failures why something came to nothing, by name.
 	runs     map[string]*guideRun
 	failures map[string]string
@@ -92,7 +95,7 @@ type guideRun struct {
 }
 
 func newGuideWindow(app *app) *guideWindow {
-	return &guideWindow{app: app, runs: map[string]*guideRun{}, failures: map[string]string{}}
+	return &guideWindow{app: app, runs: map[string]*guideRun{}, failures: map[string]string{}, folds: map[string]bool{}}
 }
 
 func (shown *guideWindow) register(window *pixframe.Window) {
@@ -141,34 +144,59 @@ func (shown *guideWindow) choose() {
 		shown.files, shown.loading = nil, nil
 		return
 	}
-	loading := make(chan []string, 1)
+	loading := make(chan []specFile, 1)
 	shown.loading = loading
 	go func() {
 		files, _, err := codebase.Files(folder)
 		if err != nil {
 			files = nil // the page says that there are none
 		}
-		loading <- likelySpecs(codebase.Documents(files))
+		loading <- specFiles(folder, codebase.Documents(files))
 	}()
 }
 
-// likelySpecs has those first that are named as specs are.
-func likelySpecs(files []string) []string {
-	rank := func(path string) int {
-		name := strings.ToLower(filepath.Base(path))
-		for place, words := range [][]string{{"spec", "prd", "requirement"}, {"plan", "design", "rfc", "proposal"}} {
-			if slices.ContainsFunc(words, func(word string) bool { return strings.Contains(name, word) }) {
-				return place
+// specFile is a document one can pick.
+type specFile struct {
+	path string
+	// likely says it is named as specs are, and boxes are then what it says of how far it is.
+	likely bool
+	boxes  guide.Boxes
+	when   time.Time
+}
+
+// specsRead is the most documents that are looked into to tell how far they are.
+const specsRead = 500
+
+// specFiles looks at the documents of a folder, those first that are named as specs are.
+func specFiles(folder string, documents []string) []specFile {
+	made := make([]specFile, 0, len(documents))
+	for _, each := range documents {
+		made = append(made, specFile{path: each, likely: isSpec(each), when: codebase.Changed(folder, each)})
+	}
+	slices.SortStableFunc(made, func(first specFile, second specFile) int {
+		switch {
+		case first.likely == second.likely:
+			return 0
+		case first.likely:
+			return -1
+		}
+		return 1
+	})
+	for index := range made[:min(len(made), specsRead)] {
+		if made[index].likely {
+			if text, err := codebase.Read(folder, made[index].path); err == nil {
+				made[index].boxes = guide.BoxesIn(text)
 			}
 		}
-		if strings.Contains(strings.ToLower(path), "spec") {
-			return 1
-		}
-		return 2
 	}
-	sorted := slices.Clone(files)
-	slices.SortStableFunc(sorted, func(first string, second string) int { return rank(first) - rank(second) })
-	return sorted
+	return made
+}
+
+// isSpec says a document is named, or put, as specs are.
+func isSpec(path string) bool {
+	name := strings.ToLower(filepath.Base(path))
+	return strings.Contains(strings.ToLower(path), "spec") ||
+		slices.ContainsFunc([]string{"prd", "requirement", "plan", "design", "rfc", "proposal", "roadmap"}, func(word string) bool { return strings.Contains(name, word) })
 }
 
 // guide is the one of the spec picked; nil while there is none.
@@ -326,12 +354,34 @@ func (shown *guideWindow) poll() {
 		return
 	}
 	card := made.Card()
+	if made.At == 0 {
+		shown.lookWhereItStopped(made)
+		return
+	}
 	if card == nil || card.Gone() || card.Telling() != nil || shown.busyWith(made, card, tellingOf(card.Level)) {
 		return
 	}
 	// With as much under way as there may be it waits, and says nothing of it.
 	if shown.linger++; shown.linger >= lingerTicks && app.running() < asideLimit {
 		shown.tell(made, card)
+	}
+}
+
+// lookWhereItStopped has the two cards checked that a spec stopped between, once the user
+// stays at the whole of it. That is where a spec and what is there most often differ.
+func (shown *guideWindow) lookWhereItStopped(made *guide.Guide) {
+	next := made.Next()
+	if next == nil || shown.app.project.Folder == "" {
+		return
+	}
+	for _, card := range []*guide.Card{next, made.Last()} {
+		if card == nil || card.Check != nil || shown.busyWith(made, card, checkingOf) {
+			continue
+		}
+		if shown.linger++; shown.linger >= lingerTicks && shown.app.running() < asideLimit {
+			shown.check(made, card)
+		}
+		return // what comes next is looked for first
 	}
 }
 
@@ -632,15 +682,73 @@ func (shown *guideWindow) addRun(name string, again func()) {
 	}
 }
 
-// makeChoice lists the specs one can pick.
+// foldedOver is how many of a group are shown before it is folded.
+const foldedOver = 5
+
+// makeChoice lists the specs one can pick, those that were begun and not finished first.
 func (shown *guideWindow) makeChoice() {
 	app, theme := shown.app, shown.app.palette
 	heading := func(says string) {
 		shown.body.AddChild(app.wrapped(app.kit, says, theme.Dim, &shown.inside))
 	}
-	if len(app.project.Guides) > 0 {
+	var begun, unbegun, finished, untold, others []specFile
+	listed := map[string]bool{}
+	for _, each := range shown.files {
+		switch {
+		case each.boxes.Open > 0 && each.boxes.Done > 0:
+			begun, listed[each.path] = append(begun, each), true
+		case app.guideOf(each.path) != nil:
+		case each.boxes.Open > 0:
+			unbegun = append(unbegun, each)
+		case each.boxes.Done > 0:
+			finished = append(finished, each)
+		case each.likely:
+			untold = append(untold, each)
+		default:
+			others = append(others, each)
+		}
+	}
+	group := func(name string, files []specFile) {
+		if len(files) == 0 {
+			return
+		}
+		slices.SortStableFunc(files, func(first specFile, second specFile) int { return second.when.Compare(first.when) })
+		folded, touched := shown.folds[name]
+		if !touched {
+			folded = len(files) > foldedOver
+		}
+		if len(files) > foldedOver || touched {
+			label := fmt.Sprintf("%s · %d", name, len(files))
+			tip := "Shows them"
+			if !folded {
+				tip = "Folds them away"
+			}
+			shown.body.AddChild(app.flow(&shown.inside, app.kit.FlatButton(label, tip, func() {
+				shown.folds[name] = !folded
+				shown.build()
+			})))
+		} else {
+			heading(name)
+		}
+		if folded {
+			return
+		}
+		for _, each := range files {
+			shown.addSpec(specTitle(each.path), shown.howFar(each), each.path)
+		}
+	}
+	if len(begun) > 0 {
+		shown.folds[unfinishedName] = false // what one most likely came for
+	}
+	group(unfinishedName, begun)
+	if app.specBegun() && app.guideOf("") == nil {
+		heading("In this project")
+		shown.addSpec(app.project.SpecTitle(), specName(""), "")
+	}
+	before := slices.DeleteFunc(slices.Clone(app.project.Guides), func(each *guide.Guide) bool { return listed[each.Path] })
+	if len(before) > 0 {
 		heading("Explained before")
-		for _, each := range slices.Backward(app.project.Guides) {
+		for _, each := range slices.Backward(before) {
 			says := counted(len(each.Cards), "card")
 			if done := each.Count(guide.Done); done > 0 {
 				says += fmt.Sprintf(", %d done", done)
@@ -648,27 +756,51 @@ func (shown *guideWindow) makeChoice() {
 			shown.addSpec(each.Title, specName(each.Path)+" · "+says, each.Path)
 		}
 	}
-	if app.specBegun() && app.guideOf("") == nil {
-		heading("In this project")
-		shown.addSpec(app.project.SpecTitle(), specName(""), "")
-	}
 	switch {
 	case app.project.Folder == "":
 		shown.body.AddChild(app.wrapped(app.kit, "Connect your app's code to pick a spec from its folder.", theme.Text, &shown.inside),
 			app.flow(&shown.inside, app.button("Choose its folder…", "Claude reads it, and changes nothing", theme.Button, theme.Text, app.chooseFolder)))
 	case shown.loading != nil:
 		heading("Looking for documents…")
+	case len(shown.files) == 0:
+		heading("There are no documents in " + shortPath(app.project.Folder))
 	default:
-		files := slices.DeleteFunc(slices.Clone(shown.files), func(path string) bool { return app.guideOf(path) != nil })
-		if len(files) == 0 {
-			heading("There are no other documents in " + shortPath(app.project.Folder))
-			return
-		}
-		heading("In " + shortPath(app.project.Folder))
-		for _, each := range files {
-			shown.addSpec(each, "", each)
-		}
+		group("Not begun", unbegun)
+		group("Without boxes to tick, so it can't be told how far they are", untold)
+		group("Finished", finished)
+		group("Other documents", others)
 	}
+}
+
+const unfinishedName = "Unfinished"
+
+// specTitle is what a document is called in the list: one named only as a spec, as
+// docs/shop/spec.md, by its folder.
+func specTitle(path string) string {
+	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	if folder := filepath.Base(filepath.Dir(path)); folder != "." && slices.Contains([]string{"spec", "readme", "plan", "design", "index"}, strings.ToLower(name)) {
+		return folder
+	}
+	return name
+}
+
+// howFar says in a line how far a spec is, by its boxes, and where it is.
+func (shown *guideWindow) howFar(file specFile) string {
+	var says []string
+	if total := file.boxes.Done + file.boxes.Open; total > 0 {
+		says = append(says, fmt.Sprintf("%d of %d done", file.boxes.Done, total))
+	}
+	if file.boxes.Next != "" {
+		says = append(says, "next: "+brief(plainLine(file.boxes.Next), 60))
+	}
+	if !file.when.IsZero() {
+		format := "2 Jan"
+		if file.when.Year() != shown.app.now().Year() {
+			format = "2 Jan 2006"
+		}
+		says = append(says, "changed "+file.when.Local().Format(format))
+	}
+	return strings.Join(append(says, file.path), " · ")
 }
 
 func (shown *guideWindow) addSpec(title string, says string, path string) {
@@ -807,6 +939,7 @@ func (shown *guideWindow) makeList(made *guide.Guide) widget.PreferredSizeLocate
 func (shown *guideWindow) makeWhole(made *guide.Guide) {
 	app, theme := shown.app, shown.app.palette
 	shown.body.AddChild(app.markdown(made.About, &shown.inside)...)
+	shown.addPickUp(made)
 	app.addFigure(shown.body, made.Figure, nil, &shown.inside)
 	app.addFigure(shown.body, made.Progress(), nil, &shown.inside)
 	if says := checkedSays(made); says != "" {
@@ -815,6 +948,74 @@ func (shown *guideWindow) makeWhole(made *guide.Guide) {
 	if made.LeftOut != "" {
 		shown.body.AddChild(app.readable(app.small, "Not in the cards: "+made.LeftOut, theme.Dim, &shown.inside))
 	}
+}
+
+// addPickUp says where a spec stopped: what comes next, what was finished last, each with what
+// the code says of it, and what nobody has decided. A spec with nothing left has none.
+func (shown *guideWindow) addPickUp(made *guide.Guide) {
+	app, theme := shown.app, shown.app.palette
+	next := made.Next()
+	if next == nil {
+		return
+	}
+	shown.body.AddChild(app.wrapped(app.large, "Pick up here", theme.Strong, &shown.inside))
+	add := func(says string, card *guide.Card, found string) {
+		line := app.column(4, app.kit.Insets(12, 12, 8, 8))
+		inside := &slot{width: shown.inside.width - int(24*app.kit.Factor())}
+		line.AddChild(app.wrapped(app.small, says, theme.Dim, inside), app.wrapped(app.strong, card.Title, theme.Strong, inside), app.wrapped(app.kit, card.Short, theme.Text, inside))
+		if found != "" {
+			ink := theme.Dim
+			if card.Check != nil && (card.Status == guide.Done) != (card.Check.Count(guide.There) == len(card.Check.Claims)) {
+				ink = theme.Waits // the spec and the code don't say the same
+			}
+			line.AddChild(app.wrapped(app.kit, found, ink, inside))
+		}
+		app.pressed(line, func() { shown.goTo(slices.Index(made.Cards, card) + 1) })
+		shown.body.AddChild(line)
+		shown.addRun(cardRun(made, card, checkingOf), func() { shown.check(made, card) })
+	}
+	says := "Comes next"
+	if next.Status == guide.UnderWay {
+		says = "Under way, says the spec"
+	}
+	add(says, next, nextSays(next.Check))
+	if last := made.Last(); last != nil {
+		add("Finished last, says the spec", last, lastSays(last.Check))
+	}
+	if len(made.Undecided) > 0 {
+		shown.body.AddChild(app.wrapped(app.strong, "Not decided yet, says the spec", theme.Strong, &shown.inside))
+		for _, each := range made.Undecided {
+			shown.body.AddChild(app.readable(app.kit, "“"+plainLine(each.Text)+"”", theme.Text, &shown.inside))
+		}
+	}
+}
+
+// nextSays is what the code says of what comes next; "" for not looked for.
+func nextSays(check *guide.Check) string {
+	if check == nil {
+		return ""
+	}
+	there, partly := check.Count(guide.There), check.Count(guide.Partly)
+	switch {
+	case there == len(check.Claims):
+		return "All of it was found in the code: it may be done, and only not ticked off."
+	case there+partly > 0:
+		return "It is begun in the code: " + foundSays(check) + "."
+	case check.Count(guide.Unsure) > 0:
+		return "Nothing of it is certain to be in the code yet: " + foundSays(check) + "."
+	}
+	return "Nothing of it was found in the code: it isn't begun."
+}
+
+// lastSays is the same of what is called done.
+func lastSays(check *guide.Check) string {
+	switch {
+	case check == nil:
+		return ""
+	case check.Count(guide.There) == len(check.Claims):
+		return "All of it was found in the code."
+	}
+	return "Not all of it was found in the code: " + foundSays(check) + "."
 }
 
 // checkedSays is how much was looked for in the code, "" for nothing.

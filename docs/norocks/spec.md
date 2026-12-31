@@ -329,6 +329,8 @@ can work on.
 - [x] **Phase 40: A spec, explained.** A page over the window that takes one through a spec, a card at a time.
 - [x] **Phase 41: What is really done.** A card checked against the code, and what changed in the spec since. Both before the rest of
   phase 22.
+- [x] **Phase 42: Unfinished specs, found.** Which specs were begun and not finished, and where they stopped.
+- [ ] **Phase 43: Gone on with.** A step of such a spec as a piece of work, and ticked off once it is accepted.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1733,6 +1735,40 @@ In `guide/check.go`, `guide/follow.go` and `guides.go`.
   once it was opened with its spec unchanged, as the text wasn't kept before.
 - Kept in the project's file, which is version 37.
 
+### Phases 42 and 43: specs that aren't finished
+Asked for on 2026-12-31, and approved the same day. A project gathers specs that were begun and left: which are they, where did each
+really stop, and what is next? Many specs have a box to tick for each phase, but not all, so the app says when it can't tell.
+
+#### Phase 42: found, and where they stopped
+- **The list of specs** has those first that were begun and aren't finished, with how much is done, what is next and when they were
+  changed. It is read from their boxes, and Claude is asked nothing. Then those not begun, those without boxes and the finished.
+- **Pick up here,** at the whole of such a spec: what comes next, what was finished last, and what isn't decided yet.
+- **Those two are looked for in the code** by themselves, as that is where a spec and what is there differ most: something half
+  built, or built and never ticked off.
+
+#### Phase 42, as built
+In `guide/boxes.go` and `guides.go`.
+- **Unfinished** is a spec with boxes ticked and boxes open. Boxes in a block of code don't count, and neither do those of documents that
+  aren't named or put as specs are, as a README. The latest changed is first. A group of more than five is folded, but for this one.
+- **What is next in the list** is the first open box. In the guide it is what the spec itself names as next, when Claude finds that it does;
+  else what is under way, else the first in the spec that isn't begun.
+- **Looked for by itself** once one stays at the whole for two thirds of a second, and only once for each card. Without a connected folder
+  nothing is.
+- **What it comes to is said in words:** begun in the code or not, all there and perhaps only not ticked off, or called done with
+  something missing. Where the spec and the code don't say the same it stands out.
+- **Not decided** are lines of the spec itself. A guide from before this phase has none until it is read anew.
+- **When it was changed** is when the file was last written to, not when it was last committed.
+- **Tried on the specs of a real project:** 224 documents were looked at in a tenth of a second.
+- The project's file is version 38.
+
+#### Phase 43: gone on with
+- **Continue with this,** on a card: a piece of work as any other. Claude says what it understood, and there is a plan before anything
+  is built. The spec's own words go along, and what was found in the code, so that nothing is built twice.
+- **One step at a time,** never the whole spec.
+- **Ticked off:** once the work is accepted the app offers to tick the box in the spec. It shows the line, and writes nothing else. It is a
+  third thing the app writes in the application's folder, and only when the user presses for it.
+- **Not on Start,** but for work that was begun on.
+
 ### Noted for after the guard rails: a control center
 Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
 skills and the other things that belong to the project.
@@ -1854,3 +1890,5 @@ its notifications whenever wanted.
 - 2026-12-31: phases 40 and 41 added, a spec explained and checked against the code, before the rest of phase 22.
 - 2026-12-31: phase 40 built: a spec, explained a card at a time.
 - 2026-12-31: phase 41 built: a card checked in the code, and what is new in the spec since.
+- 2026-12-31: phases 42 and 43 added, unfinished specs found and gone on with, before the rest of phase 22.
+- 2026-12-31: phase 42 built: unfinished specs first in the list, and where each stopped.

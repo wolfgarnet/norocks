@@ -15,7 +15,7 @@ const planned = "# Shop\n\n- [x] Write\nA line is written.\n- [ ] Send\nBy post.
 func TestCardsHaveTheirWordsFromTheSpecItself(t *testing.T) {
 	assert.Contains(t, Outline(planned).Prompt, "3: - [x] Write\n")
 	assert.Empty(t, Outline(planned).Folder, "all it needs is given")
-	made, err := ReadOutline(agent.Event{Reply: []byte(`{"title":"Shop","about":"A shop.","left_out":"Its history.","cards":[
+	made, err := ReadOutline(agent.Event{Reply: []byte(`{"title":"Shop","about":"A shop.","left_out":"Its history.","next_card":3,"undecided":[6,2,80],"cards":[
 		{"title":"Writing","group":"Phone","short":"You write.","status":"done","status_line":3,"passages":[{"from":3,"to":4}]},
 		{"title":"Sending","short":"It goes.","status":"not_begun","status_line":99,"passages":[{"from":5,"to":60}]},
 		{"title":"Odd","short":"?","status":"finished","status_line":3,"passages":[{"from":1,"to":1}]},
@@ -31,6 +31,8 @@ func TestCardsHaveTheirWordsFromTheSpecItself(t *testing.T) {
 	assert.Empty(t, made.Cards[2].Status)
 	assert.Equal(t, guide.Plain, made.Cards[0].Level)
 	assert.Equal(t, guide.Sum(planned), made.Sum)
+	assert.Equal(t, 3, made.NextAt)
+	assert.Equal(t, []guide.Passage{{From: 6, To: 6, Text: "By post."}}, made.Undecided, "only lines with something on them")
 
 	_, err = ReadOutline(agent.Event{Reply: []byte(`{"title":"x","about":"y","cards":[{"title":"a","short":"b","passages":[{"from":70,"to":80}]}]}`)}, planned)
 	require.ErrorIs(t, err, ErrNoCards)

@@ -36,7 +36,8 @@ func atGuide(t *testing.T) (*app, *guide.Guide, string) {
 	app.useFolder(connected)
 	app.guides.open()
 	until(t, app, "the files", func() bool { return app.guides.loading == nil })
-	assert.Equal(t, []string{"docs/spec.md", "README.md"}, app.guides.files, "a spec is first")
+	require.Len(t, app.guides.files, 2)
+	assert.Equal(t, "docs/spec.md", app.guides.files[0].path, "a spec is first")
 	tick(t, app, 1280, 820)
 	assert.True(t, shows(app.guides.body, "docs/spec.md"))
 	app.guides.pick("docs/spec.md")
@@ -45,7 +46,11 @@ func atGuide(t *testing.T) (*app, *guide.Guide, string) {
 	require.NotNil(t, app.guides.guide(), app.guides.failures)
 	assert.Contains(t, contents(t, folder, "prompt"), "4: The tractor drives.")
 	assert.NotContains(t, contents(t, folder, "arguments"), "The tractor drives.")
-	return app, app.guides.guide(), connected
+	made := app.guides.guide()
+	for _, card := range made.Cards { // so that nothing is looked for by itself
+		card.Check = &guide.Check{Claims: []guide.Claim{{Says: "It is there", Found: guide.There}}}
+	}
+	return app, made, connected
 }
 
 func TestASpecIsExplainedACardAtATime(t *testing.T) {
@@ -209,6 +214,7 @@ func TestASpecThatIsGoneSaysSo(t *testing.T) {
 
 func TestWhatWasChangedWhileItWasToldIsSeen(t *testing.T) {
 	app, made, connected := atGuide(t)
+	made.Cards[1].Check = nil
 	next(t, app, `{"text":"At the market."}`)
 	app.guides.goTo(2)
 	app.guides.tell(made, made.Cards[1])
@@ -222,6 +228,7 @@ func TestWhatWasChangedWhileItWasToldIsSeen(t *testing.T) {
 func TestACardIsCheckedInTheCode(t *testing.T) {
 	app, made, connected := atGuide(t)
 	window, card := app.guides, made.Cards[0]
+	card.Check, made.Cards[1].Check = nil, nil
 	require.NoError(t, os.WriteFile(filepath.Join(connected, "farm.go"), []byte("package farm\n\nfunc drive() {}\n"), 0o600))
 	card.Tell(guide.Plain, &guide.Telling{Text: "It drives."})
 	window.goTo(1)
@@ -317,4 +324,75 @@ func TestTheGuideFitsWhereItIs(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestUnfinishedSpecsComeFirst(t *testing.T) {
+	app, _ := atHome(t, farmWay)
+	connected := t.TempDir()
+	write := func(path string, text string) {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(connected, path)), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(connected, path), []byte(text), 0o600))
+	}
+	write("docs/shop/spec.md", "- [x] **Write.** So.\n- [ ] **Send.** By post.")
+	write("docs/done/spec.md", "- [x] All")
+	write("docs/words/spec.md", "Only words.")
+	write("README.md", "- [ ] Not a spec")
+	for _, name := range []string{"a", "b", "c", "d", "e", "f"} {
+		write("docs/later/spec-"+name+".md", "- [ ] Later")
+	}
+	app.useFolder(connected)
+	app.guides.open()
+	until(t, app, "the files", func() bool { return app.guides.loading == nil })
+	tick(t, app, 1280, 820)
+	window := app.guides
+	for _, words := range []string{"shop", "1 of 2 done · next: Send. By post", "Finished", "Without boxes to tick"} {
+		assert.True(t, shows(window.body, words), words)
+	}
+	assert.NotNil(t, buttons(window.body)["Unfinished · 1"])
+	assert.False(t, shows(window.body, "spec-a"), "many are folded")
+	press(t, app, window.body, "Not begun · 6")
+	assert.True(t, shows(window.body, "spec-a"))
+	press(t, app, window.body, "Not begun · 6")
+	assert.False(t, shows(window.body, "spec-a"))
+	assert.Empty(t, window.runs, "Claude is asked nothing for it")
+}
+
+func TestOnePicksUpWhereASpecStopped(t *testing.T) {
+	app, made, connected := atGuide(t)
+	window := app.guides
+	made.Cards[0].Check, made.Cards[1].Check = nil, nil
+	made.Undecided = []guide.Passage{{From: 6, To: 6, Text: "- Which market?"}}
+	require.NoError(t, os.WriteFile(filepath.Join(connected, "sell.go"), []byte("func sell() {}\n"), 0o600))
+	next(t, app, `{"claims":[{"says":"It is sold","found":"found","note":"Here.","code":[{"file":"sell.go","first_line":1,"text":"func sell() {}","note":"It sells."}]}]}`)
+	window.goTo(0)
+	for _, words := range []string{"Pick up here", "Comes next", "Finished last, says the spec", "“Which market?”"} {
+		assert.True(t, shows(window.body, words), words)
+	}
+	until(t, app, "both are looked for", func() bool { return made.Cards[0].Check != nil && made.Cards[1].Check != nil })
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "it may be done, and only not ticked off"))
+	assert.True(t, shows(window.body, "All of it was found in the code."))
+	assert.Empty(t, window.runs)
+
+	made.Cards[1].Status = guide.Done
+	window.build()
+	assert.False(t, shows(window.body, "Pick up here"), "nothing is left")
+}
+
+func TestWhatTheCodeSaysOfIt(t *testing.T) {
+	check := func(found ...guide.Found) *guide.Check {
+		made := &guide.Check{}
+		for _, each := range found {
+			made.Claims = append(made.Claims, guide.Claim{Says: "x", Found: each})
+		}
+		return made
+	}
+	assert.Empty(t, nextSays(nil))
+	assert.Contains(t, nextSays(check(guide.There, guide.Missing)), "It is begun in the code")
+	assert.Contains(t, nextSays(check(guide.Unsure, guide.Missing)), "Nothing of it is certain")
+	assert.Contains(t, nextSays(check(guide.Missing)), "it isn't begun")
+	assert.Contains(t, lastSays(check(guide.There, guide.Missing)), "Not all of it was found in the code: 1 of 2 things")
+	assert.Equal(t, "shop", specTitle("docs/shop/spec.md"))
+	assert.Equal(t, "spec", specTitle("spec.md"))
+	assert.Equal(t, "farm-plan", specTitle("docs/farm-plan.md"))
 }

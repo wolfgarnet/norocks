@@ -49,6 +49,13 @@ func (guide *Guide) Follow(now string) bool {
 		card.status(whole)
 		card.MadeOf(before)
 	}
+	var undecided []Passage
+	for _, each := range guide.Undecided {
+		if moved, there := follow(lines, each); there {
+			undecided = append(undecided, moved)
+		}
+	}
+	guide.Undecided = undecided
 	var fresh []string
 	last := 0
 	for _, each := range lines {
