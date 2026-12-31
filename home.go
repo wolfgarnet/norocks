@@ -242,10 +242,14 @@ func (page *homePage) rebuild() {
 		page.head.AddChild(app.ends(app.icon(markWaiting, theme.Waits), app.wrapped(app.strong, says, theme.Waits, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
 	}
 
-	var quick []widget.PreferredSizeLocateableWidget
+	fill, ink := color.Color(mix(theme.Accent, theme.Background, 0.18)), color.Color(theme.Text)
+	if page.picked == exploring {
+		fill, ink = theme.Accent, theme.OnKind
+	}
+	quick := []widget.PreferredSizeLocateableWidget{app.button(exploring.Title, exploringSays, fill, ink, func() { page.pick(exploring) })}
 	starred := app.questions.Starred()
 	shown := starred[:min(len(starred), quickShown)]
-	if page.picked != nil && !slices.Contains(shown, page.picked) {
+	if page.picked != nil && page.picked != exploring && !slices.Contains(shown, page.picked) {
 		shown = append(slices.Clone(shown), page.picked)
 	}
 	for _, each := range shown {

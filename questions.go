@@ -76,6 +76,7 @@ func (app *app) saveQuestions() error {
 // questionItems are the questions that stand alone, for a menu.
 func (app *app) questionItems() []menu.Item {
 	var items []menu.Item
+	items = append(items, menu.Item{Name: exploring.Title + "…", Run: func() { app.askQuestion(exploring) }}, menu.Separator)
 	starred := app.questions.Starred()
 	for _, template := range app.questions.Alone() {
 		key := ""
@@ -235,7 +236,9 @@ func (app *app) askQuestion(template *question.Template) {
 // ask shows a new answer, and asks for it.
 func (app *app) ask(asked *question.Answer) {
 	app.project.Answers = append(app.project.Answers, asked)
-	app.asked.pick(asked.ID)
+	if !asked.Idea {
+		app.asked.pick(asked.ID)
+	}
 	app.openSession(asked.ID)
 	app.askOrKeep(asked)
 }
@@ -280,6 +283,11 @@ func (app *app) newAnswer(template *question.Template, place *question.Place, in
 		asked.Free = true
 		return asked, goes
 	}
+	if template == exploring {
+		asked := question.Ask(app.project.Answers, &question.Template{Title: brief(input, 48)}, input, app.now())
+		asked.Idea = true
+		return asked, goes
+	}
 	if input == "" && optional {
 		input = template.Name()
 	}
@@ -320,6 +328,9 @@ func (app *app) questionRequest(answer *question.Answer) agent.Request {
 	}
 	if goes.NoFolder {
 		folder = ""
+	}
+	if answer.Idea {
+		return prompt.Explore(answer, description, spec, folder)
 	}
 	return prompt.Question(answer, description, spec, folder)
 }
@@ -365,6 +376,11 @@ func (app *app) runQuestion(answer *question.Answer) {
 	delete(app.unanswered, answer.ID)
 	answer.Discarded = false // it is gone on with
 	app.asked.toEnd()
+	if app.demo && answer.Idea {
+		app.takeWays(answer, sample.Ways(len(answer.Turns)))
+		app.refresh()
+		return
+	}
 	if app.demo && answer.Free {
 		app.demoResponse(answer)
 		app.refresh()
@@ -417,6 +433,8 @@ func (app *app) finishAnswer(run *asking, last agent.Event) {
 	sections, next, err := []question.Section(nil), []string(nil), last.Err
 	switch {
 	case err != nil:
+	case answer.Idea:
+		err = app.explored(answer, last)
 	case answer.MakesParts():
 		sections, err = app.takeMade(answer, last)
 	case answer.Responds():
@@ -433,7 +451,11 @@ func (app *app) finishAnswer(run *asking, last agent.Event) {
 		}
 		if app.page != onQuestions && (app.page != onSession || app.session.current != answer.ID) && !answer.MakesParts() {
 			app.unseen[answer.ID] = true
-			app.window.Notices.Notify("Answered: " + answer.Title)
+			says := "Answered: "
+			if answer.Idea {
+				says = "Ways to go on with: "
+			}
+			app.window.Notices.Notify(says + answer.Title)
 		}
 	}
 	app.refresh()
@@ -637,8 +659,10 @@ func (page *questionsPage) shown() *question.Answer {
 	if found := page.app.answer(page.picked); found != nil {
 		return found
 	}
-	if answers := page.app.project.Answers; len(answers) > 0 {
-		return answers[len(answers)-1]
+	for _, each := range slices.Backward(page.app.project.Answers) {
+		if !each.Idea {
+			return each // an idea is on its own screen
+		}
 	}
 	return nil
 }
@@ -676,7 +700,7 @@ func (page *questionsPage) rebuild() {
 		return
 	}
 	for _, each := range slices.Backward(app.project.Answers) {
-		if each.Discarded && each != answer {
+		if each.Idea || each.Discarded && each != answer {
 			continue
 		}
 		page.list.AddChild(page.makeName(each, each == answer))
@@ -918,7 +942,7 @@ func (page *questionsPage) specItems(section *question.Section) []menu.Item {
 func (page *questionsPage) sectionItems(section *question.Section, key string) []menu.Item {
 	app := page.app
 	items := append(app.starters(key, part.Note), menu.Separator)
-	if app.board.Find(section.Part) == nil {
+	if app.board.Find(section.Part) == nil && section.Way == nil {
 		items = append(items, menu.Item{Name: "To the spec", Items: page.specItems(section)})
 	}
 	return append(append(app.copyItems(section.Title+"\n\n"+section.Body), menu.Separator), items...)

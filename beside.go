@@ -51,6 +51,8 @@ type goesBy struct {
 	cards []*part.Part
 	all   func()
 	lines []goesLine
+	// idea is the idea that is explored, whose state is above it all; nil for none.
+	idea *question.Answer
 	// add is what the menu to add more has; nil for none.
 	add func() []menu.Item
 	// looked is what it looked at by itself, and made the work it did that
@@ -120,7 +122,11 @@ func (list *besideList) rebuild() {
 	head := func(name string, last widget.PreferredSizeLocateableWidget) {
 		list.content.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), app.wrapped(app.kit, name, app.palette.Dim, &slot{}), last))
 	}
-	if by.all != nil {
+	if by.idea != nil {
+		head("The idea so far", hide)
+		list.addIdea(by.idea)
+		head("\nClaude goes by", app.column(0, app.kit.InsetsSimple(0)))
+	} else if by.all != nil {
 		head("Decided here", hide)
 		list.addCards(by)
 		head("\nClaude goes by", app.column(0, app.kit.InsetsSimple(0)))
@@ -366,6 +372,9 @@ func (page *sessionPage) goesBy() goesBy {
 	}
 	made := app.build(answer.Job())
 	by := goesBy{looked: page.looked(), made: made}
+	if answer.Idea {
+		by.idea = answer
+	}
 	if job := answer.Job(); app.board.Find(job) != nil {
 		by.cards, by.all = app.decidedHere(answer), func() { app.showScope(job) }
 	}

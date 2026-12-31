@@ -55,8 +55,10 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 		turns-- // the screen says what was asked
 	case answeredIt:
 		turns = answeredTurn(answer)
+	case exploringIt:
+		turns--
 	}
-	before := stands == thinking || stands == noReply || stands == dividing || stands == answeredIt
+	before := stands == thinking || stands == noReply || stands == dividing || stands == answeredIt || stands == exploringIt
 	log := app.happenings(answer, stands)
 	var made []said
 	logUntil := func(when time.Time) {
@@ -321,8 +323,15 @@ func (page *sessionPage) addOne(onto *widget.Container, answer *question.Answer,
 			page.addCards(onto, &page.theirs, each.cards)
 		}
 	default:
+		if gist := answer.Turns[each.turn].Gist; gist != "" {
+			onto.AddChild(app.markdown(gist, &page.theirs)...)
+		}
 		for place := range answer.Turns[each.turn].Sections {
 			path := []int{each.turn, place}
+			if answer.Section(path...).Way != nil {
+				page.addWay(onto, &page.waysBefore, answer, path, false)
+				continue
+			}
 			page.addSection(onto, &page.theirs, answer, answer.Section(path...), path)
 		}
 	}
@@ -347,6 +356,7 @@ func (app *app) wordsOf(answer *question.Answer, all []said) string {
 				}
 			}
 		default:
+			add(answer.Turns[each.turn].Gist)
 			for _, section := range answer.Turns[each.turn].Sections {
 				add(section.Title + "\n\n" + section.Body)
 			}

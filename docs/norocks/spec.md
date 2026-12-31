@@ -320,6 +320,10 @@ can work on.
 - [x] **Phase 31: Kept after the merge.** "What changed" for work whose copy is gone.
 - [ ] **Phase 32: By step of the plan.** Changes sorted under the steps they belong to.
 - [x] **Phase 33: Copy, select, discard.** Asked for on 2026-12-31.
+- [x] **Phase 34: An idea, explored.** Below. 35 to 37 are proposed there. Before phase 22 B and C.
+- [ ] **Phase 35: What it becomes.** A spec, a piece of work or a document.
+- [ ] **Phase 36: Paths.** An idea that branches and joins, and its map.
+- [ ] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1462,11 +1466,104 @@ In `selecting.go`, `prose.go`, `sessions.go` and `home.go`.
 - What the agent is at work on has to be stopped first.
 - The project's file is version 29.
 
+### Phases 34 to 37, proposed: exploring an idea
+Asked for on 2026-12-31. Not approved yet. A place for an idea with few or no details, which may
+become a spec or a piece of work, or nothing. A session is about getting something done; this is
+about finding out what it is. So nothing here is a plan, and "maybe" is a good answer.
+
+**It begins** on Start, with "Explore an idea" beside the quick questions, and a sentence or half of one.
+
+**A round.** Claude says in a line or two what it takes the idea to be now, and gives 3 to 5
+ways on, of at least two kinds. It picks those that help most where the idea is:
+
+| Way on | What it does |
+|---|---|
+| **Shape** | makes one part of it concrete: "It could work like this" |
+| **Question** | asks what much depends on, with answers to pick from |
+| **Fork** | shows two or three really different ways it could go |
+| **Scene** | tells of someone using it, from beginning to end |
+| **Turn it around** | what if the opposite were true, or the main limit were gone |
+| **Weak spot** | what would make it fail, or what it takes for granted |
+| **Smallest version** | what is left when all but the heart of it is cut |
+| **Like something else** | what is known from elsewhere; from memory, and said to be |
+| **In your app** | what is there in the code already that it could build on |
+| **Join** | how two things agreed on, or two paths, fit together |
+
+**What the user does with each:** **Keep** it, **Go deeper** into it, **Maybe**, or **No**. Several can be
+marked before the next round. The box is always there for their own words, and "Surprise me" asks for ways on
+that are further off. Nothing has to be answered to go on.
+
+**The idea so far** is at the right the whole time: what is agreed on, what is maybe, what is open and what is
+ruled out. Only what the user kept or wrote is agreed on. Each is a card: open it, change it, take it
+back, or talk about it on the side as with any other card, which changes nothing until they take a
+conclusion back. Claude gets all four lists with each round, so it doesn't bring up again what is ruled out, and says when
+something new goes against what is agreed on.
+
+**Phase 34** is this, on one path. **To verify when built:** nothing is agreed on that the user didn't take; what is
+ruled out isn't suggested again; an idea is as it was after a restart.
+
+#### Phase 34, as built
+In `idea.go`, `question/idea.go` and `prompt/idea.go`.
+- **An idea is a session of its own kind** (`Answer.Idea`), so it is on Start, and can be renamed, discarded and
+  brought back as others. "Explore an idea" is the first button on Start, and in the menu of quick questions.
+- **A way on is a section of the reply with a mark** (`question.Way`), not a card on the board, as was
+  proposed. So nothing in an idea can get into the spec, and conversations, code and copying work as in answers.
+- **Marks count at once** and can be undone. Claude is told of them with "Go on", or with what is written.
+  "Go on" is called "More ways on" while there is nothing to tell.
+- **A question or a fork** is agreed on by picking one of its answers, or by an answer of the user's own.
+- **"Say it your way"** changes the words of a way on, which are then agreed on. "Write something down" adds one.
+- **Earlier rounds** stay above, where what was passed over can still be taken up.
+- **The idea so far** is at the right, the latest first, and under a button where the window is too narrow for it.
+  "Read all of it" shows it as text. It can go along with a question elsewhere, as an earlier answer can.
+- **What is ruled out, agreed on or maybe** is left out by the app when it comes back in the same words.
+  In other words, it is Claude's to keep to.
+- **What goes against** something agreed on or a guard rail is said on the way on. It is Claude's reading.
+- The project's file is version 31.
+- Not tried with the real Claude: how good its ways on are is for the user to judge.
+
+#### Phase 35: what it becomes
+"Make something of it" is there from the start, not only when all is settled:
+- **A spec:** what is agreed on becomes requirements and decisions, and what is open its questions.
+- **A piece of work:** a session, which begins where Claude says what it takes the work to mean.
+- **A document:** to read or send, saved where the user says.
+
+First it shows what goes along, to change: the agreed on is in, the maybes are out, and what is still open
+is listed. "What is missing?" has Claude look for holes, as ways on. The idea stays, leads to what came of it,
+and can become more than one thing.
+
+#### Phase 36: paths
+- **A path** is a direction or a side of the idea, with a name, ways on and an "agreed on" of its own. What
+  was agreed on before the fork counts in all of them. "Fork" begins some, and so does "Explore apart" on any card.
+- **Either or, or both:** paths that rule each other out are compared side by side, and one is chosen, the others rest.
+  Sides of the same thing go on beside each other.
+- **Joining** two paths has Claude suggest what they come to together. Where they disagree, the user is
+  asked, one thing at a time. Neither path is lost.
+- **The map** shows the paths from left to right, where they part and meet, and what each came to in a few
+  words. The app draws it from what there is, so it is always right. Pressing a path goes there.
+
+#### Phase 37: seen another way
+Of the whole idea, a path or a card, when asked for:
+- **In short:** a summary in a few lines, or a page for someone who hasn't seen it. It says when the idea
+  has changed since.
+- **As a chart** or a flow chart, as in phase 23.
+- **As a sketch of a screen:** boxes, words and buttons, which Claude describes and the app draws. New.
+- **As code:** what is there now, or an example of what would be, as in phase 28.
+- **Not photos or drawn pictures:** Claude Code writes text and can't make images.
+
+#### For all of them
+- **The rule stays:** the agent proposes, the user decides. An idea is kept apart from the board, so nothing in it
+  is in the spec before phase 35 puts it there.
+- **Claude only reads,** and the application's code only when it is connected and goes along.
+- **Guard rails** go along, but don't stop an idea: a way on that crosses one says so.
+- **Short:** a way on is a title and at most three lines. The rest is there when opened.
+
 ### Noted for after the guard rails: a control center
 Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
 skills and the other things that belong to the project.
 
 ## Open questions
+Phases 34 to 37: is Keep, Go deeper, Maybe and No the right four? Is landing before paths the right order?
+
 Phase 22: is the list in A right? Should B be there at all, and off from the start?
 Is what C tells of right?
 
@@ -1570,3 +1667,5 @@ its notifications whenever wanted.
 - 2026-12-31: phase 26 built: plans and work are compared with the guard rails, and the user settles what crosses one.
 - 2026-12-31: phase 33 built: messages copied, text selected, sessions discarded.
 - 2026-12-31: phase 27 and part A of phase 22 built: guard rails that stop, and commands that only read let through.
+- 2026-12-31: exploring an idea proposed, as phases 34 to 37, before phase 22 B and C.
+- 2026-12-31: phase 34 built: an idea, explored in rounds.

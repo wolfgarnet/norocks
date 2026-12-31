@@ -51,6 +51,8 @@ const (
 	// finished waits to be kept, and keptIt is.
 	finished
 	keptIt
+	// exploringIt has ways on with an idea.
+	exploringIt
 )
 
 // stage finds where an answer stands.
@@ -62,6 +64,8 @@ func (app *app) stage(answer *question.Answer) stage {
 		return dividing
 	case answer.Waiting():
 		return noReply
+	case answer.Idea:
+		return exploringIt
 	}
 	job := answer.Job()
 	if app.board.Find(job) == nil || !answer.Last().Work && answer.Last().Led == "" && !app.onWork(answer) {
@@ -182,6 +186,11 @@ func (app *app) standing(answer *question.Answer) (string, standing) {
 		return "ready to review", toReview
 	case keptIt:
 		return "done", isKept
+	case exploringIt:
+		if app.unseen[answer.ID] {
+			return "an idea, with new ways on", toReview
+		}
+		return "an idea", isDone
 	}
 	if app.unseen[answer.ID] {
 		return "answered", toReview

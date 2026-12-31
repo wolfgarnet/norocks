@@ -68,6 +68,9 @@ type sessionPage struct {
 	within slot
 	lines  slot
 	titles slot
+	// ways and waysBefore are the widths inside a way on, now and further up.
+	ways       slot
+	waysBefore slot
 	// inFolder has the work done in the application's own folder.
 	inFolder bool
 
@@ -294,6 +297,10 @@ func (page *sessionPage) rebuild() {
 		page.addYou(answer.Turns[index].Asked, answer.Turns[index].When)
 		page.news.saw(said{turn: index}.name())
 		page.newScreen(func() string { page.makeAnswer(answer); return fmt.Sprintf("answer/%d", index) })
+	case exploringIt:
+		page.addYou(answer.Last().Asked, answer.Last().When)
+		page.news.saw(said{turn: len(answer.Turns) - 1}.name())
+		page.newScreen(func() string { page.makeWays(answer); return fmt.Sprintf("ways/%d", len(answer.Turns)) })
 	case dividing:
 		page.addYou(answer.Last().Asked, answer.Last().When)
 		page.newScreen(func() string { page.makeDividing(answer); return fmt.Sprintf("dividing/%d", len(answer.Turns)) })
@@ -1245,6 +1252,8 @@ func (page *sessionPage) submit() {
 	made := app.build(answer.Job())
 	taken := true
 	switch app.stage(answer) {
+	case exploringIt:
+		app.explore(answer, text)
 	case answeredIt, agreeing, planned, keptIt:
 		page.onWork = false
 		app.followUp(answer, text)
@@ -1380,15 +1389,22 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 			add("Commit, merge, push", func() { app.showKeep(job) })
 		}
 	}
+	if answer.Idea {
+		items = append(items, app.ideaItems(answer)...)
+	}
 	items = append(items, menu.Separator)
-	add("Everything said here", func() {
-		app.asked.pick(answer.ID)
-		app.show(onQuestions)
-	})
+	if !answer.Idea {
+		add("Everything said here", func() {
+			app.asked.pick(answer.ID)
+			app.show(onQuestions)
+		})
+	}
 	if !page.beside.shows() && !app.demo {
 		items = append(items, menu.Item{Name: "What Claude goes by", Items: app.besideItems(page.beside)})
 	}
-	add("What this session is about…", func() { app.writeAim(answer) })
+	if !answer.Idea {
+		add("What this session is about…", func() { app.writeAim(answer) })
+	}
 	add("Rename…", func() { app.renameSession(answer) })
 	if made != nil && !made.Removed && !app.building(job) {
 		if made.Settling() {

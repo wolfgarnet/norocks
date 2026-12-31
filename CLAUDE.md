@@ -34,6 +34,8 @@ sessions.go  where a session stands, the list of them, its work and check
 asking.go    the agent in the window: rounds, what is asked about a part,
              progress, cancel, failure; undo
 saving.go    saving as the user works; new, open and rename a project
+idea.go      an idea that is explored: its ways on, what the user makes of them, and
+             the idea so far
 questions.go questions: asking, follow-ups, the page with every answer
 bubble.go    a message as a bubble, there and in a session
 selecting.go text selected by the mouse, and what copies a message

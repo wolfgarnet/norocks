@@ -1,0 +1,223 @@
+package question
+
+import (
+	"slices"
+	"strings"
+)
+
+// WayKind is how a way on takes an idea further.
+type WayKind string
+
+// The ways on there are.
+const (
+	Shape    WayKind = "shape"
+	Asks     WayKind = "question"
+	Fork     WayKind = "fork"
+	Scene    WayKind = "scene"
+	Around   WayKind = "turned_around"
+	WeakSpot WayKind = "weak_spot"
+	Smallest WayKind = "smallest"
+	Like     WayKind = "like_something"
+	InApp    WayKind = "in_your_app"
+	Join     WayKind = "join"
+	// Own is what the user wrote themselves.
+	Own WayKind = "own"
+)
+
+// WayKinds are those the agent may give, in the order they are explained.
+var WayKinds = []WayKind{Shape, Asks, Fork, Scene, Around, WeakSpot, Smallest, Like, InApp, Join}
+
+var wayNames = map[WayKind]string{
+	Shape: "Shape", Asks: "Question", Fork: "Fork", Scene: "Scene", Around: "Turned around", WeakSpot: "Weak spot",
+	Smallest: "Smallest version", Like: "Like something else", InApp: "In your app", Join: "Join", Own: "Yours",
+}
+
+// String is the kind's name, as shown.
+func (kind WayKind) String() string { return wayNames[kind] }
+
+// Known says there is such a kind.
+func (kind WayKind) Known() bool { return wayNames[kind] != "" }
+
+// Stand is what the user makes of a way on.
+type Stand string
+
+// The stands there are; none is a way on they said nothing of.
+const (
+	NoStand  Stand = ""
+	Agreed   Stand = "agreed"
+	Maybe    Stand = "maybe"
+	RuledOut Stand = "ruled_out"
+)
+
+// Way is what makes a section a way on with an idea.
+type Way struct {
+	Kind WayKind `json:"kind"`
+	// Choices are answers to pick from, or ways it could go.
+	Choices []string `json:"choices,omitempty"`
+	// Against is what agreed on, or what guard rail, it goes against.
+	Against string `json:"against,omitempty"`
+	Stand   Stand  `json:"stand,omitempty"`
+	// Said is what the user picked or answered.
+	Said string `json:"said,omitempty"`
+	// Deeper says they want more of it the next time the agent is asked, and
+	// Deepened that they once did.
+	Deeper   bool `json:"deeper,omitempty"`
+	Deepened bool `json:"deepened,omitempty"`
+	// Told is the stand the agent was last told of, and ToldSaid what was said.
+	Told     Stand  `json:"told,omitempty"`
+	ToldSaid string `json:"told_said,omitempty"`
+}
+
+// Picks says it is settled by picking or answering, not by a yes.
+func (way *Way) Picks() bool { return len(way.Choices) > 0 || way.Kind == Asks }
+
+// open says it waits for the user: it asks something, or is to be gone into.
+func (way *Way) open() bool {
+	return way.Stand == NoStand && (way.Picks() || way.Deeper || way.Deepened)
+}
+
+// news says the agent hasn't been told what the user makes of it now.
+func (way *Way) news() bool { return way.Deeper || way.Stand != way.Told || way.Said != way.ToldSaid }
+
+// Says is a section in a line: with what the user said to it.
+func (section *Section) Says() string {
+	title := section.Title
+	if section.Way != nil && section.Way.Said != "" {
+		if !strings.HasSuffix(title, "?") {
+			title = strings.TrimRight(title, ".") + ":"
+		}
+		title += " " + section.Way.Said
+	}
+	return title
+}
+
+// Placed is a way on and where it is in its idea.
+type Placed struct {
+	Path    []int
+	Section *Section
+}
+
+// SoFar is what has come of an idea, the oldest first.
+type SoFar struct {
+	Agreed, Maybe, Open, RuledOut []Placed
+	// Passed are those the user said nothing of.
+	Passed []Placed
+}
+
+func (answer *Answer) ways() []Placed {
+	var made []Placed
+	for turn := range answer.Turns {
+		for place := range answer.Turns[turn].Sections {
+			if section := &answer.Turns[turn].Sections[place]; section.Way != nil {
+				made = append(made, Placed{Path: []int{turn, place}, Section: section})
+			}
+		}
+	}
+	return made
+}
+
+// SoFar sorts the ways on by what the user makes of them.
+func (answer *Answer) SoFar() SoFar {
+	var made SoFar
+	for _, each := range answer.ways() {
+		way := each.Section.Way
+		onto := &made.Passed
+		switch {
+		case way.Stand == Agreed:
+			onto = &made.Agreed
+		case way.Stand == Maybe:
+			onto = &made.Maybe
+		case way.Stand == RuledOut:
+			onto = &made.RuledOut
+		case way.open():
+			onto = &made.Open
+		}
+		*onto = append(*onto, each)
+	}
+	return made
+}
+
+// News is what the user did with the ways on since the agent was last told, a
+// line each.
+func (answer *Answer) News() []string {
+	var lines []string
+	for _, each := range answer.ways() {
+		way := each.Section.Way
+		if !way.news() {
+			continue
+		}
+		says := map[Stand]string{NoStand: "Open again: ", Agreed: "Agreed: ", Maybe: "Maybe: ", RuledOut: "No: "}[way.Stand]
+		if way.Deeper && way.Stand == NoStand {
+			says = "Go deeper: "
+		}
+		line := says + each.Section.Says()
+		if way.Deeper && way.Stand != NoStand {
+			line += " (and go deeper)"
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// Tell says the agent is told of all there is.
+func (answer *Answer) Tell() {
+	for _, each := range answer.ways() {
+		way := each.Section.Way
+		way.Told, way.ToldSaid = way.Stand, way.Said
+		way.Deeper, way.Deepened = false, way.Deepened || way.Deeper
+	}
+}
+
+// Gist is what the agent last took the idea to be; "" for nothing yet.
+func (answer *Answer) Gist() string {
+	for _, turn := range slices.Backward(answer.Turns) {
+		if turn.Gist != "" {
+			return turn.Gist
+		}
+	}
+	return ""
+}
+
+// Fresh leaves out what the user has settled already, said in the same words.
+func (answer *Answer) Fresh(given []Section) []Section {
+	so := answer.SoFar()
+	settled := slices.Concat(so.Agreed, so.Maybe, so.RuledOut)
+	return slices.DeleteFunc(slices.Clone(given), func(one Section) bool {
+		return slices.ContainsFunc(settled, func(each Placed) bool { return sameTitle(each.Section.Title, one.Title) })
+	})
+}
+
+func sameTitle(first string, second string) bool {
+	plain := func(title string) string { return strings.TrimRight(strings.Join(strings.Fields(title), " "), ".!?") }
+	return strings.EqualFold(plain(first), plain(second))
+}
+
+// ideaMarkdown is an idea as it stands, for people and agents to read.
+func (answer *Answer) ideaMarkdown() string {
+	var out strings.Builder
+	out.WriteString("# " + answer.Title + "\n\nAn idea that is being explored. It began with: " + answer.Turns[0].Asked + "\n")
+	if gist := answer.Gist(); gist != "" {
+		out.WriteString("\n" + gist + "\n")
+	}
+	so := answer.SoFar()
+	for _, each := range []struct {
+		name string
+		ways []Placed
+		body bool
+	}{{"Agreed", so.Agreed, true}, {"Maybe", so.Maybe, true}, {"Open", so.Open, false}, {"Ruled out", so.RuledOut, false}} {
+		if len(each.ways) == 0 {
+			continue
+		}
+		out.WriteString("\n## " + each.name + "\n\n")
+		for _, one := range each.ways {
+			out.WriteString("- " + one.Section.Says() + "\n")
+			if body := strings.Join(strings.Fields(one.Section.Body), " "); each.body && body != "" {
+				out.WriteString("  " + body + "\n")
+			}
+			for _, under := range one.Section.Under {
+				out.WriteString("  - " + strings.Join(strings.Fields(under.Title+" "+under.Body), " ") + "\n")
+			}
+		}
+	}
+	return out.String()
+}

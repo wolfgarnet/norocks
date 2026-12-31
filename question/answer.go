@@ -26,6 +26,9 @@ type Section struct {
 	Thread  []part.Exchange `json:"thread,omitempty"`
 	Earlier []part.Version  `json:"earlier,omitempty"`
 	Under   []Section       `json:"under,omitempty"`
+	// Way says it is a way on with an idea, and what the user makes of it; nil in
+	// any other answer.
+	Way *Way `json:"way,omitempty"`
 }
 
 // Rewrite has the section say what was concluded about it.
@@ -72,9 +75,11 @@ type Turn struct {
 	Work bool `json:"work,omitempty"`
 	// Cards are the parts that came of it, Plan what was said beside them, and
 	// When it was asked.
-	Cards []string  `json:"cards,omitempty"`
-	Plan  string    `json:"plan,omitempty"`
-	When  time.Time `json:"when,omitzero"`
+	Cards []string `json:"cards,omitempty"`
+	Plan  string   `json:"plan,omitempty"`
+	// Gist is what the agent took the idea to be, for a turn of one.
+	Gist string    `json:"gist,omitempty"`
+	When time.Time `json:"when,omitzero"`
 	// Did is what the agent looked at for it, in order.
 	Did []material.Look `json:"did,omitempty"`
 	// Led is the answer it became, as a piece of work of its own, and Same
@@ -115,7 +120,9 @@ type Answer struct {
 	// Free says it was written in the user's own words, from no template:
 	// what comes back may be an answer or work. Named says the user gave the
 	// title.
-	Free  bool `json:"free,omitempty"`
+	Free bool `json:"free,omitempty"`
+	// Idea says it is an idea that is explored: what comes back are ways on.
+	Idea  bool `json:"idea,omitempty"`
 	Named bool `json:"named,omitempty"`
 	// Jobs are the parts of the board that came of it as work, the last the
 	// one under way, and Large says that one is too much for one go.
@@ -149,7 +156,7 @@ func (answer *Answer) Job() string {
 // Responds says what is asked last may be answered with work: anything but
 // the first question from a template.
 func (answer *Answer) Responds() bool {
-	return !answer.MakesParts() && (answer.Free || len(answer.Turns) > 1)
+	return !answer.Idea && !answer.MakesParts() && (answer.Free || len(answer.Turns) > 1)
 }
 
 // Touched is the last time something came of it, or else when it was asked.
@@ -162,6 +169,9 @@ func (answer *Answer) Touched() time.Time {
 
 // Markdown is all that was asked and answered.
 func (answer *Answer) Markdown() string {
+	if answer.Idea {
+		return answer.ideaMarkdown()
+	}
 	var out strings.Builder
 	out.WriteString("# " + answer.Title + "\n")
 	if answer.About != nil {
