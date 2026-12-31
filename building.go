@@ -307,6 +307,9 @@ func (app *app) tell(made *build.Build, said string, shown string) bool {
 
 func (app *app) work(made *build.Build, said string, documents []material.Material) bool {
 	made.Ended, made.Open = false, nil
+	if answer := app.answerOf(made.Iteration); answer != nil {
+		answer.Discarded = false
+	}
 	// They were for the work as it was.
 	made.Approved, made.Kept, made.Committed, made.Merged = time.Time{}, "", time.Time{}, time.Time{}
 	if app.keeping.iteration == made.Iteration {

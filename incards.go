@@ -151,7 +151,8 @@ func (page *sessionPage) addCard(onto *widget.Container, inside *slot, shown *pa
 	}
 	app.talksOnDouble(box, partTopic(shown.ID), nil)
 	onRightPress(box, func(point stdimage.Point) {
-		app.popup.Open(app.starters(partTopic(shown.ID), shown.Kind), point, app.root.GetWidget().Rect, false)
+		items := append(app.copyItems(cardText(shown)), menu.Separator)
+		app.popup.Open(append(items, app.starters(partTopic(shown.ID), shown.Kind)...), point, app.root.GetWidget().Rect, false)
 	})
 	app.addWaiting(box, partTopic(shown.ID), &page.within)
 	if !page.opened[shown.ID] {
@@ -410,7 +411,11 @@ func (page *sessionPage) addSoFar(answer *question.Answer) {
 		return
 	}
 	whole := page.news.came("so far")
-	page.addTheirs(whole, nil, false, func(theirs *widget.Container) {
+	var words []string
+	for _, each := range parts {
+		words = append(words, cardText(each))
+	}
+	page.addTheirs(whole, strings.Join(words, "\n\n"), nil, false, func(theirs *widget.Container) {
 		for _, each := range parts {
 			came := page.news.came("settled/" + each.ID)
 			if came.Equal(whole) {

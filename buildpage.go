@@ -63,6 +63,7 @@ func newBuildPage(app *app) *buildPage {
 	page.header = app.column(8, kit.Insets(20, 20, 12, 8))
 	page.cards = app.column(8, kit.Insets(20, 20, 4, 20))
 	page.scroll = kit.Scroll(page.cards)
+	app.selects(page.cards, page.scroll)
 	page.footer = app.column(8, kit.Insets(20, 20, 8, 12))
 	options := app.editorOptions("Say something to the agent about the build. Enter sends, Shift+Enter adds a line.")
 	options.MaxLines = 5
@@ -306,8 +307,11 @@ func (page *buildPage) addLog(made *build.Build) {
 		case build.Says:
 			box := page.box(theme.Raised)
 			box.AddChild(app.markdown(each.Text, &page.inside)...)
+			app.copies(box, func() string { return each.Text })
 		case build.You:
-			page.cards.AddChild(app.wrapped(app.kit, "You: "+each.Text, theme.Accent, &page.width))
+			said := app.readable(app.kit, "You: "+each.Text, theme.Accent, &page.width)
+			app.copies(said, func() string { return each.Text })
+			page.cards.AddChild(said)
 		case build.Problem:
 			page.cards.AddChild(app.wrapped(app.kit, each.Text, theme.Risk, &page.width))
 		case build.Did:

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/wolfgarnet/pixframe/menu"
+
 	"github.com/wolfgarnet/norocks/agent"
 	"github.com/wolfgarnet/norocks/build"
 	"github.com/wolfgarnet/norocks/part"
@@ -197,19 +199,14 @@ type entry struct {
 	standing standing
 	when     time.Time
 	open     func()
+	// answer is the session it is of; nil for the spec.
+	answer *question.Answer
 }
 
 // entries are what can be continued: what wants the user first, and then
 // the last touched.
 func (app *app) entries() []entry {
-	var made []entry
-	for _, each := range app.project.Answers {
-		state, stands := app.standing(each)
-		made = append(made, entry{
-			title: each.Title, state: state, standing: stands, when: each.Touched(),
-			open: func() { app.openSession(each.ID) },
-		})
-	}
+	made := app.sessionEntries(false)
 	if spec, ok := app.specEntry(); ok {
 		made = append(made, spec)
 	}
@@ -220,6 +217,72 @@ func (app *app) entries() []entry {
 		return second.when.Compare(first.when)
 	})
 	return made
+}
+
+// sessionEntries are the sessions as lines: those discarded, or all but those.
+func (app *app) sessionEntries(discarded bool) []entry {
+	var made []entry
+	for _, each := range app.project.Answers {
+		if each.Discarded != discarded {
+			continue
+		}
+		state, stands := app.standing(each)
+		if discarded {
+			state, stands = "discarded", isDone
+		}
+		made = append(made, entry{
+			title: each.Title, state: state, standing: stands, when: each.Touched(), answer: each,
+			open: func() { app.openSession(each.ID) },
+		})
+	}
+	return made
+}
+
+// atWorkOn says the agent is at something of a session.
+func (app *app) atWorkOn(answer *question.Answer) bool {
+	if app.answering[answer.ID] != nil {
+		return true
+	}
+	return slices.ContainsFunc(answer.Jobs, func(job string) bool {
+		return app.building(job) || app.checking(job) || slices.Contains(app.checkDue, job)
+	})
+}
+
+// discard takes a session out of sight. All of it is kept, its work too.
+func (app *app) discard(answer *question.Answer) {
+	if app.atWorkOn(answer) {
+		app.window.Notices.Notify("Claude is at work on it: stop it first")
+		return
+	}
+	answer.Discarded = true
+	delete(app.unseen, answer.ID)
+	app.window.Notices.Notify("Discarded. It is kept under Discarded, at the end of the list on Start")
+	if app.page == onSession && app.session.current == answer.ID {
+		app.show(onHome)
+		return
+	}
+	app.refresh()
+}
+
+// bringBack shows it among the others again.
+func (app *app) bringBack(answer *question.Answer) {
+	answer.Discarded = false
+	app.refresh()
+}
+
+// entryItems are what can be done with a session in the list.
+func (app *app) entryItems(shown entry) []menu.Item {
+	answer := shown.answer
+	if answer == nil {
+		return nil
+	}
+	items := []menu.Item{{Name: "Open", Run: shown.open}, {Name: "Rename…", Run: func() { app.renameSession(answer) }}}
+	if answer.Discarded {
+		items = append(items, menu.Item{Name: "Bring it back", Run: func() { app.bringBack(answer) }})
+	} else {
+		items = append(items, menu.Item{Name: "Discard", Run: func() { app.discard(answer) }})
+	}
+	return append(items, menu.Item{Name: "Remove…", Run: func() { app.removeAnswer(answer) }})
 }
 
 // specEntry is the project's spec, with its iterations; false for none yet.

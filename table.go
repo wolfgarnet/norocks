@@ -119,6 +119,8 @@ func (app *app) table(cells [][]string, style markdown.Style, inks inks, slot *s
 			if index == 0 {
 				cell.embolden(app.strong.TextFace(), app.palette.Strong)
 			}
+			cell.selectable()
+			cell.cell = true
 			shown = append(shown, cell)
 			holder.AddChild(cell)
 		}

@@ -363,6 +363,7 @@ func (app *app) askOrKeep(answer *question.Answer) {
 // runQuestion asks the agent the last turn of an answer.
 func (app *app) runQuestion(answer *question.Answer) {
 	delete(app.unanswered, answer.ID)
+	answer.Discarded = false // it is gone on with
 	app.asked.toEnd()
 	if app.demo && answer.Free {
 		app.demoResponse(answer)
@@ -604,6 +605,7 @@ func newQuestionsPage(app *app) *questionsPage {
 	page.header = app.column(8, kit.Insets(12, 20, 12, 8))
 	page.cards = app.column(12, kit.Insets(12, 12, 4, 20))
 	page.scroll = kit.Scroll(page.cards)
+	app.selects(page.cards, page.scroll)
 	page.footer = app.column(8, kit.Insets(12, 20, 8, 12))
 	right := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewGridLayout(
 		widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
@@ -674,6 +676,9 @@ func (page *questionsPage) rebuild() {
 		return
 	}
 	for _, each := range slices.Backward(app.project.Answers) {
+		if each.Discarded && each != answer {
+			continue
+		}
 		page.list.AddChild(page.makeName(each, each == answer))
 	}
 	for index := range answer.Turns {
@@ -764,7 +769,8 @@ func (page *questionsPage) addTurn(answer *question.Answer, index int) {
 	if !page.unfolded[key] {
 		text = shorten(text)
 	}
-	asked.AddChild(app.wrapped(app.kit, "You: "+text, theme.Text, &page.inside))
+	asked.AddChild(app.readable(app.kit, "You: "+text, theme.Text, &page.inside))
+	app.copies(asked, func() string { return turn.Asked })
 	if text != turn.Asked {
 		asked.AddChild(app.flow(&page.inside, app.kit.FlatButton("► Show all of it", "", func() {
 			page.unfolded[key] = true
@@ -915,9 +921,7 @@ func (page *questionsPage) sectionItems(section *question.Section, key string) [
 	if app.board.Find(section.Part) == nil {
 		items = append(items, menu.Item{Name: "To the spec", Items: page.specItems(section)})
 	}
-	return append(items, menu.Item{Name: "Copy", Run: func() {
-		app.kit.Copy(strings.TrimSpace(section.Title+"\n\n"+section.Body), &app.window.Notices)
-	}})
+	return append(append(app.copyItems(section.Title+"\n\n"+section.Body), menu.Separator), items...)
 }
 
 // makeFooter is what is natural to ask next, once there is an answer.

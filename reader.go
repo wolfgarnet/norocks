@@ -143,7 +143,7 @@ func (reader *reader) make() {
 		body.AddChild(app.markdown(shown.text, inside)...)
 	} else {
 		face := app.kit.MonoFace()
-		body.AddChild(app.hold(widget.NewText(widget.TextOpts.Text(shown.text, face, theme.Text)), face, inside))
+		body.AddChild(app.holdProse(plainProse(shown.text, face, theme.Text), inside))
 	}
 	var buttons []widget.PreferredSizeLocateableWidget
 	if shown.next != "" {
@@ -160,7 +160,9 @@ func (reader *reader) make() {
 		app.button("Copy", "", theme.Button, theme.Text, func() { app.kit.Copy(shown.text, &app.window.Notices) }),
 		app.button(closes, "Escape", theme.Button, theme.Text, reader.close),
 	)
-	reader.panel.AddChild(header, app.kit.Scroll(body), app.flow(&reader.width, buttons...))
+	scroll := app.kit.Scroll(body)
+	app.selects(body, scroll)
+	reader.panel.AddChild(header, scroll, app.flow(&reader.width, buttons...))
 	reader.ui = app.kit.WindowModal(reader.panel)
 }
 
@@ -175,4 +177,5 @@ func (reader *reader) update() {
 		reader.build()
 	}
 	reader.ui.Update()
+	reader.app.selection.update()
 }

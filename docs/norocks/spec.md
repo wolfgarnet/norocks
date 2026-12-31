@@ -319,6 +319,7 @@ can work on.
 - [ ] **Phase 30: What would change.** A plan's suggestions as one change, over all files.
 - [x] **Phase 31: Kept after the merge.** "What changed" for work whose copy is gone.
 - [ ] **Phase 32: By step of the plan.** Changes sorted under the steps they belong to.
+- [x] **Phase 33: Copy, select, discard.** Asked for on 2026-12-31.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1423,6 +1424,20 @@ In `build/`, `keep.go` and `findings.go`.
 shown as the code now. With the real one, how often its lines are found, how much longer a
 reply takes, and whether it gives code where words would do.
 
+#### Phase 33, as built: copy, select, discard
+In `selecting.go`, `prose.go`, `sessions.go` and `home.go`.
+- **Right click, Copy** on what the user said and on what the agent said: in a session, in a
+  conversation about a card, among the answers and in a build's log. All of it is copied, as it was
+  written, also when it is shown shorter. A part of an answer copies itself, or the whole answer.
+- **Text is selected** by dragging, across messages and past the edge, and Ctrl+C or the right click copies it.
+  Escape or a press elsewhere lets go. It stays while the screen is made again. A table is copied with
+  tabs between its cells, code without the room before it. Lines on cards and buttons can't be selected.
+- **Discard** is under More in a session, and in the right click menu of its line on Start. The session
+  is kept with its work, but not listed or offered to go along with questions. "Discarded" at the end of
+  the list shows them, to bring back or remove. Going on with one brings it back.
+- What the agent is at work on has to be stopped first.
+- The project's file is version 29.
+
 ### Noted for after the guard rails: a control center
 Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
 skills and the other things that belong to the project.
@@ -1529,3 +1544,4 @@ its notifications whenever wanted.
 - 2026-12-30: phase 29 built: what the review finds is explained under the lines that changed.
 - 2026-12-31: phase 31 built: what changed can be read after the copy is removed.
 - 2026-12-31: phase 26 built: plans and work are compared with the guard rails, and the user settles what crosses one.
+- 2026-12-31: phase 33 built: messages copied, text selected, sessions discarded.

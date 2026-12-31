@@ -46,7 +46,7 @@ func (app *app) bubble(room float64, value string, fill color.Color, ink color.C
 		return widgets.RoundedImage(fill, nil, int(cardRadius*scale), 0)
 	})
 	if mine {
-		box.AddChild(app.wrapped(app.kit, value, ink, inside))
+		box.AddChild(app.readable(app.kit, value, ink, inside))
 	} else {
 		box.AddChild(app.markdown(value, inside)...)
 	}

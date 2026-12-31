@@ -101,6 +101,8 @@ func newSessionPage(app *app) *sessionPage {
 	page.calm = newCalm(app, page.goesBy)
 	page.beside.looked = page.looked
 	page.editor = app.editor(app.editorOptions(""))
+	app.selects(page.content, page.scroll)
+	app.copies(page.content, page.saysNow)
 	return page
 }
 
@@ -168,11 +170,11 @@ func (page *sessionPage) say(text string, ink color.Color) {
 	if ink == page.app.palette.Strong {
 		kit = page.app.strong // a name
 	}
-	page.content.AddChild(page.app.wrapped(kit, text, ink, &page.inside))
+	page.content.AddChild(page.app.readable(kit, text, ink, &page.inside))
 }
 
 func (page *sessionPage) large(text string) {
-	page.content.AddChild(page.app.wrapped(page.app.large, text, page.app.palette.Strong, &page.inside))
+	page.content.AddChild(page.app.readable(page.app.large, text, page.app.palette.Strong, &page.inside))
 }
 
 // lead says who speaks: the agent, or that something may go wrong.
@@ -591,6 +593,21 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 	page.write(answer.ID, "Ask more, or say what you want done")
 }
 
+// saysNow is what the session has come to, in words, to copy.
+func (page *sessionPage) saysNow() string {
+	from := 0
+	if page.begins != nil {
+		from = page.begins.GetWidget().Rect.Max.Y
+	}
+	var said []string
+	for _, each := range (&readable{within: page.content}).texts() {
+		if each.GetWidget().Rect.Min.Y >= from {
+			said = append(said, each.words)
+		}
+	}
+	return strings.Join(said, "\n\n")
+}
+
 // addSection is a matter of an answer as plain text. What can be done with
 // it is in its menu.
 func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer *question.Answer, section *question.Section, path []int) {
@@ -600,9 +617,9 @@ func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer
 	nothing := app.column(0, app.kit.InsetsSimple(0))
 	switch {
 	case kept != nil && section.Title != "":
-		box.AddChild(app.wrapped(app.strong, section.Title, theme.Strong, inside))
+		box.AddChild(app.readable(app.strong, section.Title, theme.Strong, inside))
 	case kept == nil && section.Title != "":
-		box.AddChild(app.ends(nothing, app.wrapped(app.strong, section.Title, theme.Strong, &page.titles), page.keepButton(box, section)))
+		box.AddChild(app.ends(nothing, app.readable(app.strong, section.Title, theme.Strong, &page.titles), page.keepButton(box, section)))
 	case kept == nil:
 		box.AddChild(app.ends(nothing, app.column(0, app.kit.InsetsSimple(0)), page.keepButton(box, section)))
 	}
@@ -623,7 +640,13 @@ func (page *sessionPage) addSection(onto *widget.Container, inside *slot, answer
 		if len(below) > 0 && point.In(below[0].GetWidget().Rect) {
 			return // the press is for the card
 		}
-		app.popup.Open(app.asked.sectionItems(section, key), point, app.root.GetWidget().Rect, false)
+		items := app.asked.sectionItems(section, key)
+		if turn := (said{turn: path[0]}); len(answer.Turns[path[0]].Sections) > 1 {
+			items = append([]menu.Item{{Name: "Copy the whole answer", Run: func() {
+				app.kit.Copy(app.wordsOf(answer, []said{turn}), &app.window.Notices)
+			}}}, items...)
+		}
+		app.popup.Open(items, point, app.root.GetWidget().Rect, false)
 	})
 	onto.AddChild(box)
 	for under := range section.Under {
@@ -1372,6 +1395,11 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 			app.lookAt(job)
 			app.works.discard(made)
 		})
+	}
+	if answer.Discarded {
+		add("Bring it back", func() { app.bringBack(answer) })
+	} else {
+		add("Discard", func() { app.discard(answer) })
 	}
 	add("Remove…", func() { app.removeAnswer(answer) })
 	return append(items, menu.Separator, menu.Item{Name: "Go to", Items: app.moreItems()})

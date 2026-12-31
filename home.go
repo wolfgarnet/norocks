@@ -9,6 +9,7 @@ import (
 
 	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
+	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
@@ -160,6 +161,8 @@ type homePage struct {
 	goes goesAlong
 	// all shows everything there is to continue.
 	all bool
+	// discarded shows the sessions that were discarded too.
+	discarded bool
 	// listed are the lines on show.
 	listed []entry
 	names  slot
@@ -190,7 +193,7 @@ func (page *homePage) makeEditor(text string) {
 }
 
 func (page *homePage) reset() {
-	page.picked, page.all = nil, false
+	page.picked, page.all, page.discarded = nil, false, false
 	page.goes.reset()
 	page.makeEditor("")
 }
@@ -275,10 +278,9 @@ func (page *homePage) rebuild() {
 	if !page.all {
 		page.listed = page.listed[:min(len(page.listed), continueShown)]
 	}
-	if total == 0 {
-		return
+	if total > 0 {
+		page.content.AddChild(app.wrapped(app.kit, "Continue", theme.Dim, &page.inside))
 	}
-	page.content.AddChild(app.wrapped(app.kit, "Continue", theme.Dim, &page.inside))
 	for _, each := range page.listed {
 		page.content.AddChild(page.makeEntry(each))
 	}
@@ -287,7 +289,30 @@ func (page *homePage) rebuild() {
 	} else if total > len(page.listed) {
 		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show all", counted(total, "session"), func() { page.showAll(true) })))
 	}
+	page.addDiscarded()
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
+}
+
+// addDiscarded is the way to the sessions out of sight, at the end.
+func (page *homePage) addDiscarded() {
+	app := page.app
+	gone := app.sessionEntries(true)
+	if len(gone) == 0 {
+		return
+	}
+	label := fmt.Sprintf("Discarded · %d", len(gone))
+	if page.discarded {
+		label = "Hide what is discarded"
+	}
+	page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton(label, "Sessions you are done with. Right click on one to bring it back", func() {
+		page.discarded = !page.discarded
+		app.refresh()
+	})))
+	if page.discarded {
+		for _, each := range slices.Backward(gone) {
+			page.content.AddChild(page.makeEntry(each))
+		}
+	}
 }
 
 func (page *homePage) showAll(all bool) {
@@ -375,7 +400,17 @@ func (page *homePage) makeEntry(shown entry) *widget.Container {
 	line := app.column(0, app.kit.Insets(12, 12, 8, 8))
 	line.AddChild(row)
 	app.lightsUp(line, app.lineColours)
-	line.GetWidget().MouseButtonClickedEvent.AddHandler(func(any) { shown.open() })
+	line.GetWidget().MouseButtonClickedEvent.AddHandler(func(event any) {
+		if click, ok := event.(*widget.WidgetMouseButtonClickedEventArgs); ok && click.Button == ebiten.MouseButtonRight {
+			return // that is for its menu
+		}
+		shown.open()
+	})
+	if shown.answer != nil {
+		onRightPress(line, func(point stdimage.Point) {
+			app.popup.Open(app.entryItems(shown), point, app.root.GetWidget().Rect, false)
+		})
+	}
 	return line
 }
 

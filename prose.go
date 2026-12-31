@@ -4,11 +4,14 @@ import (
 	stdimage "image"
 	"image/color"
 	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/ebitenui/ebitenui/input"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/wolfgarnet/pixframe/look"
 )
@@ -27,6 +30,8 @@ type piece struct {
 type placed struct {
 	piece
 	across float64
+	// at is where it begins in the text's words.
+	at int
 }
 
 // prose is text to read, wrapped to its width: with names really heavier and
@@ -42,8 +47,14 @@ type prose struct {
 	// width and face are what it was wrapped for.
 	width int
 	face  text.Face
-	// centred has each row in the middle.
+	// centred has each row in the middle, and close has the rows as near each
+	// other as the face has them.
 	centred bool
+	close   bool
+	// read says it can be selected, and cell that it is one of a table's. What is
+	// selected of its words is from one letter up to another.
+	read, cell bool
+	from, to   int
 }
 
 // inks are what a colour in marked text stands for.
@@ -69,6 +80,64 @@ func (prose *prose) embolden(face *text.Face, ink color.Color) {
 			}
 		}
 	}
+}
+
+// plainProse is prose of text as it is: no mark in it means anything.
+func plainProse(value string, face *text.Face, ink color.Color) *prose {
+	made := &prose{widget: readWidget(), plain: face, words: value, read: true, close: true}
+	for line := range strings.SplitSeq(value, "\n") {
+		var pieces []piece
+		if line != "" {
+			pieces = []piece{{value: line, ink: ink, face: face}}
+		}
+		made.lines = append(made.lines, pieces)
+	}
+	return made
+}
+
+// selectable lets it be selected.
+func (prose *prose) selectable() {
+	prose.read, prose.widget = true, readWidget()
+}
+
+// readWidget is the widget of a text that can be selected.
+func readWidget() *widget.Widget {
+	return widget.NewWidget(widget.WidgetOpts.CursorHovered(input.CURSOR_TEXT))
+}
+
+// codeIndent is what Markdown is rendered with before each line of code.
+const codeIndent = 4
+
+// newCode is code or a diagram, as Markdown renders it: every letter where it is.
+// The room before it isn't of the code, so it isn't among its letters.
+func (kits *kits) newCode(rendered string, ink color.Color) *prose {
+	face := kits.kit.MonoFace()
+	made := &prose{widget: readWidget(), plain: face, read: true, close: true}
+	lines := strings.Split(rendered, "\n")
+	indented := !slices.ContainsFunc(lines, func(line string) bool {
+		bare := proseMark.ReplaceAllString(line, "")
+		return strings.TrimSpace(bare) != "" && !strings.HasPrefix(bare, strings.Repeat(" ", codeIndent))
+	})
+	var words []string
+	for _, line := range lines {
+		pieces := kits.pieces(line, inks{plain: ink})
+		for index, left := 0, codeIndent; indented && index < len(pieces) && left > 0; index++ {
+			bare := strings.TrimLeft(pieces[index].value, " ")
+			gone := min(left, len(pieces[index].value)-len(bare))
+			pieces[index].value = pieces[index].value[gone:]
+			if left -= gone; pieces[index].value != "" {
+				break
+			}
+		}
+		var whole strings.Builder
+		for index := range pieces {
+			pieces[index].face = face
+			whole.WriteString(pieces[index].value)
+		}
+		made.lines, words = append(made.lines, pieces), append(words, whole.String())
+	}
+	made.words = strings.Join(words, "\n")
+	return made
 }
 
 // newProse makes prose of rendered Markdown.
@@ -146,8 +215,17 @@ func (prose *prose) wrap(width int) {
 	}
 	prose.width, prose.face = width, *prose.plain
 	prose.rows = [][]placed{}
+	at := 0
 	for _, line := range prose.lines {
-		prose.rows = append(prose.rows, wrapLine(line, float64(width), !prose.centred)...)
+		rows := wrapLine(line, float64(width), !prose.centred)
+		for _, row := range rows {
+			for index := range row {
+				row[index].at = at
+				at += len(row[index].value)
+			}
+		}
+		at++ // the line's end
+		prose.rows = append(prose.rows, rows...)
 	}
 }
 
@@ -238,6 +316,9 @@ func wordsOf(line []piece) [][]piece {
 // rowHeight is the height of a line as shown.
 func (prose *prose) rowHeight() float64 {
 	metrics := (*prose.plain).Metrics()
+	if prose.close {
+		return metrics.HAscent + metrics.HDescent + metrics.HLineGap
+	}
 	return (metrics.HAscent + metrics.HDescent) / 1.21 * lineRoom
 }
 
@@ -276,6 +357,7 @@ func (prose *prose) Render(screen *ebiten.Image) {
 				last := row[len(row)-1]
 				aside = max(0, (float64(rect.Dx())-last.across-advance(strings.TrimRight(last.value, " "), last.face))/2)
 			}
+			prose.renderSelected(screen, row, float64(rect.Min.X)+aside, down+(metrics.HAscent+metrics.HDescent-height)/2)
 			for _, each := range row {
 				options := &text.DrawOptions{}
 				// On one line whatever the face.
@@ -286,6 +368,76 @@ func (prose *prose) Render(screen *ebiten.Image) {
 		}
 		down += height
 	}
+}
+
+// renderSelected puts a colour behind what is selected of a row: the letters'
+// own, thinned, so it shows on whatever they lie on.
+func (prose *prose) renderSelected(screen *ebiten.Image, row []placed, left float64, top float64) {
+	for _, each := range row {
+		from, to := max(prose.from, each.at)-each.at, min(prose.to, each.at+len(each.value))-each.at
+		if from >= to {
+			continue
+		}
+		begins := advance(each.value[:from], each.face)
+		wide := advance(each.value[:to], each.face) - begins
+		red, green, blue, _ := each.ink.RGBA()
+		behind := color.NRGBA{R: uint8(red >> 8), G: uint8(green >> 8), B: uint8(blue >> 8), A: 0x48}
+		vector.FillRect(screen, float32(left+each.across+begins), float32(top), float32(wide), float32(prose.rowHeight()), behind, false)
+	}
+}
+
+// letterAt is the letter nearest to a point, by its place in the words.
+func (prose *prose) letterAt(point stdimage.Point) int {
+	rect := prose.widget.Rect
+	at := int(float64(point.Y-rect.Min.Y) / prose.rowHeight())
+	switch {
+	case point.Y < rect.Min.Y || len(prose.rows) == 0:
+		return 0
+	case at >= len(prose.rows):
+		return len(prose.words)
+	}
+	// An empty row is a line of its own: where the rows before it end.
+	row, across := prose.rows[at], float64(point.X-rect.Min.X)
+	if len(row) == 0 {
+		return prose.emptyAt(at)
+	}
+	found := row[0].at
+	for _, each := range row {
+		before := each.across
+		for index, letter := range each.value {
+			after := each.across + advance(each.value[:index+len(string(letter))], each.face)
+			if across < (before+after)/2 {
+				return each.at + index
+			}
+			before, found = after, each.at+index+len(string(letter))
+		}
+	}
+	return found
+}
+
+// emptyAt is where an empty row is in the words.
+func (prose *prose) emptyAt(at int) int {
+	for above := at - 1; above >= 0; above-- {
+		if row := prose.rows[above]; len(row) > 0 {
+			last := row[len(row)-1]
+			return last.at + len(last.value) + at - above
+		}
+	}
+	return at
+}
+
+// pointOf is where a letter is.
+func (prose *prose) pointOf(at int) stdimage.Point {
+	height, rect := prose.rowHeight(), prose.widget.Rect
+	for index, row := range prose.rows {
+		for _, each := range row {
+			if at >= each.at && at < each.at+len(each.value) {
+				across := each.across + advance(each.value[:at-each.at], each.face)
+				return rect.Min.Add(stdimage.Pt(int(across+0.5), int((float64(index)+0.5)*height)))
+			}
+		}
+	}
+	return rect.Max
 }
 
 // proseLayout holds prose, wrapped to the width it is given; as wrapLayout, it

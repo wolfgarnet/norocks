@@ -131,6 +131,9 @@ type Answer struct {
 	Asides []*Aside  `json:"asides,omitempty"`
 	// Looked is what the agent looked at by itself for it.
 	Looked material.Looks `json:"looked,omitempty"`
+	// Discarded says the user is done with it: it is kept, and not shown among
+	// what can be continued.
+	Discarded bool `json:"discarded,omitempty"`
 	// Changed is when something last came of it.
 	Changed time.Time `json:"changed,omitzero"`
 }

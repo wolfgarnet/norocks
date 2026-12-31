@@ -117,7 +117,7 @@ func (app *app) picksFor(words string, not *question.Answer, offers []*offer) []
 	}
 	sources := slices.Clone(app.library.sources)
 	for _, each := range app.project.Answers {
-		if each.Waiting() || each == not {
+		if each.Waiting() || each.Discarded || each == not {
 			continue
 		}
 		if made := answerMaterial(each); len(made.Text) <= pickedSize {

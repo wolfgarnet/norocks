@@ -23,12 +23,16 @@ const (
 	pieceRadius = 8
 	cardRadius  = 12
 	flowGap     = 8
+	codeInset   = 32
 )
 
 // slot is a place of one width that wrapped things are made again in, as
 // the cards' insides. The width it last had is where the next one starts,
 // so what is made again is as tall at once as it will be.
 type slot struct{ width int }
+
+// narrower is one inside another, with room at a side.
+func (outer *slot) narrower(by int) *slot { return &slot{width: max(0, outer.width-by)} }
 
 // wrapLayout holds one text and wraps it to the width it is given. As
 // widgets.FlowLayout, it answers for its height from its last width.
@@ -164,6 +168,11 @@ func (app *app) wrapped(kit widgets.Kit, value string, colour color.Color, slot 
 	return app.hold(widget.NewText(widget.TextOpts.Text(value, kit.TextFace(), colour)), kit.TextFace(), slot)
 }
 
+// readable is text as wrapped has it, that can be selected.
+func (app *app) readable(kit widgets.Kit, value string, colour color.Color, slot *slot) *widget.Container {
+	return app.holdProse(plainProse(value, kit.TextFace(), colour), slot)
+}
+
 // markdown is Markdown that wraps to the width of what holds it.
 func (app *app) markdown(source string, slot *slot) []widget.PreferredSizeLocateableWidget {
 	theme := app.palette
@@ -181,17 +190,20 @@ func (app *app) markdown(source string, slot *slot) []widget.PreferredSizeLocate
 					made = append(made, app.table(each.cells, style, inks, slot))
 					continue
 				}
-				made = append(made, app.holdProse(app.newProse(markdown.Render(each.text, style), inks), slot))
+				shown := app.newProse(markdown.Render(each.text, style), inks)
+				shown.selectable()
+				made = append(made, app.holdProse(shown, slot))
 			}
 			continue
 		}
-		face, shown := app.kit.MonoFace(), block.Source
+		shown := block.Source
 		if block.Kind == markdown.DiagramBlock {
 			shown = "```\n" + shown + "\n```"
 		}
-		made = append(made, app.hold(widget.NewText(
-			widget.TextOpts.Text(markdown.Render(shown, style), face, theme.Text), widget.TextOpts.ProcessBBCode(true),
-		), face, slot))
+		inset := app.column(0, app.kit.Insets(codeInset, 0, 0, 0))
+		inner := slot.narrower(int(codeInset * app.kit.Factor()))
+		inset.AddChild(app.holdProse(app.newCode(markdown.Render(shown, style), theme.Text), inner))
+		made = append(made, inset)
 	}
 	return made
 }

@@ -36,6 +36,7 @@ asking.go    the agent in the window: rounds, what is asked about a part,
 saving.go    saving as the user works; new, open and rename a project
 questions.go questions: asking, follow-ups, the page with every answer
 bubble.go    a message as a bubble, there and in a session
+selecting.go text selected by the mouse, and what copies a message
 talk.go      the conversation window, and taking a conclusion back
 askbox.go    the box a question is written or pasted in
 own.go       the user's CLAUDE.md and skills, for answers and plans when chosen
@@ -185,6 +186,8 @@ docs/        living specs
   that is shown one. Tests run with `app.still`, but for those of movement.
 - Tests of the window keep all they draw in memory: run the whole suite in small
   groups, a few at a time.
+- Text to read is `app.readable` or `app.markdown`, which can be selected where the
+  scroll was given to `app.selects`. `app.wrapped` is for labels.
 - A dialog is made in `app.inDialog`, for its own size. `app.kit` is then the
   dialogs'; keep the kit in a closure that outlives that.
 - Names are in `app.strong`, titles in `app.large`, details in `app.small`.

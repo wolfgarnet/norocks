@@ -412,6 +412,7 @@ func (talk *talkWindow) make() {
 	talk.header = app.column(8, app.kit.InsetsSimple(0))
 	talk.bubbles = app.column(8, app.kit.Insets(0, 12, 4, 4))
 	talk.scroll = app.kit.Scroll(talk.bubbles)
+	app.selects(talk.bubbles, talk.scroll)
 	talk.footer = app.column(8, app.kit.InsetsSimple(0))
 	panel.AddChild(talk.header, talk.scroll, talk.footer)
 	talk.ui = app.kit.WindowModal(panel)
@@ -431,6 +432,7 @@ func (talk *talkWindow) update() {
 		talk.build()
 	}
 	talk.ui.Update()
+	talk.app.selection.update()
 	if talk.scrollWait > 0 {
 		if talk.scrollWait--; talk.scrollWait == 0 {
 			talk.scroll.ScrollBy(toTheEnd)
@@ -584,7 +586,9 @@ func (talk *talkWindow) reply(about topic, place int) {
 func (talk *talkWindow) bubble(value string, fill color.Color, ink color.Color, mine bool) {
 	app := talk.app
 	app.comesIn(talk.bubbles, 12, talk.news.came(fmt.Sprint(mine, value)), func(onto *widget.Container) {
-		onto.AddChild(app.bubble(float64(talk.width.width)-12*app.kit.Factor(), value, fill, ink, mine))
+		message := app.bubble(float64(talk.width.width)-12*app.kit.Factor(), value, fill, ink, mine)
+		app.copies(message, func() string { return value })
+		onto.AddChild(message)
 	})
 }
 

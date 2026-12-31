@@ -1,7 +1,6 @@
 package main
 
 import (
-	stdimage "image"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 
+	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/norocks/build"
@@ -254,9 +254,12 @@ func (page *sessionPage) addYou(text string, when time.Time) {
 
 func (page *sessionPage) putYou(onto *widget.Container, text string, when time.Time) {
 	app, theme := page.app, page.app.palette
+	whole := text
 	text = shorten(text)
 	fill, ink := app.yours(text)
-	onto.AddChild(app.bubble(page.room(), text, fill, ink, true))
+	bubble := app.bubble(page.room(), text, fill, ink, true)
+	app.copies(bubble, func() string { return whole })
+	onto.AddChild(bubble)
 	if when.IsZero() {
 		return
 	}
@@ -295,7 +298,7 @@ func (page *sessionPage) addSaid(answer *question.Answer, all []said, told map[*
 			done, shows = each, told[each] == &all[index]
 		}
 	}
-	page.addTheirs(came[0], done, shows, func(theirs *widget.Container) {
+	page.addTheirs(came[0], app.wordsOf(answer, all), done, shows, func(theirs *widget.Container) {
 		for index, each := range all {
 			if came[index].Equal(came[0]) {
 				came[index] = time.Time{}
@@ -325,21 +328,48 @@ func (page *sessionPage) addOne(onto *widget.Container, answer *question.Answer,
 	}
 }
 
+// wordsOf is all the agent said in a row, as text.
+func (app *app) wordsOf(answer *question.Answer, all []said) string {
+	var words []string
+	add := func(text string) {
+		if text = strings.TrimSpace(text); text != "" {
+			words = append(words, text)
+		}
+	}
+	for _, each := range all {
+		switch {
+		case each.about != nil:
+		case each.turn < 0:
+			add(each.text)
+			for _, id := range each.cards {
+				if shown := app.board.Find(id); shown != nil {
+					add(cardText(shown))
+				}
+			}
+		default:
+			for _, section := range answer.Turns[each.turn].Sections {
+				add(section.Title + "\n\n" + section.Body)
+			}
+		}
+	}
+	return strings.Join(words, "\n\n")
+}
+
 // addTheirs is a card for what the agent said until the user spoke again: at
 // the left, with its name in a colour of its own. fill puts it in. What was done for it is under
 // a right click, and where it shows on a button too.
-func (page *sessionPage) addTheirs(came time.Time, done *stint, shows bool, fill func(theirs *widget.Container)) {
+func (page *sessionPage) addTheirs(came time.Time, whole string, done *stint, shows bool, fill func(theirs *widget.Container)) {
 	app, theme := page.app, page.app.palette
 	card := app.column(8, app.kit.Insets(20, 20, 12, 12))
 	app.kit.Background(card, func(scale float64) *image.NineSlice {
 		return widgets.EdgedImage(theme.Raised, theme.Border, int(cardRadius*scale), max(1, int(scale)))
 	})
 	card.AddChild(app.ends(app.icon(markClaude, theme.Agent), app.wrapped(app.strong, "Claude", theme.Agent, &slot{}), app.deedsButton(done, shows)))
+	var more []menu.Item
 	if done.some() {
-		onRightPress(card, func(point stdimage.Point) {
-			app.popup.Open(app.deedItems(done), point, app.root.GetWidget().Rect, false)
-		})
+		more = app.deedItems(done)
 	}
+	app.copies(card, func() string { return whole }, more...)
 	fill(card)
 	app.comesIn(page.content, 12, came, func(onto *widget.Container) {
 		holder := app.column(0, app.kit.Insets(0, theirsRest, 0, 0))

@@ -174,6 +174,8 @@ type app struct {
 	unanswered map[string]string
 	// unseen are the answers that came while another page was on show.
 	unseen map[string]bool
+	// selection is the text selected by the mouse.
+	selection *selection
 	// models is the model the agent said it runs with, by its settings.
 	models map[string]string
 	// checkDue are the jobs whose work is to be checked, once the agent is
@@ -249,6 +251,7 @@ func newApp(given options) (*app, error) {
 	result.draws, result.undrawn = map[string]*drawing{}, map[string]string{}
 	result.excerpts, result.unfolded = map[string]excerpt{}, map[string]bool{}
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
+	result.selection = &selection{app: result}
 	result.unseen, result.models = map[string]bool{}, map[string]string{}
 	result.examined = map[string]work{}
 	result.steps.OnChange = func() { result.setMenus() }
@@ -657,6 +660,7 @@ func (app *app) poll() {
 			focused.Focus(false)
 		}
 	}
+	app.selection.update()
 	app.specify.poll()
 	app.asked.poll()
 	app.editing.poll()
@@ -736,6 +740,10 @@ func (app *app) leaveEditors() {
 // escape closes one thing: what is being written on a part, else the
 // describe editor's hold on the keys.
 func (app *app) escape() bool {
+	if app.selection.some() {
+		app.selection.clear()
+		return true
+	}
 	if app.page == onSpecify && app.specify.writing != nil {
 		app.specify.cancel()
 		return true
