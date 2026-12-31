@@ -55,6 +55,10 @@ func settled(out *strings.Builder, parts []*Part) {
 			byTopic[topic] = append(byTopic[topic], item(part.Title, part.Body)+concluded(part))
 		case part.Kind == Question && part.State == Answered:
 			answers = append(answers, item("**"+oneLine(part.Title)+"**", part.Outcome)+concluded(part))
+		case part.Rail != nil:
+			if part.Decided() {
+				decisions = append(decisions, item("**"+oneLine(part.Crossed())+"**", ""))
+			}
 		case part.Kind == Decision && part.State == Accepted:
 			why := part.Why
 			if part.Outcome != part.Title {

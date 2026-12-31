@@ -2,6 +2,7 @@ package main
 
 import (
 	stdimage "image"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -128,7 +129,7 @@ func (app *app) keys(typing bool) {
 // partKeys are the keys that act on the picked part.
 func partKeys() []ebiten.Key {
 	used := []ebiten.Key{ebiten.KeyArrowUp, ebiten.KeyArrowDown, ebiten.KeyX, ebiten.KeyL, ebiten.KeyT, ebiten.KeyEnter}
-	for _, each := range otherCommands {
+	for _, each := range slices.Concat(otherCommands, railCommands[1:]) {
 		used = append(used, each.key)
 	}
 	return used

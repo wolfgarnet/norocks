@@ -48,6 +48,8 @@ reader.go    something to read over the window
 next.go      accepting what is presented, the recap
 rails.go     the Guard rails page: what the agent stays within, suggested, in the
              repository
+crossing.go  a guard rail that is crossed, in a plan or in work: asked about, and
+             kept, allowed or changed; nothing is kept before
 aim.go       what a session is about, at its top, and what is for later
 templates.go the page where the questions are changed
 browse.go    the Code page: pixframe's code browser, asking about what is
@@ -126,7 +128,8 @@ docs/        living specs
 - One session is one piece of work. What may be another is the user's to say
   (`Answer.Held`), and a plan replaced is kept (`Turn.Before`).
 - A guard rail is the user's: the agent's are `Set.Suggested` until taken. All that is
-  asked passes `app.compose`, which adds them.
+  asked passes `app.compose`, which adds them. One that is crossed is a part with a
+  `Rail`, which the user settles; `app.railsSettled` holds back the work until then.
 - A change to the board goes through `app.change`, so it can be undone.
 
 ## Data

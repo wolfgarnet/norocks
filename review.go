@@ -241,7 +241,8 @@ func (app *app) finishCheck(id string, given *check, reply prompt.Reply) {
 	})
 	made.Checked, made.Unseen = given.print, given.unseen
 	app.examine(id) // it may have changed meanwhile
-	reply.Parts = append(slices.Clone(given.parts), reply.Parts...)
+	crossings, rest := app.crossingsFound(made, reply.Parts)
+	reply.Parts = slices.Concat(crossings, given.parts, rest)
 	app.receive(reply, scope)
 }
 
@@ -271,6 +272,11 @@ func (app *app) approve(made *build.Build, then func()) {
 		return
 	}
 	app.examine(id)
+	if !app.building(id) && !app.checking(id) && !app.railsSettled(made) {
+		app.window.Notices.Notify(railsWait)
+		app.refresh()
+		return
+	}
 	review := app.board.In(part.Review(id))
 	switch open := len(review.LeftOpen()); {
 	case app.building(id):

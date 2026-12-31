@@ -386,6 +386,8 @@ func (page *specifyPage) act(id string, action part.Action) {
 		page.done(id, "Accept", func() error { return board.Accept(id) })
 	case part.Drop:
 		page.done(id, "Drop", func() error { return board.Drop(id) })
+	case part.ChangeRail:
+		page.app.changeRailOf(id)
 	case part.Reopen:
 		page.done(id, "Reopen", func() error { return board.Reopen(id) })
 	case part.Use:

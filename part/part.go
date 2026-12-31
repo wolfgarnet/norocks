@@ -172,6 +172,10 @@ type Part struct {
 	// product manager said it doesn't relate to.
 	Links    []Link   `json:"links,omitempty"`
 	Unlinked []string `json:"unlinked,omitempty"`
+	// Crosses are the guard rails that doing it would cross, as the agent says,
+	// and Rail the one the product manager is asked about; nil for any other part.
+	Crosses []Crossing `json:"crosses,omitempty"`
+	Rail    *Crossing  `json:"rail,omitempty"`
 	// Ref names it to others in the reply it came in, until it is on the
 	// board.
 	Ref string `json:"ref,omitempty"`
@@ -190,6 +194,8 @@ type Version struct {
 	Figure  *Figure  `json:"figure,omitempty"`
 	Code    []Spot   `json:"code,omitempty"`
 	Links   []Link   `json:"links,omitempty"`
+
+	Crosses []Crossing `json:"crosses,omitempty"`
 }
 
 // Proposal is a new version of a part, or the parts to take its place.
@@ -214,7 +220,7 @@ func (part *Part) Stands() bool { return !part.Replaced() && part.State != Dropp
 
 // Version is what the part says now.
 func (part *Part) Version() Version {
-	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices, Name: part.Name, Icon: part.Icon, Figure: part.Figure, Code: part.Code, Links: part.Links}
+	return Version{Title: part.Title, Body: part.Body, Topic: part.Topic, Why: part.Why, Affects: part.Affects, Choices: part.Choices, Name: part.Name, Icon: part.Icon, Figure: part.Figure, Code: part.Code, Links: part.Links, Crosses: part.Crosses}
 }
 
 // worded is the version to look back at: its words, without the links.
@@ -230,6 +236,7 @@ func (part *Part) become(version Version) {
 	part.Title, part.Body, part.Topic = version.Title, version.Body, version.Topic
 	part.Why, part.Affects, part.Choices = version.Why, version.Affects, version.Choices
 	part.Name, part.Icon, part.Figure, part.Code = version.Name, version.Icon, version.Figure, version.Code
+	part.Crosses = version.Crosses
 }
 
 // Settled says whether nothing more is asked of the product manager or the

@@ -476,6 +476,9 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 	named := app.board.AddTo(scope, reply.Parts...)
 	elsewhere := ""
 	for changed, change := range reply.Changes {
+		if found := app.board.Find(changed); found != nil && found.Rail != nil {
+			continue // what crosses a guard rail is for the user to settle
+		}
 		change.Name(named)
 		if found := app.board.Find(changed); found != nil && found.Scope != scope {
 			elsewhere = app.board.ScopeName(found.Scope)
@@ -486,6 +489,7 @@ func (app *app) receive(reply prompt.Reply, scope string) {
 			app.window.Notices.Notify("A change was for a part that is gone")
 		}
 	}
+	app.askCrossings(scope)
 	if elsewhere != "" {
 		app.window.Notices.Notify("A change is proposed elsewhere too, to settle there: " + elsewhere)
 	}

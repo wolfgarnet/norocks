@@ -36,6 +36,7 @@ const (
 	Use
 	Refuse
 	Move
+	ChangeRail
 )
 
 // Allows says whether an action applies to a part as it is now.
@@ -46,6 +47,15 @@ func (part *Part) Allows(action Action) bool {
 		return action == Use || action == Refuse || action == Ask
 	}
 	waiting := part.State == Open || part.State == Objected
+	if action == ChangeRail {
+		return part.Rail != nil && part.Kind != Note && waiting
+	}
+	if part.Rail != nil && part.Kind == Note {
+		return action == Ask // it is only told of
+	}
+	if part.Rail != nil && action != Ask && action != Reopen && action != Accept && action != Drop {
+		return false // it is kept, allowed or changed, and nothing between
+	}
 	switch action {
 	case Ask:
 		return true
@@ -200,6 +210,11 @@ func (board *Board) settle(id string, action Action, state State, outcome string
 	found.State, found.Outcome, found.When = state, outcome, board.now()
 	if state == Open {
 		found.When = time.Time{}
+		if found.Rail != nil && found.Rail.Now != "" {
+			asked := *found.Rail
+			asked.Now = ""
+			found.Rail = &asked
+		}
 	}
 	board.mark(id)
 	return nil

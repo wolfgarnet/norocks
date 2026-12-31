@@ -210,6 +210,7 @@ func (page *sessionPage) addSteps(onto *widget.Container, inside *slot, first st
 		if each.Body != "" {
 			box.AddChild(app.wrapped(app.kit, each.Body, theme.Text, &page.within))
 		}
+		app.addCrosses(box, each, &page.within)
 		app.addCode(box, each.Scope, each.Title, each.Code, &page.within)
 	}
 }

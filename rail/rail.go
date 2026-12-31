@@ -6,6 +6,7 @@ package rail
 import (
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -143,6 +144,44 @@ func (rail Rail) clean() Rail {
 	return rail
 }
 
+// Touched are those of some files that hands are to be kept off. A place with no
+// slash in it is a file or a folder of that name anywhere, one with a slash is a
+// path from the application's folder, and * stands for any letters. A command is
+// no file, so it touches none.
+func (rail Rail) Touched(files []string) []string {
+	var touched []string
+	for _, file := range files {
+		if slices.ContainsFunc(rail.Places, func(place string) bool { return covers(place, file) }) {
+			touched = append(touched, file)
+		}
+	}
+	return touched
+}
+
+func covers(place string, file string) bool {
+	place = path.Clean(strings.ReplaceAll(place, `\`, "/"))
+	place = strings.TrimSuffix(strings.TrimSuffix(place, "/**"), "/*")
+	switch place {
+	case ".", "/", "*", "**":
+		return true
+	}
+	if !strings.Contains(place, "/") {
+		return slices.ContainsFunc(strings.Split(file, "/"), func(name string) bool { return fits(place, name) })
+	}
+	place = strings.TrimPrefix(place, "/")
+	for at := file; at != "."; at = path.Dir(at) {
+		if fits(place, at) {
+			return true
+		}
+	}
+	return false
+}
+
+func fits(pattern string, name string) bool {
+	matched, err := path.Match(pattern, name)
+	return pattern == name || err == nil && matched
+}
+
 // Set is a project's rails, and what the agent suggests as such.
 type Set struct {
 	Rails []Rail `json:"rails,omitempty"`
@@ -205,6 +244,18 @@ func (set *Set) Add(made Rail) error {
 	made.ID = set.next()
 	set.Rails = append(set.Rails, made)
 	return nil
+}
+
+// Find is a rail by its ID, or by what it says; false for none.
+func (set Set) Find(said string) (Rail, bool) {
+	at := place(set.Rails, strings.TrimSpace(said))
+	if at < 0 {
+		at = slices.IndexFunc(set.Rails, func(each Rail) bool { return plain(each.Text) == plain(said) })
+	}
+	if at < 0 {
+		return Rail{}, false
+	}
+	return set.Rails[at], true
 }
 
 // Change has a rail say something else, and be as firm as given. A suggestion

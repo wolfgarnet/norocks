@@ -136,6 +136,7 @@ type told struct {
 	Meaning string          `json:"what_you_take_it_to_mean,omitempty"`
 	Agreed  bool            `json:"the_product_manager_agrees_with_that,omitempty"`
 	Aim     part.Aim        `json:"plan_in_short,omitzero"`
+	Rail    *part.Crossing  `json:"guard_rail_crossed,omitempty"`
 	// Concluded is what the product manager took back from talking.
 	Concluded []string `json:"concluded_by_the_product_manager,omitempty"`
 	// Unlinked are the parts they said it doesn't relate to.
@@ -160,8 +161,12 @@ func (project Project) write() string {
 	}
 	parts := []told{}
 	for _, each := range project.Parts {
+		state := states[each.State]
+		if each.Rail != nil && each.Decided() {
+			state = each.Crossed()
+		}
 		parts = append(parts, told{
-			ID: each.ID, Version: each.Version(), Kind: each.Kind, State: states[each.State], Outcome: each.Outcome,
+			ID: each.ID, Version: each.Version(), Kind: each.Kind, State: state, Rail: each.Rail, Outcome: each.Outcome,
 			Built:   slices.Contains(project.Built, each.ID),
 			Meaning: each.Meaning, Agreed: each.Agreed, Aim: each.Aim,
 			Belongs: belongs(each.Scope), Changed: changed[each.ID], Refused: each.Refused, Asked: each.Thread, Concluded: each.Concluded, Unlinked: each.Unlinked, Proposal: each.Proposal,
@@ -316,6 +321,8 @@ type given struct {
 	Figure json.RawMessage `json:"figure"`
 	Code   json.RawMessage `json:"code"`
 
+	Crosses []givenCrossing `json:"crosses"`
+
 	Ref   string      `json:"ref"`
 	Links []givenLink `json:"links"`
 }
@@ -325,7 +332,7 @@ func (given given) read() (part.Part, bool) {
 	made := part.Part{
 		Title: strings.TrimSpace(given.Title), Body: strings.TrimSpace(given.Body),
 		Topic: strings.TrimSpace(given.Topic), Why: strings.TrimSpace(given.Why), Affects: strings.TrimSpace(given.Affects),
-		Ref: strings.TrimSpace(given.Ref), Links: readLinks(given.Links),
+		Ref: strings.TrimSpace(given.Ref), Links: readLinks(given.Links), Crosses: readCrosses(given.Crosses),
 	}
 	if made.Kind.UnmarshalText([]byte(given.Kind)) != nil {
 		// Shown rather than lost, and never settled by itself.

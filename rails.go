@@ -54,8 +54,8 @@ var groupSays = map[rail.Group][2]string{
 // firmSays is what each firmness comes to now. What isn't enforced says so.
 var firmSays = map[rail.Firmness]string{
 	rail.Remind: "Claude is told to keep to it",
-	rail.Ask:    "Claude is told to ask you before it crosses it",
-	rail.Never:  "Claude is told never to cross it. The app can't stop it from doing so yet",
+	rail.Ask:    "Claude is told to ask you before it crosses it. A plan or work that does is put to you",
+	rail.Never:  "Claude is told never to cross it. The app can't stop it from doing so yet, but work that did can't be kept until you have settled it",
 }
 
 func (app *app) groupColour(group rail.Group) color.Color {
@@ -208,8 +208,22 @@ func (page *railsPage) addSuggested(shown rail.Rail, edge color.Color) {
 // writeRail asks for a rail's words: a new one's, or with an ID those of one
 // that is there.
 func (app *app) writeRail(from rail.Rail, id string) {
+	app.railForm(from, id != "", func(made rail.Rail) {
+		if id != "" {
+			app.changeRails("Change a guard rail", func(set *rail.Set) error { return set.Change(id, made) })
+			return
+		}
+		app.changeRails("Add a guard rail", func(set *rail.Set) error { return set.Add(made) })
+		if app.page != onRails {
+			app.window.Notices.Notify("A guard rail now: it goes along with everything you send")
+		}
+	})
+}
+
+// railForm has a rail written, a new one or one that is there, and gives it on.
+func (app *app) railForm(from rail.Rail, there bool, then func(made rail.Rail)) {
 	title, submit := "A guard rail", "Add it"
-	if id != "" {
+	if there {
 		title, submit = "Change the guard rail", "Use it"
 	}
 	var groups []string
@@ -225,15 +239,7 @@ func (app *app) writeRail(from rail.Rail, id string) {
 			{Name: "places", Label: "Files, folders, commands", Value: asField(from.Places), Hint: "save.go, assets/", Description: "For Hands off only: what is not to be touched, with commas between."},
 		},
 	}, func(values form.Values) {
-		made := rail.Rail{Group: rail.GroupNamed(values["group"]), Text: values["text"], Why: values["why"], Places: listOf(values["places"]), Firm: from.Firm}
-		if id == "" {
-			app.changeRails("Add a guard rail", func(set *rail.Set) error { return set.Add(made) })
-			if app.page != onRails {
-				app.window.Notices.Notify("A guard rail now: it goes along with everything you send")
-			}
-			return
-		}
-		app.changeRails("Change a guard rail", func(set *rail.Set) error { return set.Change(id, made) })
+		then(rail.Rail{Group: rail.GroupNamed(values["group"]), Text: values["text"], Why: values["why"], Places: listOf(values["places"]), Firm: from.Firm})
 	})
 }
 

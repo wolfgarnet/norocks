@@ -20,6 +20,7 @@ func Rails(request agent.Request, rails []rail.Rail) agent.Request {
 		return request
 	}
 	type railTold struct {
+		ID     string   `json:"id"`
 		Says   string   `json:"rail"`
 		Why    string   `json:"why,omitempty"`
 		Places []string `json:"files_folders_or_commands,omitempty"`
@@ -29,7 +30,7 @@ func Rails(request agent.Request, rails []rail.Rail) agent.Request {
 	names := map[rail.Group]string{rail.Is: "what_this_is", rail.Isnt: "what_it_is_not", rail.Always: "always", rail.HandsOff: "hands_off"}
 	for _, each := range rails {
 		name := names[each.Group]
-		told[name] = append(told[name], railTold{Says: each.Text, Why: each.Why, Places: each.Places, Firm: firmly[each.Firm]})
+		told[name] = append(told[name], railTold{ID: each.ID, Says: each.Text, Why: each.Why, Places: each.Places, Firm: firmly[each.Firm]})
 	}
 	data, err := json.MarshalIndent(told, "", " ")
 	if err != nil {
@@ -43,8 +44,40 @@ These are the guard rails of the whole project. The product manager set them, an
 - "never cross it": don't, and don't propose it. Do what can be done without, and say what is left out because of it.
 - They are the product manager's to change. You may say that one stands in the way, and never act as if it were changed.
 - Don't bring them up when nothing crosses them.
+- A part with "guard_rail_crossed" is what the product manager was asked about one. Where they allowed it, this work may cross that rail in that way, and no more. Where the rail stays, do without crossing it.
 `
+	if strings.Contains(request.Schema, crossesSchema) {
+		request.Prompt += crossRules
+	}
 	return request
+}
+
+// crossesSchema is a property of the parts that can cross a guard rail: those of
+// plans, and of what is found in work.
+const crossesSchema = `"crosses": {"type": "array", "description": "Only when there are guard rails", "items": {"type": "object", "additionalProperties": false, "required": ["rail", "why"], "properties": {
+      "rail": {"type": "string", "description": "The id of the guard rail"},
+      "why": {"type": "string", "description": "One short sentence"}}}},
+    `
+
+const crossRules = `- Compare what you reply with each of the guard rails before you reply. When a part crosses one, or may, name it in that part's "crosses", with the reason it is wanted or needed in "why". That is how the product manager is asked: they keep the rail, allow it or change it. So ask no question of your own about it.
+- In a plan that is for the steps, and only where it can't be done well without. In a check of work, reply with a part for each guard rail that the work crosses or may cross, saying in "body" what in the work does. That the app itself compares the files changed with the rails is no reason to leave one out.
+- Leave "crosses" out of every other part.
+`
+
+// givenCrossing is a guard rail crossed, as the agent writes it.
+type givenCrossing struct {
+	Rail string `json:"rail"`
+	Why  string `json:"why"`
+}
+
+func readCrosses(given []givenCrossing) []part.Crossing {
+	var made []part.Crossing
+	for _, each := range given {
+		if each.Rail = strings.TrimSpace(each.Rail); each.Rail != "" {
+			made = append(made, part.Crossing{Rail: each.Rail, Why: strings.TrimSpace(each.Why)})
+		}
+	}
+	return made
 }
 
 // Aim adds what the user says a session is about, where that isn't in its plan as

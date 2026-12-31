@@ -4,6 +4,7 @@ import (
 	"fmt"
 	stdimage "image"
 	"image/color"
+	"slices"
 	"strings"
 
 	"github.com/ebitenui/ebitenui/image"
@@ -99,7 +100,11 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 			made.container.AddChild(app.wrapped(app.kit, value, colour, &page.inside))
 		}
 	}
-	say(shown.Title, ink)
+	if shown.Rail != nil && shown.Decided() {
+		say(shown.Crossed(), ink)
+	} else {
+		say(shown.Title, ink)
+	}
 	if !settled && shown.Proposal == nil {
 		say(shown.Body, theme.Text)
 		if shown.Why != "" {
@@ -111,6 +116,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 		app.addFigure(made.container, shown.Figure, part.Options(shown.Kind, shown.Version()), &page.inside)
 		app.addCode(made.container, shown.Scope, shown.Title, shown.Code, &page.inside)
 	}
+	app.addCrosses(made.container, shown, &page.inside)
 	_, reviewed := part.Reviewed(shown.Scope)
 	if reviewed && !settled && shown.Source != "" {
 		say(shown.Source+".", theme.Dim)
@@ -119,7 +125,7 @@ func (page *specifyPage) makeCard(shown *part.Part) *card {
 		say(shown.Body, theme.Text) // what will be built is read again
 		app.addCode(made.container, shown.Scope, shown.Title, shown.Code, &page.inside)
 	}
-	if shown.Outcome != "" && shown.Outcome != shown.Title {
+	if shown.Outcome != "" && shown.Outcome != shown.Title && shown.Rail == nil {
 		say(outcomeLead(shown)+shown.Outcome, kind)
 	}
 	if count := len(shown.Earlier); count > 0 && !settled && shown.Proposal == nil {
@@ -323,9 +329,19 @@ var otherCommands = []command{
 	{part.Ask, "Prompt…", "Your own question or instruction, about this part only", ebiten.KeyP, "p"},
 }
 
+// railCommands are the ways to settle a guard rail that is crossed.
+var railCommands = []command{
+	{part.Drop, "Keep the rail", "It isn't to be crossed: Claude finds another way, or leaves it out", ebiten.KeyEnter, "Enter"},
+	{part.Accept, "Allow it once", "For this piece of work alone. It is in the decision log", ebiten.KeyA, "a"},
+	{part.ChangeRail, "Change the rail…", "From now on it says something else", ebiten.KeyC, "c"},
+}
+
 // commandsOf are the actions that apply to a part now, the main one first.
 func commandsOf(shown *part.Part) []command {
 	var commands []command
+	if shown.Allows(part.ChangeRail) {
+		return append(slices.Clone(railCommands), otherCommands[len(otherCommands)-1]) // and to ask about it
+	}
 	if first, ok := mainCommand(shown); ok {
 		commands = append(commands, first)
 	}

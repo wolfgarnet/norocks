@@ -57,3 +57,35 @@ func TestRailsOnDisk(t *testing.T) {
 	require.NoError(t, set.Remove("rail-1"))
 	assert.Len(t, before.Rails, 1)
 }
+
+func TestWhichFilesARailIsAbout(t *testing.T) {
+	files := []string{"save.go", "store/save.go", "store/disk/write.go", "assets/logo.png", "docs/a.md", "saved.go"}
+	for place, want := range map[string][]string{
+		"save.go":       {"save.go", "store/save.go"},
+		"./save.go":     {"save.go", "store/save.go"},
+		"/save.go":      {"save.go"},
+		"store/":        {"store/save.go", "store/disk/write.go"},
+		"store/disk/**": {"store/disk/write.go"},
+		`store\save.go`: {"store/save.go"},
+		"*.png":         {"assets/logo.png"},
+		"docs/*.md":     {"docs/a.md"},
+		".":             files,
+		"npm install":   nil,
+		"[":             nil,
+	} {
+		assert.Equal(t, want, Rail{Places: []string{place}}.Touched(files), place)
+	}
+	assert.Empty(t, Rail{}.Touched(files))
+}
+
+func TestFindingARail(t *testing.T) {
+	var set Set
+	require.NoError(t, set.Add(Rail{Text: "Quiet"}))
+	for _, said := range []string{"rail-1", " quiet."} {
+		found, there := set.Find(said)
+		assert.True(t, there, said)
+		assert.Equal(t, "rail-1", found.ID)
+	}
+	_, there := set.Find("Loud")
+	assert.False(t, there)
+}

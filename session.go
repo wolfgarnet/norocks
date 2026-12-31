@@ -674,6 +674,9 @@ func (page *sessionPage) makeDecision(answer *question.Answer, stands stage) str
 	case shown.Kind == part.Decision:
 		lead, hint, yes = "Claude suggests", "Or say what you want instead", "Yes, do that"
 	}
+	if shown.Rail != nil {
+		lead = "This crosses a guard rail"
+	}
 	if stands == reviewing {
 		left, before = len(app.toSettle(part.Review(answer.Job()))), 0
 	}
@@ -683,7 +686,11 @@ func (page *sessionPage) makeDecision(answer *question.Answer, stands stage) str
 	if stands == deciding && before == 0 {
 		page.addNotes(answer.Job())
 	}
-	page.makeAsking(posed{shown: shown, lead: lead, hint: hint, yes: yes, review: stands == reviewing})
+	asks := posed{shown: shown, lead: lead, hint: hint, yes: yes, review: stands == reviewing}
+	if shown.Rail != nil {
+		asks.hint, asks.offers = "Or keep the rail, and say what to do instead", page.railOffers(shown)
+	}
+	page.makeAsking(asks)
 	return shown.ID
 }
 
@@ -695,6 +702,8 @@ type posed struct {
 	hint   string
 	yes    string
 	review bool
+	// offers are what to press in place of yes and the choices; nil for those.
+	offers []widget.PreferredSizeLocateableWidget
 	// beside is one more thing to press; nil for none.
 	beside widget.PreferredSizeLocateableWidget
 }
@@ -723,6 +732,9 @@ func (page *sessionPage) makeAsking(asks posed) {
 	if shown.Why != "" {
 		page.say(shown.Why, theme.Text)
 	}
+	if shown.Rail != nil && shown.Source != "" {
+		page.say(shown.Source+".", theme.Dim)
+	}
 	if shown.Affects != "" && asks.review {
 		page.say(shown.Affects, theme.Dim)
 	}
@@ -740,8 +752,8 @@ func (page *sessionPage) makeAsking(asks posed) {
 	if failure, ok := app.failures[shown.ID]; ok {
 		page.say("No reply: "+failure.reason, theme.Risk)
 	}
-	var choices []widget.PreferredSizeLocateableWidget
-	if asks.yes != "" {
+	choices := asks.offers
+	if asks.yes != "" && choices == nil {
 		choices = append(choices, page.main(asks.yes, "", func() { page.settle("Accept", func() error { return app.board.Accept(shown.ID) }) }))
 	}
 	if shown.Allows(part.Choose) {
@@ -1236,6 +1248,9 @@ func (page *sessionPage) submit() {
 
 // inWords settles a card with what the user wrote.
 func (app *app) inWords(shown *part.Part, text string) error {
+	if shown.Rail != nil {
+		return app.board.KeepRail(shown.ID, text)
+	}
 	if shown.Proposal != nil {
 		// Neither the change nor what there was, but this.
 		if err := app.board.Refuse(shown.ID); err != nil {
@@ -1271,7 +1286,7 @@ func (page *sessionPage) cardItems(shown *part.Part) []menu.Item {
 			app.refresh()
 		})
 	}
-	if shown.Allows(part.Drop) {
+	if shown.Allows(part.Drop) && shown.Rail == nil {
 		add("Leave it out", func() { page.settle("Drop", func() error { return app.board.Drop(shown.ID) }) })
 	}
 	return items

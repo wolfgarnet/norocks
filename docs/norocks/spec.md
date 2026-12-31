@@ -311,7 +311,7 @@ can work on.
 - [x] **Phase 24: Your skills in answers too.** A setting, off from the start.
 - [x] **Phase 25: Guard rails, said.** Built before phase 22. What the project
   is, isn't, always does and leaves alone, and what a session is about.
-- [ ] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
+- [x] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
 - [ ] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
 - [x] **Phase 28: Code in the explanation.** Snippets of the code there is, and examples of
   what would be, beside the words. Built before 26, as 29 and 31 were; 30 and 32 are proposed below.
@@ -1287,6 +1287,29 @@ The rails are in `rail/`, the page in `rails.go`, a session's line in `aim.go`.
   it is the agent's reading, and says so.
 - Work that touched what is "Never" can't be kept until the user has settled it.
 
+#### Phase 26, as built
+In `crossing.go`, `part/crossing.go` and `rail/` (`Rail.Touched`).
+- **What crosses a rail is a card of its own** (`Part.Rail`), settled in place of accepted: Keep the
+  rail, Allow it once, or Change the rail. Written words keep the rail, and say what to do instead.
+  A step names the rails it crosses (`Part.Crosses`), and says so in the plan.
+- **How firm the rail is counts.** "Ask me" and "Never" are asked about. "Remind" is told of, on the
+  step and as a note in the review, and asks nothing.
+- **Kept in a plan,** it goes back for a plan that does without. **Kept in a review,** the work is
+  sent back. What still crosses it after that is asked about again.
+- **Allowed is for that piece of work.** In its review it is then only told of.
+- **Files and folders:** a name without a slash is one of that name anywhere, one with a slash a path
+  from the application's folder, and `*` any letters. The review says that the app found it, or that
+  it is Claude's reading and may be wrong.
+- **Accepting, committing and merging look at the files again,** checked or not, for "Ask me" as for "Never".
+  So another file touched after the review is asked about too.
+- **Not seen:** files git ignores, and those outside the application's folder. A command named in a
+  rail is only told by the agent's reading.
+- **Only plans and work** are compared. In the spec and the list of iterations a rail in the way is a
+  question, as in phase 25.
+- What the user says yes to while the work goes on doesn't count as allowed: the review asks once more.
+- The project's file is version 28.
+- Not tried with the real Claude Code: whether it names the rails it crosses is for the user to judge.
+
 #### Phase 27: stopped
 - **Ask me** and **Never** for files, folders and commands are given to Claude Code as
   its own rules for permissions, for that run alone. The user's settings aren't changed.
@@ -1505,3 +1528,4 @@ its notifications whenever wanted.
 - 2026-12-30: phase 28 built: code beside what is said, from the file, suggested or an example.
 - 2026-12-30: phase 29 built: what the review finds is explained under the lines that changed.
 - 2026-12-31: phase 31 built: what changed can be read after the copy is removed.
+- 2026-12-31: phase 26 built: plans and work are compared with the guard rails, and the user settles what crosses one.

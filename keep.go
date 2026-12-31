@@ -287,12 +287,20 @@ func (page *keepPage) free(made *build.Build) bool {
 		problem = "The work is being checked: wait for it"
 	case made.Tree == "" && app.inPlace(made.Iteration):
 		problem = workingInPlace
-	case !app.approved(made):
-		problem = "Accept the work first, in its review"
 	default:
-		return true
+		// The files are looked at first: what was asked of them may be past.
+		app.examine(made.Iteration)
+		switch {
+		case !app.railsSettled(made):
+			problem = railsWait
+		case !app.approved(made):
+			problem = "Accept the work first, in its review"
+		default:
+			return true
+		}
 	}
 	app.window.Notices.Notify(problem)
+	app.refresh()
 	return false
 }
 

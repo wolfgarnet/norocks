@@ -37,6 +37,16 @@ func (board *Board) Log() []Entry {
 	for _, part := range board.Parts {
 		entry := Entry{ID: part.ID, Decided: part.Outcome, About: part.Title, Why: part.Why, Source: part.Source, When: part.When, Scope: part.Scope}
 		switch {
+		case part.Rail != nil && part.Kind == Decision && part.Decided():
+			entry.Decided, entry.About = part.Crossed(), ""
+			switch {
+			case part.State == Dropped:
+				entry.By = "You kept it"
+			case part.Rail.Now != "":
+				entry.By = "You changed it"
+			default:
+				entry.By = "You allowed it"
+			}
 		case part.Kind == Decision && part.State == Accepted:
 			entry.By = "The agent proposed it, you accepted it"
 			if part.Outcome != part.Title {

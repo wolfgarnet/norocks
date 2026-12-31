@@ -81,6 +81,7 @@ func (page *sessionPage) tellSteps(scope string) {
 		if each.Body != "" {
 			page.say(each.Body, page.app.palette.Text)
 		}
+		page.app.addCrosses(page.content, each, &page.inside)
 		page.app.addCode(page.content, each.Scope, each.Title, each.Code, &page.inside)
 	}
 }

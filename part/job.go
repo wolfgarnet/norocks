@@ -107,7 +107,7 @@ func (board *Board) ForSpec(id string) []*Part {
 	}
 	var found []*Part
 	for _, each := range board.Parts {
-		if each.Scope != id && each.Scope != Review(id) || taken[each.ID] || each.Proposal != nil {
+		if each.Scope != id && each.Scope != Review(id) || taken[each.ID] || each.Proposal != nil || each.Rail != nil {
 			continue
 		}
 		if each.State == Answered || each.State == Accepted && (each.Kind == Decision || each.Kind == Step) {
@@ -149,9 +149,12 @@ func (board *Board) Rethink(id string) error {
 		return ErrNotAllowed
 	}
 	scope := found.Scope
+	follows := found.Rail == nil || found.State != Accepted // a crossing allowed changed no step
 	if err := board.Reopen(id); err != nil {
 		return err
 	}
-	board.Remove(func(each *Part) bool { return each.Scope == scope && each.Kind == Step })
+	if follows {
+		board.Remove(func(each *Part) bool { return each.Scope == scope && each.Kind == Step })
+	}
 	return nil
 }

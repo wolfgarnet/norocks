@@ -153,6 +153,8 @@ func SendBack(parts []*part.Part) string {
 	for _, each := range parts {
 		out.WriteString("\n- " + strings.TrimRight(each.Title, ".") + ": ")
 		switch {
+		case each.Rail != nil && each.State == part.Dropped:
+			out.WriteString("the rail stays. Change the work so that it doesn't cross it, and give what it touched back as it was. " + each.Outcome)
 		case each.State == part.Objected:
 			out.WriteString("no. " + each.Outcome)
 		case each.State == part.Dropped:

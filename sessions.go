@@ -363,6 +363,7 @@ func (app *app) takeResponse(answer *question.Answer, made prompt.Response) {
 	}
 	before := app.idsIn(job)
 	app.board.Replan(job, made.Work)
+	app.askCrossings(job)
 	app.board.Understood(job, made.Meaning)
 	app.board.AimAt(job, made.Aim)
 	turn.Work, answer.Large = true, made.Large
@@ -418,6 +419,8 @@ func (app *app) tellDecided(answer *question.Answer) {
 // decided says in a line how a question or a decision was settled.
 func decided(shown *part.Part) string {
 	switch {
+	case shown.Rail != nil:
+		return shown.Crossed()
 	case shown.State == part.Dropped:
 		return "Left out: " + shown.Title
 	case shown.AsProposed() || shown.Outcome == "":

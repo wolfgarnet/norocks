@@ -51,6 +51,7 @@ func schemaOf(schema string, scope string) string {
 	if _, reviewed := part.Reviewed(scope); reviewed {
 		// What is found is in the work as it is: nothing is suggested.
 		schema = strings.ReplaceAll(schema, spotSchema, workSpotSchema)
+		schema = strings.Replace(schema, `"kind": {`, crossesSchema+`"kind": {`, 1)
 		return strings.ReplaceAll(schema, `"question", "decision", "requirement", "risk", "note"`, `"decision", "risk", "note"`)
 	}
 	kind := `"step"`
@@ -62,7 +63,7 @@ func schemaOf(schema string, scope string) string {
 	}
 	schema = strings.ReplaceAll(schema, `"requirement"`, kind)
 	if scope != part.Listed {
-		schema = strings.Replace(schema, `"kind": {`, stepProperties+`"kind": {`, 1)
+		schema = strings.Replace(schema, `"kind": {`, stepProperties+crossesSchema+`"kind": {`, 1)
 		schema = strings.Replace(schema, meaningProperty, aimProperties, 1)
 	}
 	return schema
