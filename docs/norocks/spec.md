@@ -322,7 +322,7 @@ can work on.
 - [x] **Phase 33: Copy, select, discard.** Asked for on 2026-12-31.
 - [x] **Phase 34: An idea, explored.** Below. 35 to 37 are proposed there. Before phase 22 B and C.
 - [x] **Phase 35: What it becomes.** A spec, a piece of work or a document.
-- [ ] **Phase 36: Paths.** An idea that branches and joins, and its map.
+- [x] **Phase 36: Paths.** An idea that branches and joins, and its map.
 - [ ] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
@@ -1557,6 +1557,25 @@ In `outcome.go`, `question/outcome.go` and `prompt/paper.go`.
 - **The map** shows the paths from left to right, where they part and meet, and what each came to in a few
   words. The app draws it from what there is, so it is always right. Pressing a path goes there.
 
+#### Phase 36, as built
+In `paths.go`, `map.go` and `question/path.go`.
+- **A path** keeps where it left off (`question.Path`), and each round says which it is on. So what was agreed on before the
+  fork counts on both sides, and what comes after only where it was said. A mark changed on something
+  from before the fork changes it on all the paths that share it.
+- **"Explore apart"** is on every way on. On a fork it is "Explore each apart": the first path is begun at once, and
+  the others when the user goes there and presses for it, so nothing is asked that nobody reads.
+- **The path on show** is named at the top, with a menu for the rest, and the paths are over the idea so far at the right.
+- **Comparing** shows what came of each by itself, side by side. It is drawn from what there is, not asked for. "Go on with"
+  one lets the others rest, and answers the fork they are from. It can be undone.
+- **Which rule each other out:** those from the same fork are offered to be compared. Others can be, from the menu.
+- **Joining** is a path of its own, from both. Claude is told which side each thing is from, and to ask about
+  what disagrees first, one thing at a time. That is its to keep to.
+- **The map** is laid out from the paths, and is a list where there is too little room. A path pressed is shown.
+- **One round at a time** in an idea: while Claude is at one path, another can't be shown.
+- **What is made of an idea** is made of the path on show, and the form says which.
+- "Read all of it" has every path. The project's file is version 33.
+- Not tried with the real Claude.
+
 #### Phase 37: seen another way
 Of the whole idea, a path or a card, when asked for:
 - **In short:** a summary in a few lines, or a page for someone who hasn't seen it. It says when the idea
@@ -1686,3 +1705,4 @@ its notifications whenever wanted.
 - 2026-12-31: exploring an idea proposed, as phases 34 to 37, before phase 22 B and C.
 - 2026-12-31: phase 34 built: an idea, explored in rounds.
 - 2026-12-31: phase 35 built: what an idea becomes.
+- 2026-12-31: phase 36 built: an idea that branches and joins, and its map.

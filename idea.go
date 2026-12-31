@@ -60,6 +60,9 @@ func (app *app) explore(answer *question.Answer, text string) {
 		return
 	}
 	said := answer.News()
+	if path := answer.Path(answer.At); path != nil && answer.LastOn(path.ID) < 0 {
+		text = path.Begins + "\n" + text
+	}
 	if text = strings.TrimSpace(text); text != "" {
 		if len(said) > 0 {
 			said = append(said, "")
@@ -170,9 +173,9 @@ func (app *app) putDown(answer *question.Answer, title string, body string) {
 	if title = strings.TrimSpace(title); title == "" {
 		return
 	}
-	at := len(answer.Turns) - 1
-	for at >= 0 && len(answer.Turns[at].Sections) == 0 {
-		at--
+	at := answer.LastOn(answer.At)
+	if at >= 0 && len(answer.Turns[at].Sections) == 0 {
+		at = -1
 	}
 	if at < 0 {
 		app.window.Notices.Notify("Wait for the first ways on, or stop Claude")
@@ -230,9 +233,8 @@ func (app *app) standLook(way *question.Way) (glyph, color.Color) {
 }
 
 // makeWays is where an idea has come to: what it is taken to be, and the ways on.
-func (page *sessionPage) makeWays(answer *question.Answer) {
+func (page *sessionPage) makeWays(answer *question.Answer, turn int) {
 	app := page.app
-	turn := len(answer.Turns) - 1
 	page.lead("What I take it to be", false)
 	if gist := answer.Turns[turn].Gist; gist != "" {
 		page.content.AddChild(app.markdown(gist, &page.inside)...)
@@ -290,6 +292,9 @@ func (page *sessionPage) addWay(onto *widget.Container, inside *slot, answer *qu
 			label = "Take it up ▼"
 		}
 		pills = append(pills, app.smallMenu(label, "Agree to it, maybe, no, or go deeper", func() []menu.Item { return app.wayItems(answer, path) }))
+	}
+	if parted := app.partedItems(answer, path); len(parted) > 0 {
+		pills = append(pills, app.smallMenu("Explored apart ▼", "The paths it has", func() []menu.Item { return parted }))
 	}
 	ink := color.Color(theme.Strong)
 	if way.Stand == question.RuledOut {
@@ -349,7 +354,19 @@ func (page *sessionPage) addMarks(box *widget.Container, inside *slot, answer *q
 		button("Maybe", "Kept in mind, and not agreed on", way.Stand == question.Maybe, func() { app.stand(answer, path, question.Maybe) }),
 		button("No", "It isn't suggested again", way.Stand == question.RuledOut, func() { app.stand(answer, path, question.RuledOut) }),
 	)
+	if len(app.partedItems(answer, path)) == 0 {
+		marks = append(marks, app.kit.FlatButton(apartLabel(way), apartSays, func() { app.partWay(answer, path) }))
+	}
 	box.AddChild(app.flow(inside, marks...))
+}
+
+const apartSays = "A path of its own, with ways on and an idea so far of its own. This one stays as it is"
+
+func apartLabel(way *question.Way) string {
+	if way.Kind == question.Fork && len(way.Choices) > 1 {
+		return "Explore each apart"
+	}
+	return "Explore apart"
 }
 
 // wayItems are what can be made of a way on, wherever it is told of.
@@ -373,6 +390,11 @@ func (app *app) wayItems(answer *question.Answer, path []int) []menu.Item {
 	add("Go deeper", way.Deeper, func() { app.deepen(answer, path) })
 	add("Maybe", way.Stand == question.Maybe, func() { app.stand(answer, path, question.Maybe) })
 	add("No", way.Stand == question.RuledOut, func() { app.stand(answer, path, question.RuledOut) })
+	if parted := app.partedItems(answer, path); len(parted) > 0 {
+		items = append(items, parted...)
+	} else {
+		add(apartLabel(way), false, func() { app.partWay(answer, path) })
+	}
 	add("Say it your way…", false, func() { app.changeWay(answer, path) })
 	return append(items, menu.Separator)
 }
@@ -422,6 +444,13 @@ func (app *app) readIdea(answer *question.Answer) {
 // addIdea is the idea so far, the latest of each kind first.
 func (list *besideList) addIdea(answer *question.Answer) {
 	app := list.app
+	if len(answer.Paths) > 0 {
+		for _, id := range answer.PathIDs() {
+			says := strings.TrimRight(answer.PathName(id)+" · "+inWordsShort(answer, id), " ·")
+			list.addMarked(nil, app.icon(markWaiting, app.palette.Iteration), says, "Goes to this path", id == answer.At, func() { app.goPath(answer, id) })
+		}
+		list.content.AddChild(app.flow(&list.inside, app.kit.FlatButton("The map", "All the paths, and what each came to", func() { app.showMap(answer) })))
+	}
 	for _, each := range soFarLists(answer) {
 		if len(each.ways) == 0 {
 			if each.name == "Agreed" {

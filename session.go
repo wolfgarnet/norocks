@@ -278,6 +278,7 @@ func (page *sessionPage) rebuild() {
 		app.menuButton("More ▼", "Everything else that can be done here", func() []menu.Item { return page.items(answer) })))
 
 	page.addAim(answer)
+	page.addPath(answer)
 	if page.looksBack {
 		page.news.begin(answer.ID + "/plan")
 		name := page.newScreen(func() string { return page.lookBack(answer.Job()) })
@@ -298,9 +299,15 @@ func (page *sessionPage) rebuild() {
 		page.news.saw(said{turn: index}.name())
 		page.newScreen(func() string { page.makeAnswer(answer); return fmt.Sprintf("answer/%d", index) })
 	case exploringIt:
-		page.addYou(answer.Last().Asked, answer.Last().When)
-		page.news.saw(said{turn: len(answer.Turns) - 1}.name())
-		page.newScreen(func() string { page.makeWays(answer); return fmt.Sprintf("ways/%d", len(answer.Turns)) })
+		index := answer.LastOn(answer.At)
+		about = fmt.Sprintf("path/%d/%d", answer.At, index)
+		if index < 0 {
+			page.newScreen(func() string { page.beginPath(answer); return about })
+			break
+		}
+		page.addYou(answer.Turns[index].Asked, answer.Turns[index].When)
+		page.news.saw(said{turn: index}.name())
+		page.newScreen(func() string { page.makeWays(answer, index); return about })
 	case dividing:
 		page.addYou(answer.Last().Asked, answer.Last().When)
 		page.newScreen(func() string { page.makeDividing(answer); return fmt.Sprintf("dividing/%d", len(answer.Turns)) })
@@ -1395,6 +1402,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	}
 	if answer.Idea {
 		items = append(items, app.ideaItems(answer)...)
+		if len(answer.Paths) > 0 {
+			items = append(items, menu.Item{Name: "Paths", Items: app.pathItems(answer)})
+		}
 		items = append(items, menu.Item{Name: "Make something of it", Items: app.makeItems(answer)})
 		if came := app.cameItems(answer); len(came) > 0 {
 			items = append(items, menu.Item{Name: "What came of it", Items: came})

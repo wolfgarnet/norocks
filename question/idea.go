@@ -104,9 +104,12 @@ type SoFar struct {
 	Passed []Placed
 }
 
-func (answer *Answer) ways() []Placed {
+// ways are those on the path the user is on, with what it shares with others.
+func (answer *Answer) ways() []Placed { return answer.waysIn(answer.Line(answer.At)) }
+
+func (answer *Answer) waysIn(turns []int) []Placed {
 	var made []Placed
-	for turn := range answer.Turns {
+	for _, turn := range turns {
 		for place := range answer.Turns[turn].Sections {
 			if section := &answer.Turns[turn].Sections[place]; section.Way != nil {
 				made = append(made, Placed{Path: []int{turn, place}, Section: section})
@@ -116,10 +119,12 @@ func (answer *Answer) ways() []Placed {
 	return made
 }
 
-// SoFar sorts the ways on by what the user makes of them.
-func (answer *Answer) SoFar() SoFar {
+// SoFar sorts the ways on of the path the user is on by what the user makes of them.
+func (answer *Answer) SoFar() SoFar { return sorted(answer.ways()) }
+
+func sorted(ways []Placed) SoFar {
 	var made SoFar
-	for _, each := range answer.ways() {
+	for _, each := range ways {
 		way := each.Section.Way
 		onto := &made.Passed
 		switch {
@@ -170,9 +175,9 @@ func (answer *Answer) Tell() {
 
 // Gist is what the agent last took the idea to be; "" for nothing yet.
 func (answer *Answer) Gist() string {
-	for _, turn := range slices.Backward(answer.Turns) {
-		if turn.Gist != "" {
-			return turn.Gist
+	for _, index := range slices.Backward(answer.Line(answer.At)) {
+		if gist := answer.Turns[index].Gist; gist != "" {
+			return gist
 		}
 	}
 	return ""
@@ -196,10 +201,30 @@ func sameTitle(first string, second string) bool {
 func (answer *Answer) ideaMarkdown() string {
 	var out strings.Builder
 	out.WriteString("# " + answer.Title + "\n\nAn idea that is being explored. It began with: " + answer.Turns[0].Asked + "\n")
-	if gist := answer.Gist(); gist != "" {
-		out.WriteString("\n" + gist + "\n")
+	for _, id := range answer.PathIDs() {
+		level := "##"
+		if path := answer.Path(id); path != nil {
+			level = "###"
+			out.WriteString("\n## A path of it: " + path.Name + "\n")
+			var from []string
+			for _, each := range path.From {
+				from = append(from, answer.PathName(each.Path))
+			}
+			out.WriteString("\nFrom " + strings.Join(from, " and ") + ".")
+			if path.Rests {
+				out.WriteString(" It rests: the user left it for now.")
+			}
+			out.WriteString("\n")
+		}
+		if gist := answer.GistOn(id); gist != "" {
+			out.WriteString("\n" + gist + "\n")
+		}
+		answer.Came(id).write(&out, level)
 	}
-	so := answer.SoFar()
+	return out.String()
+}
+
+func (so SoFar) write(out *strings.Builder, level string) {
 	for _, each := range []struct {
 		name string
 		ways []Placed
@@ -208,7 +233,7 @@ func (answer *Answer) ideaMarkdown() string {
 		if len(each.ways) == 0 {
 			continue
 		}
-		out.WriteString("\n## " + each.name + "\n\n")
+		out.WriteString("\n" + level + " " + each.name + "\n\n")
 		for _, one := range each.ways {
 			out.WriteString("- " + one.Section.Says() + "\n")
 			if body := flat(one.Section.Body); each.body && body != "" {
@@ -219,5 +244,4 @@ func (answer *Answer) ideaMarkdown() string {
 			}
 		}
 	}
-	return out.String()
 }

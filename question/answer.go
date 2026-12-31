@@ -78,7 +78,9 @@ type Turn struct {
 	Cards []string `json:"cards,omitempty"`
 	Plan  string   `json:"plan,omitempty"`
 	// Gist is what the agent took the idea to be, for a turn of one.
-	Gist string    `json:"gist,omitempty"`
+	Gist string `json:"gist,omitempty"`
+	// Path is the path of an idea it is on.
+	Path int       `json:"path,omitempty"`
 	When time.Time `json:"when,omitzero"`
 	// Did is what the agent looked at for it, in order.
 	Did []material.Look `json:"did,omitempty"`
@@ -123,6 +125,10 @@ type Answer struct {
 	Free bool `json:"free,omitempty"`
 	// Idea says it is an idea that is explored: what comes back are ways on.
 	Idea bool `json:"idea,omitempty"`
+	// Paths are the directions and sides of an idea that are explored apart, and At
+	// the one the user is on.
+	Paths []*Path `json:"paths,omitempty"`
+	At    int     `json:"at,omitempty"`
 	// ToSpec is when an idea was last taken into the spec, and Paper says it is a
 	// document; nil for no document.
 	ToSpec time.Time `json:"to_spec,omitzero"`

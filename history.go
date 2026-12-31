@@ -76,7 +76,7 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 	for planned > 0 && answer.Turns[planned].Led != "" {
 		planned-- // that is told elsewhere
 	}
-	for index := range turns {
+	for _, index := range app.toldTurns(answer, stands, turns) {
 		turn := &answer.Turns[index]
 		if !turn.When.IsZero() {
 			logUntil(turn.When)
@@ -109,6 +109,23 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 	}
 	logUntil(time.Time{})
 	return made
+}
+
+// toldTurns are the turns that are told of, of the first so many: all, or of an
+// idea those of the path on show, but for the one its screen has.
+func (app *app) toldTurns(answer *question.Answer, stands stage, turns int) []int {
+	if !answer.Idea {
+		made := make([]int, turns)
+		for index := range made {
+			made[index] = index
+		}
+		return made
+	}
+	last := len(answer.Turns) - 1
+	if stands == exploringIt {
+		last = answer.LastOn(answer.At)
+	}
+	return slices.DeleteFunc(answer.Line(answer.At), func(index int) bool { return index == last })
 }
 
 // adrift are a session's questions and choices that no turn is known to have

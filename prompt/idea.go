@@ -34,6 +34,8 @@ How to choose:
 - "Go deeper" means they want more of that one: give at least two ways on that take that very thing further.
 - "Surprise me" means ways on that are further off than they would think of themselves, though still of use.
 - "What is missing?" means: look for holes in what is agreed on. What would someone who is to make it have to ask? What contradicts something else, and what is taken for granted? Give the most important as questions and weak spots, and where there is an obvious answer as a shape. When little is missing, give few, and say in "idea" that it holds together.
+- An idea can have paths: directions or sides that are explored apart. Stay on the one in "path_they_are_on", and take "idea" and the ways on to be about that path. What is in "other_paths" is explored there: don't go into it here, and don't take what is agreed there as agreed here.
+- When "it_brings_together" names two paths, find what they come to as one. "idea" says that. Where what is agreed on in one can't hold together with what is agreed on in the other, ask that first, and alone: reply with one single way on, a question that names both sides and has them among its "choices". Take the one that matters most, and the next one the next time. Once nothing disagrees, give ways on of the kinds join, shape and weak_spot.
 - When they write in their own words, take it up first. When what they write settles something, give it as a shape in their words, for them to agree to.
 - Never bring back what is ruled out, in other words either. Don't repeat what is agreed on, what is maybe or what is open. What they passed over may come back only in a clearly better form.
 - When a way on goes against something agreed on or a guard rail, say which in "against", in one short sentence. Otherwise leave it out. Guard rails don't stop an idea: this is how you bring one up.
@@ -71,9 +73,41 @@ const mostWays = 6
 // ErrNoWays is a reply about an idea with nothing new in it.
 var ErrNoWays = errors.New("the reply had no new ways on in it")
 
+// pathTold is a path of the idea other than the one they are on.
+type pathTold struct {
+	Name   string    `json:"name"`
+	Gist   string    `json:"what_it_is,omitempty"`
+	Agreed []wayTold `json:"agreed_there,omitempty"`
+	Rests  bool      `json:"left_for_now,omitempty"`
+}
+
+// pathsTold is the path they are on, those it brings together, and the others.
+func pathsTold(answer *question.Answer) (string, []string, []pathTold) {
+	if len(answer.Paths) == 0 {
+		return "", nil, nil
+	}
+	here, joins := "the idea as a whole", []string(nil)
+	if path := answer.Path(answer.At); path != nil {
+		here = path.Name
+		if len(path.From) > 1 {
+			for _, each := range path.From {
+				joins = append(joins, answer.PathName(each.Path))
+			}
+		}
+	}
+	var others []pathTold
+	for _, id := range answer.PathIDs()[1:] {
+		if path := answer.Path(id); id != answer.At && !slices.Contains(joins, path.Name) {
+			others = append(others, pathTold{Name: path.Name, Gist: answer.GistOn(id), Agreed: waysTold(answer.Came(id).Agreed, false), Rests: path.Rests})
+		}
+	}
+	return here, joins, others
+}
+
 // wayTold is a way on as the agent is told of it.
 type wayTold struct {
 	Kind      question.WayKind   `json:"kind"`
+	Path      string             `json:"on_the_path,omitempty"`
 	Title     string             `json:"title"`
 	Body      string             `json:"body,omitempty"`
 	Choices   []string           `json:"choices,omitempty"`
@@ -99,24 +133,39 @@ func waysTold(ways []question.Placed, whole bool) []wayTold {
 func Explore(answer *question.Answer, description string, spec string, folder string) agent.Request {
 	so, last := answer.SoFar(), len(answer.Turns)-1
 	var wrote []string
-	for _, each := range answer.Turns[:last] {
-		wrote = append(wrote, each.Asked)
+	for _, index := range answer.Line(answer.At) {
+		if index != last {
+			wrote = append(wrote, answer.Turns[index].Asked)
+		}
+	}
+	here, joins, others := pathsTold(answer)
+	told := func(ways []question.Placed, whole bool) []wayTold {
+		made := waysTold(ways, whole)
+		if len(joins) > 0 {
+			for index, each := range ways {
+				made[index].Path = answer.PathName(answer.Turns[each.Path[0]].Path)
+			}
+		}
+		return made
 	}
 	data, err := json.MarshalIndent(struct {
-		Description string    `json:"application,omitempty"`
-		Spec        string    `json:"spec,omitempty"`
-		Gist        string    `json:"you_took_the_idea_to_be,omitempty"`
-		Agreed      []wayTold `json:"agreed"`
-		Maybe       []wayTold `json:"maybe,omitempty"`
-		Open        []wayTold `json:"open,omitempty"`
-		RuledOut    []wayTold `json:"ruled_out,omitempty"`
-		Passed      []wayTold `json:"passed_over,omitempty"`
-		Wrote       []string  `json:"they_wrote_before,omitempty"`
-		Now         string    `json:"they_write_now"`
+		Description string     `json:"application,omitempty"`
+		Spec        string     `json:"spec,omitempty"`
+		Gist        string     `json:"you_took_the_idea_to_be,omitempty"`
+		Path        string     `json:"path_they_are_on,omitempty"`
+		Joins       []string   `json:"it_brings_together,omitempty"`
+		Agreed      []wayTold  `json:"agreed"`
+		Maybe       []wayTold  `json:"maybe,omitempty"`
+		Open        []wayTold  `json:"open,omitempty"`
+		RuledOut    []wayTold  `json:"ruled_out,omitempty"`
+		Passed      []wayTold  `json:"passed_over,omitempty"`
+		Others      []pathTold `json:"other_paths,omitempty"`
+		Wrote       []string   `json:"they_wrote_before,omitempty"`
+		Now         string     `json:"they_write_now"`
 	}{
-		strings.TrimSpace(description), strings.TrimSpace(spec), answer.Gist(),
-		append([]wayTold{}, waysTold(so.Agreed, true)...), waysTold(so.Maybe, true), waysTold(so.Open, true), waysTold(so.RuledOut, false), waysTold(so.Passed, false),
-		wrote, answer.Turns[last].Asked,
+		strings.TrimSpace(description), strings.TrimSpace(spec), answer.Gist(), here, joins,
+		append([]wayTold{}, told(so.Agreed, true)...), told(so.Maybe, true), told(so.Open, true), told(so.RuledOut, false), told(so.Passed, false),
+		others, wrote, answer.Turns[last].Asked,
 	}, "", " ")
 	if err != nil {
 		// Strings of our own: it can't fail.

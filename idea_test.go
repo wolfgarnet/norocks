@@ -78,7 +78,7 @@ func TestTheIdeaSoFarIsBeside(t *testing.T) {
 	for range scrollTicks + 1 {
 		wide(t, app)
 	}
-	assert.Equal(t, []string{"Show where it came up", "Talk about it…", "✓ Keep", "Go deeper", "Maybe", "No", "Say it your way…"}, named(app.soFarItems(answer, []int{0, 0})))
+	assert.Equal(t, []string{"Show where it came up", "Talk about it…", "✓ Keep", "Go deeper", "Maybe", "No", "Explore apart", "Say it your way…"}, named(app.soFarItems(answer, []int{0, 0})))
 }
 
 func TestWhatIsMadeOfAnIdeaCanBeUndone(t *testing.T) {

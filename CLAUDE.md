@@ -38,6 +38,8 @@ idea.go      an idea that is explored: its ways on, what the user makes of them,
              the idea so far
 outcome.go   what an idea becomes: a spec, a piece of work, a document, which is saved
              where the user says
+paths.go     the paths of an idea: exploring apart, comparing, bringing together
+map.go       the map of them, laid out and drawn
 questions.go questions: asking, follow-ups, the page with every answer
 bubble.go    a message as a bubble, there and in a session
 selecting.go text selected by the mouse, and what copies a message

@@ -109,6 +109,9 @@ func (app *app) makeOf(answer *question.Answer, into outcome) {
 	case app.specBegun():
 		title, submit = "Cards in the spec of it", "Make the cards"
 	}
+	if len(answer.Paths) > 0 {
+		title += ", on the path " + brief(answer.PathName(answer.At), 50)
+	}
 	app.forms.Open(form.Form{Title: title, Submit: submit, Fields: fields}, func(values form.Values) {
 		taken := values.Picked("along")
 		text := answer.Outline(slices.Contains(taken, began), along.of(taken), open.of(values.Picked("open")), left.of(values.Picked("left")))
@@ -173,13 +176,13 @@ func (app *app) tookIdea(id string, reply *prompt.Reply) {
 
 // madeOf is a session that comes of an idea.
 func (app *app) madeOf(answer *question.Answer, text string) *question.Answer {
-	made := question.Ask(app.project.Answers, &question.Template{Title: answer.Title}, text, app.now())
+	made := question.Ask(app.project.Answers, &question.Template{Title: answer.PathName(answer.At)}, text, app.now())
 	made.From, made.Goes = answer.ID, answer.Goes
 	return made
 }
 
 func (app *app) workOf(answer *question.Answer, text string) {
-	made := app.madeOf(answer, "I want this done. It comes from an idea I explored: "+answer.Title+"\n\n"+text)
+	made := app.madeOf(answer, "I want this done. It comes from an idea I explored: "+answer.PathName(answer.At)+"\n\n"+text)
 	made.Free = true
 	app.ask(made)
 }

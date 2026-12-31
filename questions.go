@@ -358,7 +358,7 @@ func (app *app) followUp(answer *question.Answer, asked string) {
 	if app.answering[answer.ID] != nil || answer.Waiting() {
 		return
 	}
-	answer.Turns = append(answer.Turns, question.Turn{Asked: strings.TrimSpace(asked), When: app.now()})
+	answer.Turns = append(answer.Turns, question.Turn{Asked: strings.TrimSpace(asked), When: app.now(), Path: answer.At})
 	app.askOrKeep(answer)
 }
 

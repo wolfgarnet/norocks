@@ -32,6 +32,15 @@ type read struct {
 	// next is a button besides Close; none when it has no label.
 	next    string
 	nextRun func()
+	// offers are more buttons, and fill puts something in place of the text.
+	offers []readOffer
+	fill   func(onto *widget.Container, inside *slot)
+}
+
+// readOffer is a button of something to read: it closes it.
+type readOffer struct {
+	label string
+	run   func()
 }
 
 // line is one of a list to read: when it was, what it says, and more of it.
@@ -137,7 +146,9 @@ func (reader *reader) make() {
 	reader.body = body
 	inside := &slot{width: reader.width.width - int(12*factor)}
 	app.addFigure(body, shown.figure, nil, inside)
-	if len(shown.lines) > 0 {
+	if shown.fill != nil {
+		shown.fill(body, inside)
+	} else if len(shown.lines) > 0 {
 		reader.addLines(body, inside)
 	} else if shown.markdown {
 		body.AddChild(app.markdown(shown.text, inside)...)
@@ -150,6 +161,12 @@ func (reader *reader) make() {
 		buttons = append(buttons, app.button(shown.next, "", theme.Accent, theme.OnKind, func() {
 			reader.leave()
 			shown.nextRun()
+		}))
+	}
+	for _, each := range shown.offers {
+		buttons = append(buttons, app.button(each.label, "", theme.Button, theme.Text, func() {
+			reader.leave()
+			each.run()
 		}))
 	}
 	closes := "Close"
