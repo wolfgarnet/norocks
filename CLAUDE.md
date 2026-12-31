@@ -36,6 +36,8 @@ asking.go    the agent in the window: rounds, what is asked about a part,
 saving.go    saving as the user works; new, open and rename a project
 idea.go      an idea that is explored: its ways on, what the user makes of them, and
              the idea so far
+outcome.go   what an idea becomes: a spec, a piece of work, a document, which is saved
+             where the user says
 questions.go questions: asking, follow-ups, the page with every answer
 bubble.go    a message as a bubble, there and in a session
 selecting.go text selected by the mouse, and what copies a message
@@ -168,8 +170,9 @@ docs/        living specs
 - A copy to build in is in `.claude/worktrees/` of the repository, kept from git in
   its `info/exclude`; beside the repository only when committed files build from what
   lies there (`build.placeFor`).
-- The app writes two files in the application's folder, the spec and the guard rails,
-  and only when the user asks (`codebase.WriteFile`). Never the user's `CLAUDE.md`.
+- The app writes two files in the application's folder by itself, the spec and the guard rails,
+  and only when the user asks (`codebase.WriteFile`). A document made of an idea goes where
+  they pick (`codebase.WriteDocument`). Never the user's `CLAUDE.md`.
 - What the user wrote goes to the agent on standard input, never in its
   arguments, which others on the computer can read.
 

@@ -5,6 +5,15 @@ import (
 	"github.com/wolfgarnet/norocks/question"
 )
 
+// Paper is a made-up document of an idea, and what could be changed in it.
+func Paper() ([]question.Section, []string) {
+	return []question.Section{
+		{Title: "What it is", Body: "A shopping list that a household shares. *No agent here: this is made up.*"},
+		{Title: "In the shop", Body: "The list follows the aisles, so that one walks through the shop once."},
+		{Title: "Not settled yet", Body: "- Who it is for first: families or shared flats"},
+	}, []string{"Make it shorter"}
+}
+
 // Ways are made-up ways on with an idea, for one of its rounds.
 func Ways(round int) prompt.Explored {
 	way := func(kind question.WayKind, title string, body string, choices ...string) question.Section {

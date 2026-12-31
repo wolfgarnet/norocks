@@ -211,11 +211,11 @@ func (answer *Answer) ideaMarkdown() string {
 		out.WriteString("\n## " + each.name + "\n\n")
 		for _, one := range each.ways {
 			out.WriteString("- " + one.Section.Says() + "\n")
-			if body := strings.Join(strings.Fields(one.Section.Body), " "); each.body && body != "" {
+			if body := flat(one.Section.Body); each.body && body != "" {
 				out.WriteString("  " + body + "\n")
 			}
 			for _, under := range one.Section.Under {
-				out.WriteString("  - " + strings.Join(strings.Fields(under.Title+" "+under.Body), " ") + "\n")
+				out.WriteString("  - " + flat(under.Title+" "+under.Body) + "\n")
 			}
 		}
 	}

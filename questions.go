@@ -329,6 +329,9 @@ func (app *app) questionRequest(answer *question.Answer) agent.Request {
 	if goes.NoFolder {
 		folder = ""
 	}
+	if answer.Paper != nil {
+		return prompt.Paper(answer, description, spec, folder)
+	}
 	if answer.Idea {
 		return prompt.Explore(answer, description, spec, folder)
 	}
@@ -378,6 +381,11 @@ func (app *app) runQuestion(answer *question.Answer) {
 	app.asked.toEnd()
 	if app.demo && answer.Idea {
 		app.takeWays(answer, sample.Ways(len(answer.Turns)))
+		app.refresh()
+		return
+	}
+	if app.demo && answer.Paper != nil {
+		answer.Last().Sections, answer.Last().FollowUps = sample.Paper()
 		app.refresh()
 		return
 	}

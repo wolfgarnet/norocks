@@ -33,6 +33,7 @@ How to choose:
 - Early on, open the idea up: forks, scenes and turns. Once much is agreed on, look for what is missing, what doesn't fit together and what is weak.
 - "Go deeper" means they want more of that one: give at least two ways on that take that very thing further.
 - "Surprise me" means ways on that are further off than they would think of themselves, though still of use.
+- "What is missing?" means: look for holes in what is agreed on. What would someone who is to make it have to ask? What contradicts something else, and what is taken for granted? Give the most important as questions and weak spots, and where there is an obvious answer as a shape. When little is missing, give few, and say in "idea" that it holds together.
 - When they write in their own words, take it up first. When what they write settles something, give it as a shape in their words, for them to agree to.
 - Never bring back what is ruled out, in other words either. Don't repeat what is agreed on, what is maybe or what is open. What they passed over may come back only in a clearly better form.
 - When a way on goes against something agreed on or a guard rail, say which in "against", in one short sentence. Otherwise leave it out. Guard rails don't stop an idea: this is how you bring one up.

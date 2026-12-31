@@ -256,6 +256,7 @@ func (page *sessionPage) makeWays(answer *question.Answer) {
 	buttons := []widget.PreferredSizeLocateableWidget{
 		page.main(label, tip, func() { send("") }),
 		page.other(surpriseMe, "Ways on that are further off", func() { send(surpriseMe) }),
+		app.menuButton("Make something of it ▼", "A spec, a piece of work or a document. The idea stays", func() []menu.Item { return app.makeItems(answer) }),
 	}
 	if !page.beside.shows() {
 		buttons = append(buttons, app.menuButton("The idea so far ▼", "What is agreed on, maybe, open and ruled out", func() []menu.Item { return app.ideaItems(answer) }))
@@ -438,6 +439,7 @@ func (list *besideList) addIdea(answer *question.Answer) {
 			})
 		}
 	}
+	list.addCame(answer)
 	list.content.AddChild(app.flow(&list.inside,
 		app.kit.FlatButton("Write something down…", "What you have made up your mind on", func() { app.writeDown(answer) }),
 		app.kit.FlatButton("Read all of it", "", func() { app.readIdea(answer) }),

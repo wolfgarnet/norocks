@@ -215,6 +215,19 @@ The product manager asked the question below and got the answer under it. They w
 ` + quoted(asked) + "\n<answer>\n" + strings.ReplaceAll(strings.TrimSpace(answer), "</answer>", "") + "\n</answer>\n"}, project.Folder)
 }
 
+// GatherIdea asks for the parts of the spec that follow from an idea the product
+// manager explored. outline is what of it goes along.
+func GatherIdea(project Project, title string, outline string) agent.Request {
+	return reading(agent.Request{System: system, Schema: roundSchema, Prompt: project.write() + `
+The product manager explored the idea below, and wants it in the spec. Reply with the parts that takes, and no others:
+- What is agreed on becomes requirements, and decisions where it is a choice between real alternatives. Keep to what it says: anything you would add to it is a question.
+- Each thing still open is a question.
+- What is not part of it is never proposed. Only where someone could expect it, it is a decision to leave it out.
+- Don't repeat what the spec has. When something in the spec should change because of it, a new version of that part, with "replaces" set to its id.
+
+` + quoted(title) + "\n<idea>\n" + strings.ReplaceAll(strings.TrimSpace(outline), "</idea>", "") + "\n</idea>\n"}, project.Folder)
+}
+
 // belongs says where a part belongs, to the agent: nothing for the spec.
 func belongs(scope string) string {
 	switch scope {

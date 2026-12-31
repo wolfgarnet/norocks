@@ -56,6 +56,8 @@ type asking struct {
 	// gathers says a round takes an answer into the spec, and nothing of the
 	// spec was sent for its own sake.
 	gathers bool
+	// idea is the idea it takes into the spec; "" for an answer.
+	idea string
 	// concludes says a conversation's conclusion is asked for.
 	concludes bool
 }
@@ -368,7 +370,11 @@ func (app *app) progress() string {
 			return fmt.Sprintf("Comparing the work with what you approved… %d s", seconds)
 		}
 		if app.asking.gathers {
-			return fmt.Sprintf("Reading the answer and the spec… %d s", seconds)
+			read := "the answer"
+			if app.asking.idea != "" {
+				read = "the idea"
+			}
+			return fmt.Sprintf("Reading %s and the spec… %d s", read, seconds)
 		}
 		if first {
 			return fmt.Sprintf("Reading your description… %d s", seconds)
@@ -406,7 +412,7 @@ func (app *app) asideProgress(aside *asking) string {
 // failure leaves the project as it was, all of it still to send.
 func (app *app) finishRound(last agent.Event) {
 	sent, scope, gathers := app.asking.sent, app.asking.scope, app.asking.gathers
-	first, given := scope == "" && !app.project.Begun && !gathers, app.asking.check
+	first, given, idea := scope == "" && !app.project.Begun && !gathers, app.asking.check, app.asking.idea
 	app.asking = nil
 	reply, err := prompt.Reply{}, last.Err
 	switch {
@@ -437,6 +443,7 @@ func (app *app) finishRound(last agent.Event) {
 		if app.project.Title != "" {
 			reply.Title = ""
 		}
+		app.tookIdea(idea, &reply)
 		app.receive(reply, scope)
 		return
 	}

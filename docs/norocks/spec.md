@@ -321,7 +321,7 @@ can work on.
 - [ ] **Phase 32: By step of the plan.** Changes sorted under the steps they belong to.
 - [x] **Phase 33: Copy, select, discard.** Asked for on 2026-12-31.
 - [x] **Phase 34: An idea, explored.** Below. 35 to 37 are proposed there. Before phase 22 B and C.
-- [ ] **Phase 35: What it becomes.** A spec, a piece of work or a document.
+- [x] **Phase 35: What it becomes.** A spec, a piece of work or a document.
 - [ ] **Phase 36: Paths.** An idea that branches and joins, and its map.
 - [ ] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
@@ -1531,6 +1531,22 @@ First it shows what goes along, to change: the agreed on is in, the maybes are o
 is listed. "What is missing?" has Claude look for holes, as ways on. The idea stays, leads to what came of it,
 and can become more than one thing.
 
+#### Phase 35, as built
+In `outcome.go`, `question/outcome.go` and `prompt/paper.go`.
+- **What goes along** is a form with lists to tick: what the idea began with and what is agreed on are in, the
+  maybes are out, what is open and what is ruled out are told as that. So something can be made of an idea with nothing agreed on.
+- **A spec:** before there is one, the idea is put in the description, after what is there, to be read and sent by the
+  user. Once there is one, Claude makes cards of the idea in it, open, to settle, and they say where they are from.
+- **A piece of work** is a session as any other. A plan that asks nothing says its meaning itself, as elsewhere.
+- **A document** is a session too: its sections can be talked about, and what is written changes it. Each reply is the
+  whole document. It is saved as Markdown where the user says, and tells when it has changed since.
+  It can't be saved as `CLAUDE.md`, in `.git`, or under a name that tends to hold secrets.
+- **What came of it** is under the idea so far, and in More. What was made leads back to the idea.
+- **"What is missing?"** is a round of ways on, in the same menu.
+- An idea that changes later doesn't change what was made of it. It can be made again.
+- The project's file is version 32.
+- Not tried with the real Claude.
+
 #### Phase 36: paths
 - **A path** is a direction or a side of the idea, with a name, ways on and an "agreed on" of its own. What
   was agreed on before the fork counts in all of them. "Fork" begins some, and so does "Explore apart" on any card.
@@ -1669,3 +1685,4 @@ its notifications whenever wanted.
 - 2026-12-31: phase 27 and part A of phase 22 built: guard rails that stop, and commands that only read let through.
 - 2026-12-31: exploring an idea proposed, as phases 34 to 37, before phase 22 B and C.
 - 2026-12-31: phase 34 built: an idea, explored in rounds.
+- 2026-12-31: phase 35 built: what an idea becomes.

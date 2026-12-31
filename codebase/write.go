@@ -112,6 +112,19 @@ func WriteFile(folder string, path string, text string, left string, replace boo
 	return nil
 }
 
+// WriteDocument writes a text to a Markdown file anywhere the user picked, over the
+// one that is there: they were asked. It is never the user's own rules for the agent.
+func WriteDocument(path string, text string) error {
+	name := filepath.Base(path)
+	if strings.EqualFold(name, "CLAUDE.md") || strings.EqualFold(name, "CLAUDE.local.md") {
+		return errors.New("CLAUDE.md is yours: give the document a name of its own")
+	}
+	if slices.Contains(strings.Split(filepath.ToSlash(filepath.Clean(path)), "/"), ".git") || agent.Unread(path) {
+		return errors.New("that is not a place for a document")
+	}
+	return WriteFile(filepath.Dir(path), name, text, "", true)
+}
+
 // Documents are those of the files that are written to be read.
 func Documents(files []string) []string {
 	var found []string

@@ -571,6 +571,10 @@ func (page *sessionPage) makeAnswer(answer *question.Answer) {
 	if done := ofTurn(&answer.Turns[index]); done.some() {
 		page.offers(page.content, app.deedsButton(done, true))
 	}
+	if answer.Paper != nil {
+		page.offerPaper(answer)
+		return
+	}
 	app.addDrawing(page.content, answerDrawn(answer, index), &page.inside)
 	var next []widget.PreferredSizeLocateableWidget
 	if job := app.board.Find(answer.Job()); job != nil && !kept(app.build(job.ID)) {
@@ -1391,6 +1395,14 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	}
 	if answer.Idea {
 		items = append(items, app.ideaItems(answer)...)
+		items = append(items, menu.Item{Name: "Make something of it", Items: app.makeItems(answer)})
+		if came := app.cameItems(answer); len(came) > 0 {
+			items = append(items, menu.Item{Name: "What came of it", Items: came})
+		}
+	}
+	if answer.Paper != nil && answer.PaperText() != "" {
+		add("Read it whole", func() { app.readPaper(answer) })
+		add("Save it…", func() { app.savePaper(answer) })
 	}
 	items = append(items, menu.Separator)
 	if !answer.Idea {

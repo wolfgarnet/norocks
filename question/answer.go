@@ -122,8 +122,12 @@ type Answer struct {
 	// title.
 	Free bool `json:"free,omitempty"`
 	// Idea says it is an idea that is explored: what comes back are ways on.
-	Idea  bool `json:"idea,omitempty"`
-	Named bool `json:"named,omitempty"`
+	Idea bool `json:"idea,omitempty"`
+	// ToSpec is when an idea was last taken into the spec, and Paper says it is a
+	// document; nil for no document.
+	ToSpec time.Time `json:"to_spec,omitzero"`
+	Paper  *Paper    `json:"paper,omitempty"`
+	Named  bool      `json:"named,omitempty"`
 	// Jobs are the parts of the board that came of it as work, the last the
 	// one under way, and Large says that one is too much for one go.
 	Jobs  []string `json:"jobs,omitempty"`
@@ -156,7 +160,7 @@ func (answer *Answer) Job() string {
 // Responds says what is asked last may be answered with work: anything but
 // the first question from a template.
 func (answer *Answer) Responds() bool {
-	return !answer.Idea && !answer.MakesParts() && (answer.Free || len(answer.Turns) > 1)
+	return !answer.Idea && answer.Paper == nil && !answer.MakesParts() && (answer.Free || len(answer.Turns) > 1)
 }
 
 // Touched is the last time something came of it, or else when it was asked.
