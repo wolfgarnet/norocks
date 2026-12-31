@@ -151,7 +151,9 @@ type Answer struct {
 	// From is the answer it came of, when it was asked for there, and Held
 	// what came back to its last turn, while the user is asked whose it is.
 	From string `json:"from,omitempty"`
-	Held *Held  `json:"held,omitempty"`
+	// Step is the step of a spec it goes on with; nil for none.
+	Step *Step `json:"step,omitempty"`
+	Held *Held `json:"held,omitempty"`
 	// Aim is what the user says it is about, over what its plan says; nil for
 	// nothing. Asides are what came up beside that.
 	Aim    *part.Aim `json:"aim,omitempty"`
@@ -163,6 +165,14 @@ type Answer struct {
 	Discarded bool `json:"discarded,omitempty"`
 	// Changed is when something last came of it.
 	Changed time.Time `json:"changed,omitzero"`
+}
+
+// Step is a step of a spec in the application's folder.
+type Step struct {
+	Spec  string `json:"spec"`
+	Title string `json:"title"`
+	// Line is the one with its box to tick, as it was; "" for none.
+	Line string `json:"line,omitempty"`
 }
 
 // Job is the work under way, "" for none.

@@ -330,7 +330,7 @@ can work on.
 - [x] **Phase 41: What is really done.** A card checked against the code, and what changed in the spec since. Both before the rest of
   phase 22.
 - [x] **Phase 42: Unfinished specs, found.** Which specs were begun and not finished, and where they stopped.
-- [ ] **Phase 43: Gone on with.** A step of such a spec as a piece of work, and ticked off once it is accepted.
+- [x] **Phase 43: Gone on with.** A step of such a spec as a piece of work, and ticked off once it is accepted.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1769,6 +1769,21 @@ In `guide/boxes.go` and `guides.go`.
   third thing the app writes in the application's folder, and only when the user presses for it.
 - **Not on Start,** but for work that was begun on.
 
+#### Phase 43, as built
+In `steps.go`, `guide/boxes.go` and `codebase.Tick`.
+- **Continue with this** is on every card that isn't done, on one that is called done where something wasn't found, and at "Pick up here". Its
+  session begins with the spec's own words on that step, what was found in the code and what the spec leaves open.
+- **Not twice:** a card with work on it leads to that. Once the work is kept and something is left, one can continue again.
+- **Not for the spec made here,** which has its iterations.
+- **From the session** the list at the right leads back to the card.
+- **The box is ticked in the work's own copy** until that is committed, so that it goes along with the work, and is offered where the work
+  is kept. Once the work is merged it is ticked in the application's folder, and is a change of its own there. Between the two nothing is
+  offered, as a change then would hold up the merge.
+- **The line is found anew** each time, by the name of the step. If it is ticked, gone, or could be another, nothing is offered. Only its box
+  is written, and nothing at all when the file was changed meanwhile.
+- **A step with no box** of its own in the spec can be continued with, but not ticked off.
+- The project's file is version 39.
+
 ### Noted for after the guard rails: a control center
 Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
 skills and the other things that belong to the project.
@@ -1892,3 +1907,4 @@ its notifications whenever wanted.
 - 2026-12-31: phase 41 built: a card checked in the code, and what is new in the spec since.
 - 2026-12-31: phases 42 and 43 added, unfinished specs found and gone on with, before the rest of phase 22.
 - 2026-12-31: phase 42 built: unfinished specs first in the list, and where each stopped.
+- 2026-12-31: phase 43 built: a step of a spec gone on with as work, and ticked off once it is accepted.

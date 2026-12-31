@@ -329,15 +329,7 @@ func (page *keepPage) writeAndCommit(made *build.Build, message string, replace 
 		if made.Tree == "" {
 			app.specIsWritten(made)
 		}
-		// The app's own file is no change to the work accepted.
-		if print, err := made.Print(); err == nil {
-			if app.seen(made).print == made.Kept {
-				made.Kept = print
-			}
-			if app.seen(made).print == made.Checked {
-				made.Checked = print
-			}
-		}
+		app.stillAccepted(made)
 	}
 	pending, err := made.Pending()
 	if err != nil {
@@ -363,6 +355,22 @@ func (page *keepPage) writeAndCommit(made *build.Build, message string, replace 
 			app.window.Notices.Notify("Committed")
 		}
 	})
+}
+
+// stillAccepted has what the app itself wrote into work be no change to what was accepted, or
+// checked. The work was looked at right before.
+func (app *app) stillAccepted(made *build.Build) {
+	print, err := made.Print()
+	if err != nil {
+		return
+	}
+	before := app.seen(made).print
+	if before == made.Kept {
+		made.Kept = print
+	}
+	if before == made.Checked {
+		made.Checked = print
+	}
 }
 
 // specIsWritten notes that the application's folder has the spec that went
@@ -571,6 +579,7 @@ func (page *keepPage) rebuild() {
 		page.say(box, "It is kept once you have gone through its review and accepted it.", theme.Text)
 		box.AddChild(app.flow(&page.inside, app.button(app.reviewLabel(made), "Ctrl+8", theme.Accent, theme.OnKind, func() { app.showReview(made.Iteration) })))
 	} else {
+		page.addTick(made)
 		page.addCommit(made)
 		if made.Tree != "" {
 			page.addMerge(made)

@@ -32,3 +32,24 @@ func TestWhatComesNext(t *testing.T) {
 	assert.Nil(t, made.Next())
 	assert.Nil(t, (&Guide{Cards: []*Card{{}}}).Last())
 }
+
+func TestTheBoxOfACard(t *testing.T) {
+	assert.Equal(t, "- [ ] Send", (&Card{Says: "- [ ] Send"}).Box())
+	assert.Equal(t, "- [ ] Send", (&Card{Says: "Not begun", Passages: []Passage{{Text: "# Send\n- [x] a\n- [ ] Send"}}}).Box())
+	assert.Empty(t, (&Card{Passages: []Passage{{Text: "- [ ] a\n- [ ] b"}}}).Box(), "it could be either")
+}
+
+func TestAnOpenBoxIsFound(t *testing.T) {
+	line, number, open := OpenBox("# Shop\n  - [ ] **Send.** By post, now\n- [ ] **Pay.**", "- [ ] **Send.** By post")
+	assert.True(t, open)
+	assert.Equal(t, 2, number)
+	assert.Equal(t, "  - [ ] **Send.** By post, now", line)
+	for name, text := range map[string]string{
+		"ticked": "- [x] **Send.** So", "gone": "- [ ] **Pay.**", "twice": "- [ ] **Send.** a\n- [ ] **Send.** b", "an example": "```\n- [ ] **Send.** a\n```",
+	} {
+		_, _, open := OpenBox(text, "- [ ] **Send.** By post")
+		assert.False(t, open, name)
+	}
+	_, _, open = OpenBox("Send", "Send")
+	assert.False(t, open)
+}

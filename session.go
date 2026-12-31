@@ -1200,6 +1200,10 @@ func (page *sessionPage) makeResult(answer *question.Answer, stands stage) {
 	case keptIt:
 		page.say(app.keptText(made), theme.Requirement)
 		hint = "Ask about it, or say what you want done next"
+		if at, open := app.tickable(made); open {
+			page.say(at.path+" has this step open still.", theme.Dim)
+			buttons = append(buttons, page.main("Tick it off in the spec…", "You see the line first", func() { app.tickOff(made) }))
+		}
 		if count := len(app.board.ForSpec(job)); count > 0 && len(app.board.In("").Parts) > 0 {
 			page.say("Your spec doesn't have what you decided here.", theme.Dim)
 			buttons = append(buttons, page.main("Add it to the spec…", "You pick what", func() { app.takeInto(job) }))

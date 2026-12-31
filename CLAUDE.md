@@ -69,6 +69,7 @@ browse.go    the Code page: pixframe's code browser, asking about what is
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
 guides.go    a spec, explained: the page over the window with a card for each thing in it
+steps.go     a step of a spec as a piece of work, and its box ticked off
 snippet.go   code beside what is said: from its file, suggested, or an example; asked for
 findings.go  what the review says of places in it, as notes under its lines
 describe.go  the Describe page: what the app is, in the user's words
@@ -178,7 +179,8 @@ docs/        living specs
   its `info/exclude`; beside the repository only when committed files build from what
   lies there (`build.placeFor`).
 - The app writes two files in the application's folder by itself, the spec and the guard rails,
-  and only when the user asks (`codebase.WriteFile`). A document made of an idea goes where
+  and only when the user asks (`codebase.WriteFile`). In a spec that isn't its own it ticks one box, when they
+  press for it and have seen the line (`codebase.Tick`). A document made of an idea goes where
   they pick (`codebase.WriteDocument`). Never the user's `CLAUDE.md`.
 - What the user wrote goes to the agent on standard input, never in its
   arguments, which others on the computer can read.

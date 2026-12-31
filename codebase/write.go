@@ -112,6 +112,35 @@ func WriteFile(folder string, path string, text string, left string, replace boo
 	return nil
 }
 
+// Tick ticks the box of one line of a document in the folder, and changes nothing else in
+// it. number is the line's, from 1, and line what it says: when it isn't so any more nothing
+// is written.
+func Tick(folder string, path string, number int, line string) error {
+	if problem := SpecProblem(path); problem != "" {
+		return fmt.Errorf("its place must be %s", problem)
+	}
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return fmt.Errorf("opening the application's folder: %w", err)
+	}
+	defer root.Close()
+	left, err := sumIn(root, path)
+	if err != nil {
+		return err
+	}
+	data, err := root.ReadFile(filepath.FromSlash(path))
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+	lines := strings.Split(string(data), "\n") // the ends of the others stay as they are
+	if Sum(string(data)) != left || number < 1 || number > len(lines) || strings.TrimSuffix(lines[number-1], "\r") != line || !strings.HasPrefix(line[max(0, strings.IndexByte(line, '[')):], "[ ]") {
+		return fmt.Errorf("%s was changed meanwhile: nothing was written", path)
+	}
+	// The first is the line's own box, as was seen to.
+	lines[number-1] = strings.Replace(lines[number-1], "[ ]", "[x]", 1)
+	return WriteFile(folder, path, strings.Join(lines, "\n"), left, false)
+}
+
 // WriteDocument writes a text to a Markdown file anywhere the user picked, over the
 // one that is there: they were asked. It is never the user's own rules for the agent.
 func WriteDocument(path string, text string) error {

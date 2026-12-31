@@ -59,6 +59,8 @@ type goesBy struct {
 	// in; nil for none.
 	looked material.Looks
 	made   *build.Build
+	// step is the step of a spec it is for; nil for none.
+	step *question.Step
 }
 
 // besideList is the list at the right of a calm screen.
@@ -149,6 +151,7 @@ func (list *besideList) rebuild() {
 	if by.add != nil {
 		list.content.AddChild(app.flow(&list.inside, app.menuButton("Add ▼", "Something more for Claude to go by", by.add)))
 	}
+	list.addStep(by.step)
 	list.addLooked(by)
 	list.scroll.ScrollBy(offset - list.scroll.Offset())
 	app.relayout()
@@ -371,7 +374,7 @@ func (page *sessionPage) goesBy() goesBy {
 		return goesBy{}
 	}
 	made := app.build(answer.Job())
-	by := goesBy{looked: page.looked(), made: made}
+	by := goesBy{looked: page.looked(), made: made, step: answer.Step}
 	if answer.Idea {
 		by.idea = answer
 	}

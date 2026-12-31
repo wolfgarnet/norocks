@@ -979,6 +979,7 @@ func (shown *guideWindow) addPickUp(made *guide.Guide) {
 		says = "Under way, says the spec"
 	}
 	add(says, next, nextSays(next.Check))
+	shown.addGoOn(made, next)
 	if last := made.Last(); last != nil {
 		add("Finished last, says the spec", last, lastSays(last.Check))
 	}
@@ -1207,6 +1208,7 @@ func (shown *guideWindow) addActions(made *guide.Guide, card *guide.Card) {
 	if card.Gone() {
 		return // there is nothing to go by
 	}
+	shown.addGoOn(made, card)
 	app, theme := shown.app, shown.app.palette
 	offered := func(level guide.Level) bool { return level.Within() && (!app.demo || card.Told[level] != nil) }
 	var actions []widget.PreferredSizeLocateableWidget

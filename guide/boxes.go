@@ -79,3 +79,45 @@ func (guide *Guide) Last() *Card {
 	}
 	return last
 }
+
+// Box is the line of the spec with the box of a card; "" for none, or for more than one
+// that it could be.
+func (card *Card) Box() string {
+	if ticked.MatchString(card.Says) {
+		return card.Says
+	}
+	var open []string
+	for line := range strings.SplitSeq(card.Words(), "\n") {
+		if box := ticked.FindStringSubmatch(line); box != nil && box[1] == " " {
+			open = append(open, strings.TrimSpace(line))
+		}
+	}
+	if len(open) == 1 {
+		return open[0]
+	}
+	return ""
+}
+
+// OpenBox finds a line with a box in a text that may have changed since, and gives it as it
+// is now with its number, from 1. False when it is ticked, is gone, or could be several.
+func OpenBox(text string, line string) (string, int, bool) {
+	said := ticked.FindStringSubmatch(line)
+	if said == nil {
+		return "", 0, false
+	}
+	found, at, fenced := "", 0, false
+	for index, each := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(each), "```") {
+			fenced = !fenced
+		}
+		box := ticked.FindStringSubmatch(each)
+		if fenced || box == nil || lineName(box[2]) != lineName(said[2]) {
+			continue
+		}
+		if at != 0 || box[1] != " " {
+			return "", 0, false
+		}
+		found, at = each, index+1
+	}
+	return found, at, at != 0
+}

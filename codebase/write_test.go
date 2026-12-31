@@ -57,3 +57,22 @@ func TestASpecStaysInTheFolder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "mine", string(data))
 }
+
+func TestOnlyOneBoxIsTicked(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "plan.md")
+	require.NoError(t, os.WriteFile(path, []byte("- [ ] a [ ]\r\n- [ ] b"), 0o600))
+	require.NoError(t, Tick(folder, "plan.md", 1, "- [ ] a [ ]"))
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, "- [x] a [ ]\r\n- [ ] b", string(data))
+	for name, failure := range map[string]error{
+		"another line": Tick(folder, "plan.md", 2, "- [ ] c"), "ticked": Tick(folder, "plan.md", 1, "- [x] a [ ]"), "no such line": Tick(folder, "plan.md", 9, "- [ ] b"),
+		"outside": Tick(folder, "../plan.md", 2, "- [ ] b"), "none there": Tick(folder, "other.md", 1, "- [ ] b"),
+	} {
+		require.Error(t, failure, name)
+	}
+	after, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, data, after)
+}
