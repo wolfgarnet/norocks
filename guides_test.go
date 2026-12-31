@@ -139,26 +139,116 @@ func TestACardIsShownAndAskedAbout(t *testing.T) {
 	assert.Empty(t, card.Pictures)
 }
 
-func TestASpecThatWasChangedIsReadAnew(t *testing.T) {
+// writesSpec changes the spec, and comes back to the page.
+func writesSpec(t *testing.T, app *app, connected string, text string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(connected, "docs", "spec.md"), []byte(text), 0o600))
+	app.guides.close()
+	app.guides.open()
+	tick(t, app, 1280, 820)
+}
+
+func TestACardSaysWhatIsNewInTheSpec(t *testing.T) {
 	app, made, connected := atGuide(t)
 	window := app.guides
-	assert.False(t, window.changed)
 	made.Cards[0].Tell(guide.Plain, &guide.Telling{Text: "It drives."})
 	made.Cards[1].Tell(guide.Plain, &guide.Telling{Text: "It is sold."})
-	require.NoError(t, os.WriteFile(filepath.Join(connected, "docs", "spec.md"), []byte(farmSpec+" On Sundays."), 0o600))
-	window.close()
-	window.open()
+	writesSpec(t, app, connected, "# Farm\n\nAn old farm.\n\n- [x] Harvest\nThe tractor drives.\n- [x] Sell\nAt the market, on Sundays.")
+	assert.Empty(t, window.lost)
+	assert.Empty(t, window.runs, "Claude isn't asked for it")
+	assert.True(t, shows(window.panel, "The spec has changed: 1 card, and there is something new"))
+	press(t, app, window.panel, "What is in no card")
+	assert.Equal(t, "An old farm.", app.reader.shown.text)
+	app.reader.close()
+	assert.Equal(t, 5, made.Cards[0].Passages[0].From, "it has moved")
+
+	window.goTo(1)
+	assert.False(t, shows(window.body, "The spec has changed here since"))
+	window.goTo(2)
 	tick(t, app, 1280, 820)
-	assert.True(t, window.changed)
-	next(t, app, farmWay)
+	assert.True(t, shows(window.body, "The spec has changed here since"))
+	assert.True(t, shows(window.body, "Done, says the spec"), "its box was ticked")
+	require.Len(t, snippets(window.body), 1)
+	assert.Contains(t, snippets(window.body)[0], "on Sundays")
+	folder := next(t, app, `{"text":"Sold on Sundays."}`)
+	press(t, app, window.body, "Explain it anew")
+	until(t, app, "it is told", guided(app))
+	assert.Contains(t, contents(t, folder, "prompt"), "on Sundays")
+	assert.Equal(t, "Sold on Sundays.", made.Cards[1].Telling().Text)
+	assert.Zero(t, made.Changed())
+
+	writesSpec(t, app, connected, "# Farm\n\nAn old farm.\n\n- [x] Harvest\nThe tractor drives fast.\n")
+	assert.True(t, made.Cards[1].Gone())
+	assert.True(t, shows(window.body, "This isn't in the spec any more"))
+	assert.Nil(t, buttons(window.body)["Simpler"])
+	window.goTo(1)
+	press(t, app, window.body, "What is here still fits")
+	assert.Equal(t, "It drives.", made.Cards[0].Telling().Text)
+	assert.Empty(t, made.Cards[0].Was)
+
+	next(t, app, `{"title":"The farm","about":"It grows.","cards":[{"title":"Bringing it in","short":"By tractor.","passages":[{"from":5,"to":6}]}]}`)
+	window.goTo(0)
 	press(t, app, window.panel, "Read it anew")
 	until(t, app, "the cards", guided(app))
 	now := window.guide()
-	assert.NotSame(t, made, now)
+	require.Len(t, now.Cards, 1)
 	assert.Len(t, app.project.Guides, 1)
-	assert.False(t, window.changed)
-	assert.Equal(t, "It drives.", now.Cards[0].Telling().Text)
-	assert.Nil(t, now.Cards[1].Telling(), "its words are others now")
+	assert.Empty(t, now.Fresh)
+	assert.Equal(t, "It drives.", now.Cards[0].Telling().Text, "kept, as its words are the same")
+}
+
+func TestASpecThatIsGoneSaysSo(t *testing.T) {
+	app, _, connected := atGuide(t)
+	require.NoError(t, os.Remove(filepath.Join(connected, "docs", "spec.md")))
+	app.guides.close()
+	app.guides.open()
+	tick(t, app, 1280, 820)
+	assert.Contains(t, app.guides.lost, "of the spec as it was")
+	assert.NotNil(t, buttons(app.guides.panel)["Read it anew"])
+}
+
+func TestWhatWasChangedWhileItWasToldIsSeen(t *testing.T) {
+	app, made, connected := atGuide(t)
+	next(t, app, `{"text":"At the market."}`)
+	app.guides.goTo(2)
+	app.guides.tell(made, made.Cards[1])
+	require.NoError(t, os.WriteFile(filepath.Join(connected, "docs", "spec.md"), []byte(farmSpec+" On Sundays."), 0o600))
+	app.guides.look()
+	assert.Empty(t, made.Cards[1].Was, "nothing is told yet")
+	until(t, app, "it is told", guided(app))
+	assert.Equal(t, "- [ ] Sell\nAt the market.", made.Cards[1].Was, "it was told of the words before")
+}
+
+func TestACardIsCheckedInTheCode(t *testing.T) {
+	app, made, connected := atGuide(t)
+	window, card := app.guides, made.Cards[0]
+	require.NoError(t, os.WriteFile(filepath.Join(connected, "farm.go"), []byte("package farm\n\nfunc drive() {}\n"), 0o600))
+	card.Tell(guide.Plain, &guide.Telling{Text: "It drives."})
+	window.goTo(1)
+	folder := next(t, app, `{"claims":[
+		{"says":"It drives","found":"found","note":"Here it does.","code":[{"file":"farm.go","first_line":3,"text":"func drive() {}","note":"It drives."}]},
+		{"says":"It brakes","found":"found","note":"Said to be there.","code":[{"file":"farm.go","first_line":9,"text":"func brake() {}","note":"It brakes."}]},
+		{"says":"It is told of","found":"found","note":"In the spec.","code":[{"file":"docs/spec.md","first_line":4,"text":"The tractor drives.","note":"So it says."}]},
+		{"says":"It unloads","found":"missing","note":"Looked for unload.","code":[]}]}`)
+	press(t, app, window.body, "Check it in the code")
+	until(t, app, "the check", guided(app))
+	tick(t, app, 1280, 820)
+	assert.Contains(t, contents(t, folder, "prompt"), "The tractor drives.")
+	require.NotNil(t, card.Check, window.failures)
+	var came []guide.Found
+	for _, each := range card.Check.Claims {
+		came = append(came, each.Found)
+	}
+	assert.Equal(t, []guide.Found{guide.There, guide.Unsure, guide.Unsure, guide.Missing}, came, "only what is there word for word is found, and not in the spec itself")
+	assert.True(t, shows(window.body, "Done, says the spec"), "both stand beside each other")
+	assert.True(t, shows(window.body, "1 of 4 things found in the code, 1 not found, 2 not certain"))
+	assert.Len(t, snippets(window.body), 1)
+	assert.NotNil(t, buttons(window.body)["Check it again"])
+	mark, _ := app.cardMark(card)
+	assert.Equal(t, markWarning, mark)
+	window.goTo(0)
+	assert.True(t, shows(window.body, "1 of 2 cards looked for in the code. In 1 of them something isn't there, or only partly."))
+	assert.Equal(t, guide.Done, card.Status, "the spec's word isn't changed by it")
 }
 
 func TestWhatFailsCanBeTriedAgain(t *testing.T) {
@@ -200,6 +290,8 @@ func TestTheGuideFitsWhereItIs(t *testing.T) {
 	for _, figure := range []bool{made.Figure.Fits(0), made.Progress().Fits(0), sample.Guide().Cards[1].Pictures[0].Figure.Fits(0)} {
 		assert.True(t, figure, "the made-up ones can be drawn")
 	}
+	made.Cards[0].Was = "- [x] Write an invoice: one customer, kept on the phone."
+	made.Cards[0].Check = &guide.Check{Claims: []guide.Claim{{Says: "An invoice can be written without the internet, by whoever did the work", Found: guide.Partly, Note: "It is kept, but there is a limit of ten lines."}, {Says: "It is quick", Found: guide.Unsure}}}
 	made.Cards[0].Title = "A title that goes on for longer than there is room for in the list at the left"
 	for _, width := range []int{560, 900, 1500} {
 		for at := range len(made.Cards) + 1 {

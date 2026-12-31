@@ -128,6 +128,10 @@ type Card struct {
 	Told     map[Level]*Telling `json:"told,omitempty"`
 	Pictures []*Picture         `json:"pictures,omitempty"`
 	Thread   []Exchange         `json:"thread,omitempty"`
+	// Check is it looked for in the code; nil for not yet.
+	Check *Check `json:"check,omitempty"`
+	// Was is its words as they were when it was told, while they are others now.
+	Was string `json:"was,omitempty"`
 }
 
 // Telling is what is told at the card's level; nil for nothing yet.
@@ -203,8 +207,12 @@ type Guide struct {
 	// At is the card the user is at: 1 is the first, and 0 the whole.
 	At int `json:"at,omitempty"`
 	// Sum tells the text it was made of.
-	Sum  string    `json:"sum"`
-	When time.Time `json:"when"`
+	Sum string `json:"sum"`
+	// Text is that text, to find what is new in it later, and Fresh what is new in it
+	// and in no card.
+	Text  string    `json:"text,omitempty"`
+	Fresh string    `json:"fresh,omitempty"`
+	When  time.Time `json:"when"`
 }
 
 // Sum stands for a text.
@@ -265,6 +273,7 @@ func (guide *Guide) Keep(before *Guide) {
 		}
 		old := before.Cards[place]
 		each.Level, each.Told, each.Pictures, each.Thread = old.Level, old.Told, old.Pictures, old.Thread
+		each.Check, each.Was = old.Check, old.Was
 		if old == at {
 			guide.At = index + 1
 		}

@@ -327,7 +327,7 @@ can work on.
 - [x] **Phase 38: A partner to think with.** Claude talks an idea through, and argues; ideas have a place apart.
 - [x] **Phase 39: The work as a picture.** Start shows what Claude does, a lane for each piece of work.
 - [x] **Phase 40: A spec, explained.** A page over the window that takes one through a spec, a card at a time.
-- [ ] **Phase 41: What is really done.** A card checked against the code, and what changed in the spec since. Both before the rest of
+- [x] **Phase 41: What is really done.** A card checked against the code, and what changed in the spec since. Both before the rest of
   phase 22.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
@@ -1717,6 +1717,22 @@ In `guides.go`, `guide/` and `prompt/guide.go`.
   and what it couldn't tell. What the spec says and what was found stand beside each other.
 - **Changed since:** a card whose part of the spec was changed says so, and shows what is new in it.
 
+#### Phase 41, as built
+In `guide/check.go`, `guide/follow.go` and `guides.go`.
+- **A check is asked for,** a card at a time. Claude names up to eight things the spec says there are, and for each: found, partly there,
+  not found, or that it couldn't tell, with what it saw.
+- **Found needs proof:** the app looks up the lines Claude names. With none of them there word for word it isn't certain, whatever
+  Claude says. The spec itself doesn't count.
+- **What the spec says stays** beside what was found, and isn't changed by it. Claude reads the code; it doesn't run it.
+- **In the list,** a card the spec calls done where something is missing has a warning. The whole says how many cards were checked.
+- **What is new in the spec** the app finds itself, each time the page is opened, and asks Claude nothing: every card is followed to where its
+  words are now. One whose words are others says so and shows the lines, and is explained anew when the user asks, or left as it is.
+- **A box that was ticked** since changes how far a card is.
+- **What is new in no card** can be read by itself, until the spec is read anew. A card with nothing left in the spec says that.
+- **Not done:** a spec with more than 1500 lines changed at once isn't followed, but read anew. A guide made in phase 40 is followed only
+  once it was opened with its spec unchanged, as the text wasn't kept before.
+- Kept in the project's file, which is version 37.
+
 ### Noted for after the guard rails: a control center
 Asked for on 2026-12-30, and not designed yet: one place for a whole project, for its
 skills and the other things that belong to the project.
@@ -1837,3 +1853,4 @@ its notifications whenever wanted.
 - 2026-12-31: phase 39 built: the work on Start as lanes, from understanding to keeping. Ideas are listed under it.
 - 2026-12-31: phases 40 and 41 added, a spec explained and checked against the code, before the rest of phase 22.
 - 2026-12-31: phase 40 built: a spec, explained a card at a time.
+- 2026-12-31: phase 41 built: a card checked in the code, and what is new in the spec since.

@@ -15,6 +15,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/code"
+	"github.com/wolfgarnet/pixframe/diff"
 	"github.com/wolfgarnet/pixframe/form"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
@@ -22,6 +24,7 @@ import (
 	"github.com/wolfgarnet/norocks/agent"
 	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/guide"
+	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/prompt"
 	"github.com/wolfgarnet/norocks/sample"
 )
@@ -55,8 +58,8 @@ type guideWindow struct {
 	// picked says a spec is picked, and path which: "" is the project's own.
 	picked bool
 	path   string
-	// changed says the spec isn't as it was when its guide was made.
-	changed bool
+	// lost says why the cards can't be followed into the spec as it is now, "" when they are.
+	lost string
 	// files are the documents to pick from, and loading brings them.
 	files   []string
 	loading chan []string
@@ -82,6 +85,10 @@ type guideRun struct {
 	does  string
 	take  func(last agent.Event) error
 	label *widget.Text
+	// card is the one it is for, nil for the whole, and words what the spec said on it:
+	// they may be others once it is done.
+	card  *guide.Card
+	words string
 }
 
 func newGuideWindow(app *app) *guideWindow {
@@ -195,12 +202,19 @@ func (shown *guideWindow) text(path string) (string, error) {
 	return codebase.Read(shown.app.project.Folder, path)
 }
 
-// look finds whether the spec was changed since.
+// look has the cards follow the spec as it is now.
 func (shown *guideWindow) look() {
-	shown.changed = false
-	if made := shown.guide(); made != nil && !shown.app.demo {
-		text, err := shown.text(made.Path)
-		shown.changed = err != nil || guide.Sum(text) != made.Sum
+	shown.lost = ""
+	made := shown.guide()
+	if made == nil || shown.app.demo {
+		return
+	}
+	text, err := shown.text(made.Path)
+	switch {
+	case err != nil:
+		shown.lost = sentence(err.Error()) + ". What is here is of the spec as it was."
+	case !made.Follow(text):
+		shown.lost = "The spec has changed too much to say what is new in it. What is here is of the spec as it was."
 	}
 }
 
@@ -262,6 +276,16 @@ func (shown *guideWindow) ask(name string, does string, request agent.Request, t
 	shown.rebuild()
 }
 
+// askOn is ask, for a card.
+func (shown *guideWindow) askOn(made *guide.Guide, card *guide.Card, what string, does string, request agent.Request, take func(last agent.Event) error) {
+	name := cardRun(made, card, what)
+	before := shown.runs[name]
+	shown.ask(name, does, request, take)
+	if begun := shown.runs[name]; begun != nil && begun != before {
+		begun.card, begun.words = card, card.Words()
+	}
+}
+
 // poll takes what Claude has done, brings the files to pick from, and has the card told
 // that the user stays at.
 func (shown *guideWindow) poll() {
@@ -285,6 +309,9 @@ func (shown *guideWindow) poll() {
 		err := last.Err
 		if err == nil {
 			err = each.take(last)
+			if err == nil && each.card != nil {
+				each.card.MadeOf(each.words)
+			}
 		}
 		if err != nil {
 			shown.failures[name] = app.explain(err)
@@ -299,7 +326,7 @@ func (shown *guideWindow) poll() {
 		return
 	}
 	card := made.Card()
-	if card == nil || card.Telling() != nil || shown.busyWith(made, card, tellingOf(card.Level)) {
+	if card == nil || card.Gone() || card.Telling() != nil || shown.busyWith(made, card, tellingOf(card.Level)) {
 		return
 	}
 	// With as much under way as there may be it waits, and says nothing of it.
@@ -316,7 +343,10 @@ func (app *app) guideProgress(each *guideRun) string {
 func tellingOf(level guide.Level) string { return fmt.Sprintf("tell %d", level) }
 func wayOf(way guide.Way) string         { return "show " + string(way) }
 
-const askingOf = "ask"
+const (
+	askingOf   = "ask"
+	checkingOf = "check"
+)
 
 func cardRun(made *guide.Guide, card *guide.Card, what string) string {
 	return fmt.Sprintf("card %s\n%d\n%s\n%s", made.Path, slices.Index(made.Cards, card), card.Title, what)
@@ -335,7 +365,7 @@ func (shown *guideWindow) tell(made *guide.Guide, card *guide.Card) {
 	if card.Known(level) != nil {
 		does = "telling it anew: " + strings.ToLower(level.String())
 	}
-	shown.ask(cardRun(made, card, tellingOf(level)), does, prompt.TellCard(made, card, level), func(last agent.Event) error {
+	shown.askOn(made, card, tellingOf(level), does, prompt.TellCard(made, card, level), func(last agent.Event) error {
 		told, err := prompt.ReadTelling(last)
 		if err == nil {
 			card.Tell(level, told)
@@ -366,7 +396,7 @@ var drawnHow = map[guide.Way]string{
 func (shown *guideWindow) show(made *guide.Guide, card *guide.Card, way guide.Way) {
 	app := shown.app
 	request := prompt.ShowCard(made, card, way, app.describe.editor.GetText(), app.project.Folder)
-	shown.ask(cardRun(made, card, wayOf(way)), drawnHow[way], request, func(last agent.Event) error {
+	shown.askOn(made, card, wayOf(way), drawnHow[way], request, func(last agent.Event) error {
 		picture, whyNot, err := prompt.ReadCard(last, way)
 		if err != nil {
 			return err
@@ -405,7 +435,7 @@ func (shown *guideWindow) question(made *guide.Guide, card *guide.Card) {
 }
 
 func (shown *guideWindow) askAbout(made *guide.Guide, card *guide.Card, asked string) {
-	shown.ask(cardRun(made, card, askingOf), "answering: "+brief(asked, 60), prompt.AskCard(made, card, asked, shown.app.project.Folder), func(last agent.Event) error {
+	shown.askOn(made, card, askingOf, "answering: "+brief(asked, 60), prompt.AskCard(made, card, asked, shown.app.project.Folder), func(last agent.Event) error {
 		told, err := prompt.ReadTelling(last)
 		if err == nil {
 			card.Thread = append(card.Thread, guide.Exchange{Asked: asked, Telling: *told})
@@ -415,10 +445,33 @@ func (shown *guideWindow) askAbout(made *guide.Guide, card *guide.Card, asked st
 	})
 }
 
+// check has a card looked for in the code. Only code that is there counts as found, and the
+// spec itself is no proof of what it says.
+func (shown *guideWindow) check(made *guide.Guide, card *guide.Card) {
+	app := shown.app
+	shown.askOn(made, card, checkingOf, "looking for it in the code", prompt.CheckCard(made, card, app.project.Folder), func(last agent.Event) error {
+		found, err := prompt.ReadCheck(last)
+		if err != nil {
+			return err
+		}
+		found.Prove(func(spot part.Spot) bool { return spot.File != made.Path && !app.excerpt("", spot).gone })
+		found.When = app.now()
+		card.Check = found
+		return nil
+	})
+}
+
+// anew has a card told again, of the spec as it is now.
+func (shown *guideWindow) anew(made *guide.Guide, card *guide.Card) {
+	card.Anew()
+	shown.tell(made, card)
+	shown.build()
+}
+
 // words shows what the spec itself says on a card.
 func (shown *guideWindow) words(made *guide.Guide, card *guide.Card) {
 	lead := card.Lines() + " of " + specName(made.Path) + ", word for word"
-	if shown.changed {
+	if shown.lost != "" {
 		lead += ", as it was when Claude read it"
 	}
 	shown.app.reader.open(read{title: card.Title, lead: lead + ".", text: card.Words(), markdown: true})
@@ -651,10 +704,43 @@ func (shown *guideWindow) makeHeader(header *widget.Container, made *guide.Guide
 	case shown.failures[name] != "":
 		header.AddChild(app.wrapped(app.kit, "It couldn't be read anew. "+shown.failures[name], theme.Waits, &shown.width))
 	}
-	if shown.changed && shown.runs[name] == nil {
-		header.AddChild(app.wrapped(app.kit, "The spec isn't as it was when this was made.", theme.Waits, &shown.width),
-			app.flow(&shown.width, app.button("Read it anew", "Cards whose part of the spec is as it was are kept as they are", theme.Button, theme.Text, shown.read)))
+	if shown.runs[name] != nil {
+		return
 	}
+	again := app.button("Read it anew", "The cards are found again. Those whose words are as they were are kept as they are", theme.Button, theme.Text, shown.read)
+	switch changed := made.Changed(); {
+	case shown.lost != "":
+		header.AddChild(app.wrapped(app.kit, shown.lost, theme.Waits, &shown.width), app.flow(&shown.width, again))
+	case made.At > 0: // the card says it itself, and the list which others
+	case changed > 0 || made.Fresh != "":
+		says := "The spec has changed"
+		if changed > 0 {
+			says += ": " + counted(changed, "card")
+		}
+		if made.Fresh != "" {
+			says += ", and there is something new that is in none of them"
+		}
+		buttons := []widget.PreferredSizeLocateableWidget{again}
+		if made.Fresh != "" {
+			buttons = append(buttons, app.kit.FlatButton("What is in no card", "In the spec's own words", func() {
+				app.reader.open(read{title: "New in the spec, and in no card", lead: "Word for word, from " + specName(made.Path) + ".", text: made.Fresh, markdown: true})
+			}))
+		}
+		header.AddChild(app.wrapped(app.kit, says+".", theme.Waits, &shown.width), app.flow(&shown.width, buttons...))
+	}
+}
+
+// cardMark is what the list has at a card: what wants a look first, or how far it is.
+func (app *app) cardMark(card *guide.Card) (glyph, color.Color) {
+	switch {
+	case card.Gone():
+		return markLeftOut, app.palette.Dim
+	case card.Was != "":
+		return markChanged, app.palette.Waits
+	case card.Check != nil && card.Status == guide.Done && card.Check.Count(guide.Missing)+card.Check.Count(guide.Partly) > 0:
+		return markWarning, app.palette.Waits
+	}
+	return app.statusMark(card.Status)
 }
 
 // statusMark is the mark of how far something is, and its colour.
@@ -707,7 +793,7 @@ func (shown *guideWindow) makeList(made *guide.Guide) widget.PreferredSizeLocate
 			group = each.Group
 			shown.list.AddChild(app.wrapped(app.small, group, theme.Dim, &slot{width: names.width}))
 		}
-		mark, ink := app.statusMark(each.Status)
+		mark, ink := app.cardMark(each)
 		add(index+1, each.Title, app.icon(mark, ink))
 	}
 	holder := widget.NewContainer(
@@ -723,9 +809,119 @@ func (shown *guideWindow) makeWhole(made *guide.Guide) {
 	shown.body.AddChild(app.markdown(made.About, &shown.inside)...)
 	app.addFigure(shown.body, made.Figure, nil, &shown.inside)
 	app.addFigure(shown.body, made.Progress(), nil, &shown.inside)
+	if says := checkedSays(made); says != "" {
+		shown.body.AddChild(app.wrapped(app.kit, says, theme.Text, &shown.inside))
+	}
 	if made.LeftOut != "" {
 		shown.body.AddChild(app.readable(app.small, "Not in the cards: "+made.LeftOut, theme.Dim, &shown.inside))
 	}
+}
+
+// checkedSays is how much was looked for in the code, "" for nothing.
+func checkedSays(made *guide.Guide) string {
+	checked, lacks := 0, 0
+	for _, each := range made.Cards {
+		if each.Check == nil {
+			continue
+		}
+		if checked++; each.Check.Count(guide.Missing)+each.Check.Count(guide.Partly) > 0 {
+			lacks++
+		}
+	}
+	if checked == 0 {
+		return ""
+	}
+	says := fmt.Sprintf("%d of %s looked for in the code", checked, counted(len(made.Cards), "card"))
+	if lacks > 0 {
+		says += fmt.Sprintf(". In %d of them something isn't there, or only partly", lacks)
+	}
+	return says + "."
+}
+
+// foundSays is what came of looking for a card in the code.
+func foundSays(check *guide.Check) string {
+	says := fmt.Sprintf("%d of %s found in the code", check.Count(guide.There), counted(len(check.Claims), "thing"))
+	for _, each := range []struct {
+		found guide.Found
+		words string
+	}{{guide.Partly, "partly there"}, {guide.Missing, "not found"}, {guide.Unsure, "not certain"}} {
+		if count := check.Count(each.found); count > 0 {
+			says += fmt.Sprintf(", %d %s", count, each.words)
+		}
+	}
+	return says
+}
+
+// foundMark is the mark of what was found, and its colour.
+func (app *app) foundMark(found guide.Found) (glyph, color.Color) {
+	switch found {
+	case guide.There:
+		return markDone, app.palette.Done
+	case guide.Partly:
+		return markHalf, app.palette.Waits
+	case guide.Missing:
+		return markWarning, app.palette.Waits
+	}
+	return markUnsaid, app.palette.Dim
+}
+
+// addCheck shows what the spec says there is, each with what was found of it.
+func (shown *guideWindow) addCheck(card *guide.Card) {
+	app, theme := shown.app, shown.app.palette
+	if card.Check == nil {
+		return
+	}
+	shown.body.AddChild(app.wrapped(app.strong, "Looked for in the code", theme.Strong, &shown.inside),
+		app.wrapped(app.small, "By Claude, "+card.Check.When.Local().Format("2 Jan 15:04")+". It read the code, and didn't try it out", theme.Dim, &shown.inside))
+	factor := app.kit.Factor()
+	for _, each := range card.Check.Claims {
+		mark, ink := app.foundMark(each.Found)
+		names := &slot{width: shown.inside.width - int((markSize+12)*factor)}
+		says := app.column(4, app.kit.InsetsSimple(0))
+		says.AddChild(app.readable(app.strong, each.Says, theme.Text, names))
+		line := each.Found.String()
+		if each.Note != "" {
+			line += ". " + each.Note
+		}
+		says.AddChild(app.readable(app.kit, line, theme.Dim, names))
+		row := widget.NewContainer(
+			widget.ContainerOpts.Layout(app.kit.GridLayout(12, 0, widget.GridLayoutOpts.Columns(2), widget.GridLayoutOpts.Stretch([]bool{false, true}, []bool{false}))),
+			widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
+		)
+		row.AddChild(app.icon(mark, ink), says)
+		shown.body.AddChild(row)
+		for _, spot := range each.Code {
+			app.addSpot(shown.body, "", spot, &shown.inside)
+		}
+	}
+}
+
+// addChanged shows what is new in the spec since a card was told.
+func (shown *guideWindow) addChanged(made *guide.Guide, card *guide.Card) {
+	app, theme := shown.app, shown.app.palette
+	if card.Was == "" {
+		return
+	}
+	change := code.ExcerptOfChange(diff.Between("spec.md", card.Was+"\n", card.Words()+"\n"), linesAround).Unnumbered()
+	key := "guide " + made.Path + "\n" + card.Title + "\n" + guide.Sum(card.Was+"\n"+card.Words())
+	lines := change
+	if !app.unfolded[key] {
+		lines = lines.Cut(linesShown)
+	}
+	snippet := code.NewSnippet(app.kit, lines)
+	snippet.GetWidget().LayoutData = widget.RowLayoutData{Stretch: true}
+	buttons := []widget.PreferredSizeLocateableWidget{
+		app.button("Explain it anew", "Of the spec as it is now. What you asked stays", theme.Accent, theme.OnKind, func() { shown.anew(made, card) }),
+		app.kit.FlatButton("What is here still fits", "Nothing is asked", func() {
+			card.Fits()
+			shown.build()
+		}),
+	}
+	if lines.Lines() < change.Lines() {
+		buttons = append(buttons, app.kit.FlatButton("Show all "+counted(change.Lines(), "line"), "", func() { app.unfold(key) }))
+	}
+	shown.body.AddChild(app.wrapped(app.strong, "The spec has changed here since", theme.Waits, &shown.inside),
+		app.wrapped(app.small, "Lines with + are new, with - gone. What is below is of the spec as it was", theme.Dim, &shown.inside), snippet, app.flow(&shown.inside, buttons...))
 }
 
 // plainLine is a line of Markdown without its signs.
@@ -746,6 +942,17 @@ func (shown *guideWindow) makeCard(made *guide.Guide, card *guide.Card) {
 		shown.body.AddChild(app.wrapped(app.strong, card.Status.String()+", says the spec", ink, &shown.inside),
 			app.readable(app.small, "“"+brief(plainLine(card.Says), 160)+"”", theme.Dim, &shown.inside))
 	}
+	if card.Check != nil {
+		ink := theme.Done
+		if card.Check.Count(guide.There) < len(card.Check.Claims) {
+			ink = theme.Waits
+		}
+		shown.body.AddChild(app.wrapped(app.strong, foundSays(card.Check), ink, &shown.inside))
+	}
+	if card.Gone() {
+		shown.body.AddChild(app.wrapped(app.strong, "This isn't in the spec any more", theme.Waits, &shown.inside))
+	}
+	shown.addChanged(made, card)
 	told, name := card.Telling(), cardRun(made, card, tellingOf(card.Level))
 	if told == nil {
 		shown.body.AddChild(app.readable(app.strong, card.Short, theme.Text, &shown.inside))
@@ -756,10 +963,12 @@ func (shown *guideWindow) makeCard(made *guide.Guide, card *guide.Card) {
 		shown.addTelling(told)
 	}
 	shown.addActions(made, card)
+	shown.addRun(cardRun(made, card, checkingOf), func() { shown.check(made, card) })
 	for _, way := range guide.Ways {
 		shown.addRun(cardRun(made, card, wayOf(way)), func() { shown.show(made, card, way) })
 	}
 	shown.addRun(cardRun(made, card, askingOf), func() { shown.question(made, card) })
+	shown.addCheck(card)
 	adds := []func(){func() { shown.addPictures(card) }, func() { shown.addThread(card) }}
 	if shown.asked {
 		slices.Reverse(adds) // what came last is nearest
@@ -794,6 +1003,9 @@ func (shown *guideWindow) addTelling(told *guide.Telling) {
 
 // addActions are what can be done with a card.
 func (shown *guideWindow) addActions(made *guide.Guide, card *guide.Card) {
+	if card.Gone() {
+		return // there is nothing to go by
+	}
 	app, theme := shown.app, shown.app.palette
 	offered := func(level guide.Level) bool { return level.Within() && (!app.demo || card.Told[level] != nil) }
 	var actions []widget.PreferredSizeLocateableWidget
@@ -802,6 +1014,13 @@ func (shown *guideWindow) addActions(made *guide.Guide, card *guide.Card) {
 	}
 	if offered(card.Level + 1) {
 		actions = append(actions, app.button("More technical", (card.Level+1).String(), theme.Button, theme.Text, func() { shown.level(made, card, card.Level+1) }))
+	}
+	if !app.demo && app.project.Folder != "" && shown.runs[cardRun(made, card, checkingOf)] == nil {
+		label := "Check it in the code"
+		if card.Check != nil {
+			label = "Check it again"
+		}
+		actions = append(actions, app.button(label, "Claude looks for what the spec says is there", theme.Button, theme.Text, func() { shown.check(made, card) }))
 	}
 	if !app.demo {
 		actions = append(actions,

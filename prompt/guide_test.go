@@ -83,3 +83,17 @@ func TestACardIsShownInEachWay(t *testing.T) {
 	assert.True(t, made.Empty())
 	assert.Equal(t, "It isn't built.", whyNot)
 }
+
+func TestACardIsLookedForInTheCode(t *testing.T) {
+	card := &guide.Card{Title: "Sending", Passages: []guide.Passage{{Text: "By post."}}}
+	asked := CheckCard(&guide.Guide{Title: "Shop", Cards: []*guide.Card{card}}, card, "/farm")
+	assert.Equal(t, "/farm", asked.Folder)
+	assert.Contains(t, asked.Prompt, "By post.")
+	made, err := ReadCheck(agent.Event{Reply: []byte(`{"claims":[{"says":"It sends","found":"found","note":"Here.","code":[{"file":"a.go","first_line":1,"text":"x","note":"y"}]},{"says":"Odd","found":"surely","note":""},{"says":" ","found":"found","note":""}]}`)})
+	require.NoError(t, err)
+	require.Len(t, made.Claims, 2)
+	assert.Len(t, made.Claims[0].Code, 1)
+	assert.Equal(t, guide.Unsure, made.Claims[1].Found, "what isn't one of the four isn't known")
+	_, err = ReadCheck(agent.Event{Reply: []byte(`{"claims":[]}`)})
+	require.ErrorIs(t, err, ErrNoAnswer)
+}

@@ -210,6 +210,7 @@ docs/        living specs
 - Names are in `app.strong`, titles in `app.large`, details in `app.small`.
 - Gaps are 0, 4, 8, 12, 20 or 32 (a test keeps them).
 - What a guide says of a spec is Claude's; the words it is from (`guide.Passage`) are cut from the spec by the app.
+  What a check found counts only when the app finds the lines (`Check.Prove`).
 - Theme colours in rounded images are read when made: a theme switch makes
   the cards, strip and buttons again.
 

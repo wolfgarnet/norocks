@@ -26,7 +26,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 36
+const version = 37
 
 const fileName = "project.json"
 
