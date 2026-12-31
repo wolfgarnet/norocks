@@ -166,9 +166,13 @@ type homePage struct {
 	// listed are the lines on show.
 	listed []entry
 	names  slot
-	// saysIdeas and thinking are the widths of the texts about ideas.
-	saysIdeas slot
-	thinking  slot
+	// lane is the width inside the piece of work shown large, and followed are the texts
+	// that say how something goes. says is what the lanes showed when they were made, and
+	// lookSoon counts down to comparing it.
+	lane     slot
+	followed []followed
+	says     string
+	lookSoon int
 }
 
 func newHomePage(app *app) *homePage {
@@ -213,29 +217,18 @@ func (page *homePage) pick(template *question.Template) {
 	page.app.focusSoon(page.editor)
 }
 
-// thinks says Start shows the ideas, a place apart from the work.
-func (page *homePage) thinks() bool { return page.picked == exploring }
+func (page *homePage) submit() { page.ask(page.picked) }
 
-// face turns Start to the ideas, or back to the work.
-func (page *homePage) face(ideas bool) {
-	if page.thinks() == ideas {
-		return
-	}
-	page.picked, page.all, page.discarded = nil, false, false
-	if ideas {
-		page.picked = exploring
-	}
-	page.makeEditor(page.editor.GetText())
-}
-
-func (page *homePage) submit() {
+// ask sends what is written: for a quick question, as an idea to explore, or for nil in
+// the user's own words.
+func (page *homePage) ask(template *question.Template) {
 	text := strings.TrimSpace(page.editor.GetText())
 	if text == "" {
 		page.app.window.Notices.Notify("Write a few words first")
 		return
 	}
 	page.goes.pickFor(page.app, text, nil) // sent sooner than it is picked for
-	asked, _ := page.app.newAnswer(page.picked, nil, text, false)
+	asked, _ := page.app.newAnswer(template, nil, text, false)
 	asked.Goes = chosen(page.goes.offers)
 	page.reset()
 	page.app.ask(asked)
@@ -255,16 +248,18 @@ func (page *homePage) rebuild() {
 		app.menuButton("More ▼", "The spec, the code, settings and the rest", app.moreItems),
 	))
 
-	page.listed = app.entries(page.thinks())
-	if says := waitingSays(page.listed); says != "" {
-		page.head.AddChild(app.ends(app.icon(markWaiting, theme.Waits), app.wrapped(app.strong, says, theme.Waits, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
-	}
+	page.listed, page.followed = app.entries(), nil
+	large, ahead := 0, 0
+	page.listed, large, ahead = app.inFront(page.listed)
+	page.says = page.lanesSay()
 
-	if page.thinks() {
-		page.addThinking()
-	} else {
-		page.addQuick()
+	// The place to write is at the foot, under the work. With none it is by itself, further up.
+	writes := page.foot
+	if len(page.listed) == 0 {
+		page.head.AddChild(app.room(emptyRoom))
+		writes = page.head
 	}
+	page.addQuick(writes)
 
 	var actions []widget.PreferredSizeLocateableWidget
 	if !app.demo {
@@ -279,37 +274,43 @@ func (page *homePage) rebuild() {
 		actions = append(actions, app.smallMenu("Connect your app's code ▼", "Claude goes only by what you write until then", app.connectItems))
 	}
 	if len(actions) > 0 {
-		page.head.AddChild(app.flow(&page.bar, actions...))
+		writes.AddChild(app.flow(&page.bar, actions...))
 	}
 	page.beside.rebuild()
-	total := len(page.listed)
+	for _, each := range page.listed[:large] {
+		page.content.AddChild(page.makeLane(each))
+	}
+	// What is under way is never folded away.
+	total, shown := len(page.listed)-large, max(continueShown, ahead-large)
 	if !page.all {
-		page.listed = page.listed[:min(len(page.listed), continueShown)]
+		page.listed = page.listed[:large+min(total, shown)]
 	}
 	if total > 0 {
-		says := "Continue"
-		if page.thinks() {
-			says = "Your ideas"
-		}
-		page.content.AddChild(app.wrapped(app.kit, says, theme.Dim, &page.inside))
+		page.content.AddChild(app.wrapped(app.kit, "Continue", theme.Dim, &page.inside))
 	}
-	for _, each := range page.listed {
+	for _, each := range page.listed[large:] {
 		page.content.AddChild(page.makeEntry(each))
 	}
-	if page.all && total > continueShown {
+	if page.all && total > shown {
 		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show fewer", "", func() { page.showAll(false) })))
-	} else if total > len(page.listed) {
-		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show all", counted(total, map[bool]string{true: "idea", false: "session"}[page.thinks()]), func() { page.showAll(true) })))
+	} else if total > len(page.listed)-large {
+		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show all", counted(total, "session"), func() { page.showAll(true) })))
 	}
 	page.addDiscarded()
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 }
 
+// emptyRoom is over the place to write while there is nothing else, before scaling.
+const emptyRoom = 90
+
+// room is nothing, so high.
+func (app *app) room(high float64) *widget.Container {
+	return widget.NewContainer(widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(1, int(high*app.kit.Factor()))))
+}
+
 // addQuick is where one asks for something: the quick questions, and a place to write.
-// Over it is the way to the ideas.
-func (page *homePage) addQuick() {
+func (page *homePage) addQuick(onto *widget.Container) {
 	app, theme := page.app, page.app.palette
-	page.head.AddChild(page.toIdeas())
 	starred := app.questions.Starred()
 	shown := starred[:min(len(starred), quickShown)]
 	if page.picked != nil && !slices.Contains(shown, page.picked) {
@@ -324,55 +325,18 @@ func (page *homePage) addQuick() {
 		quick = append(quick, app.button(each.Name(), each.Input, fill, ink, func() { page.pick(each) }))
 	}
 	quick = append(quick, app.menuButton("Quick questions ▼", "Every quick question, and where to change them", app.questionItems))
-	page.head.AddChild(app.flow(&page.bar, quick...), app.writing(page.editor, page.submit, startRoom))
-}
-
-// toIdeas is the way to the ideas, with how many there are.
-func (page *homePage) toIdeas() *widget.Container {
-	app, theme := page.app, page.app.palette
-	ideas := app.entries(true)
-	says := "Not sure yet what it should be? Think it through with Claude first"
-	news := slices.ContainsFunc(ideas, func(each entry) bool { return each.standing == wantsYou || each.standing == toReview })
-	switch {
-	case news:
-		says = "Claude has something for you on an idea"
-	case len(ideas) > 0:
-		says = counted(len(ideas), "idea") + " you think through with Claude"
+	spare := 0
+	if onto == page.head {
+		spare = startRoom
 	}
-	box := app.column(0, app.kit.Insets(20, 12, 8, 8))
-	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.EdgedImage(app.thinkingFill(), theme.Iteration, int(cardRadius*scale), max(1, int(scale)))
-	})
-	// Room for the icon, the button and what is around them.
-	box.AddChild(app.ends(app.icon(markClaude, theme.Iteration), app.wrapped(app.kit, says, theme.Text, &page.saysIdeas),
-		app.button(exploring.Title, exploringSays, theme.Iteration, theme.OnKind, func() { page.pick(exploring) })))
-	return box
-}
-
-// thinkingFill is behind what belongs to ideas, so that they are told from work.
-func (app *app) thinkingFill() color.Color {
-	return mix(app.palette.Iteration, app.palette.Background, 0.12)
-}
-
-// addThinking is where one begins an idea.
-func (page *homePage) addThinking() {
-	app, theme := page.app, page.app.palette
-	box := app.column(8, app.kit.Insets(20, 20, 12, 20))
-	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.EdgedImage(app.thinkingFill(), theme.Iteration, int(cardRadius*scale), max(1, int(scale)))
-	})
-	box.AddChild(
-		app.wrapped(app.large, "Think something through", theme.Strong, &page.thinking),
-		app.wrapped(app.kit, "Say what is on your mind. Claude tells you what it thinks, argues against it when it should, and says so when it is good. Nothing is planned or built.", theme.Text, &page.thinking),
-		app.writing(page.editor, page.submit, startRoom),
-	)
-	page.head.AddChild(app.flow(&page.bar, app.kit.FlatButton("← Back to the work", "Escape", func() { page.pick(nil) })), box)
+	onto.AddChild(app.flow(&page.bar, quick...), app.writing(page.editor, page.submit, spare,
+		app.button("Think it through", exploringSays, theme.Button, theme.Text, func() { page.ask(exploring) })))
 }
 
 // addDiscarded is the way to the sessions out of sight, at the end.
 func (page *homePage) addDiscarded() {
 	app := page.app
-	gone := app.sessionEntries(true, page.thinks())
+	gone := app.sessionEntries(true)
 	if len(gone) == 0 {
 		return
 	}
@@ -407,29 +371,12 @@ func markOf(standing standing) glyph {
 	return [...]glyph{markWaiting, markWorking, markReview, markDone, markDone}[standing]
 }
 
-// waitingSays is how much waits for the user; "" for nothing.
-func waitingSays(entries []entry) string {
-	count := 0
-	for _, each := range entries {
-		if each.standing == wantsYou {
-			count++
-		}
-	}
-	switch count {
-	case 0:
-		return ""
-	case 1:
-		return "1 thing needs you"
-	}
-	return fmt.Sprintf("%d things need you", count)
-}
-
 // startRoom is the room under what is written on Start, before scaling.
 const startRoom = 32
 
 // writing is a place to write in with the way to send it inside. spare is room
-// under the text.
-func (app *app) writing(editor *editor.Editor, send func(), spare int) *widget.Container {
+// under the text, and others are more to do with it than to send it.
+func (app *app) writing(editor *editor.Editor, send func(), spare int, others ...widget.PreferredSizeLocateableWidget) *widget.Container {
 	theme := app.palette
 	box := app.column(4, app.kit.Insets(4, 8, 4, 8))
 	app.kit.Background(box, func(scale float64) *image.NineSlice {
@@ -437,9 +384,16 @@ func (app *app) writing(editor *editor.Editor, send func(), spare int) *widget.C
 	})
 	box.AddChild(editor)
 	nothing := func() *widget.Container { return app.column(0, app.kit.InsetsSimple(0)) }
-	room := widget.NewContainer(widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(1, int(float64(spare)*app.kit.Factor()))))
-	box.AddChild(app.ends(room, nothing(), app.button("Send", "Enter. Shift+Enter adds a line", theme.Accent, theme.OnKind, send)))
+	box.AddChild(app.ends(app.room(float64(spare)), nothing(), app.beside(append(others, app.button("Send", "Enter. Shift+Enter adds a line", theme.Accent, theme.OnKind, send))...)))
 	return box
+}
+
+// beside puts widgets in a row, each as wide as it is.
+func (app *app) beside(children ...widget.PreferredSizeLocateableWidget) *widget.Container {
+	row := widget.NewContainer(widget.ContainerOpts.Layout(app.kit.GridLayout(8, 0,
+		widget.GridLayoutOpts.Columns(len(children)), widget.GridLayoutOpts.Stretch(make([]bool, len(children)), []bool{false}))))
+	row.AddChild(children...)
+	return row
 }
 
 // lineColours are a line's own and its edge's: lit under the mouse.
@@ -471,11 +425,34 @@ func (page *homePage) makeEntry(shown entry) *widget.Container {
 	case isKept:
 		ink = theme.Done
 	}
-	state := widget.NewText(widget.TextOpts.Text(shown.state, app.small.TextFace(), ink))
+	state := app.column(0, app.kit.InsetsSimple(0))
+	var says []widget.PreferredSizeLocateableWidget
+	idea := shown.answer != nil && shown.answer.Idea
+	switch {
+	case shown.standing == isWorking:
+		now := app.column(0, app.kit.InsetsSimple(0))
+		page.follow(now, shown, app.small, laneState)
+		says = append(says, now)
+	case !idea || shown.standing != isDone || shown.answer.Discarded:
+		says = append(says, widget.NewText(widget.TextOpts.Text(shown.state, app.small.TextFace(), ink)))
+	}
+	if idea {
+		says = append(says, app.pillIn(app.small, "Idea", theme.Iteration, theme.OnKind))
+	} else if at := app.laneOf(shown); len(at.stops) == len(workStops) && !at.ended && !shown.gone() {
+		says = append(says, app.lanePath(at, true, nil)) // how far the work is
+	}
+	state.AddChild(app.beside(says...))
 	row := app.ends(app.icon(markOf(shown.standing), app.colourOf(shown.standing)), app.wrapped(app.strong, brief(shown.title, 70), theme.Strong, &page.names), state)
 	line := app.column(0, app.kit.Insets(12, 12, 8, 8))
 	line.AddChild(row)
 	app.lightsUp(line, app.lineColours)
+	page.opens(line, shown)
+	return line
+}
+
+// opens has a line, or a lane, open what it is of wherever it is pressed.
+func (page *homePage) opens(line *widget.Container, shown entry) {
+	app := page.app
 	line.GetWidget().MouseButtonClickedEvent.AddHandler(func(event any) {
 		if click, ok := event.(*widget.WidgetMouseButtonClickedEventArgs); ok && click.Button == ebiten.MouseButtonRight {
 			return // that is for its menu
@@ -487,7 +464,6 @@ func (page *homePage) makeEntry(shown entry) *widget.Container {
 			app.popup.Open(app.entryItems(shown), point, app.root.GetWidget().Rect, false)
 		})
 	}
-	return line
 }
 
 // connectItems are the ways to give the project its code.

@@ -42,12 +42,12 @@ func TestTheListComesAndGoesWithTheRoom(t *testing.T) {
 	wide(t, app)
 	list := app.home.beside
 	assert.True(t, shows(list.content, "Claude goes by"))
-	assert.Nil(t, buttons(app.home.head)["With: your code ▼"], "it is told once")
+	assert.Nil(t, buttons(app.home.container)["With: your code ▼"], "it is told once")
 	for range 4 {
 		tick(t, app, 800, 700)
 	}
 	assert.Empty(t, list.content.Children())
-	assert.NotNil(t, buttons(app.home.head)["With: your code ▼"])
+	assert.NotNil(t, buttons(app.home.container)["With: your code ▼"])
 	wide(t, app)
 	press(t, app, list.content, "×")
 	assert.Empty(t, list.content.Children())

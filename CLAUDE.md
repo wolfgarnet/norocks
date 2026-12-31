@@ -22,7 +22,8 @@ The tests start ebiten and need a display.
 ```
 main.go      starts the window
 app.go       the window: steps, pages, sending, the reply arriving
-home.go      the Start screen, its two faces, the work and the ideas, and the frame of the calm screens
+home.go      the Start screen, and the frame of the calm screens
+lanes.go     the work on Start: where each piece is on its way, and what Claude does
 session.go   the screen of something asked: the one thing it has come to
 history.go   all that was said in a session, above that
 deeds.go     what the agent did for each thing said to it, as a list

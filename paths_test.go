@@ -23,8 +23,7 @@ const (
 func parted(t *testing.T) (*app, *question.Answer) {
 	t.Helper()
 	app, _ := atHome(t, forked)
-	press(t, app, app.home.head, "Explore an idea")
-	writes(t, app, "A shopping list")
+	begins(t, app, "A shopping list")
 	answer := app.answer(app.session.current)
 	app.stand(answer, []int{0, 1}, question.Agreed)
 	tick(t, app, 1280, 820)

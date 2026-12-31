@@ -45,7 +45,7 @@ func writes(t *testing.T, app *app, text string) {
 	t.Helper()
 	if app.page == onHome {
 		app.home.editor.SetText(text)
-		press(t, app, app.home.head, "Send")
+		press(t, app, app.home.container, "Send")
 	} else {
 		app.session.editor.SetText(text)
 		press(t, app, app.session.foot, "Send")
@@ -85,7 +85,7 @@ func TestTheAppOpensOnOnePlaceToWrite(t *testing.T) {
 
 func TestAQuestionInTheUsersOwnWords(t *testing.T) {
 	app, folder := atHome(t, explained)
-	press(t, app, app.home.head, "Send")
+	press(t, app, app.home.container, "Send")
 	assert.Empty(t, app.project.Answers, "nothing written, nothing asked")
 	writes(t, app, "Why does it start so slowly?")
 	require.Equal(t, onSession, app.page)
@@ -126,7 +126,7 @@ func TestAnAnswerThatCameMeanwhileIsMarked(t *testing.T) {
 func TestAQuickQuestionTakesTheSameBox(t *testing.T) {
 	app, folder := atHome(t, cause)
 	app.home.editor.SetText("panic: no number")
-	press(t, app, app.home.head, "Explain error")
+	press(t, app, app.home.container, "Explain error")
 	assert.Equal(t, "Explain error", app.home.picked.Name())
 	assert.Equal(t, "panic: no number", app.home.editor.GetText(), "what is written stays")
 	writes(t, app, "panic: no number")
@@ -156,7 +156,7 @@ func TestStoppingWhatIsAsked(t *testing.T) {
 	app := started(t, options{settings: runs(slow)})
 	tick(t, app, 1280, 820)
 	app.home.editor.SetText("Make a clock")
-	press(t, app, app.home.head, "Send")
+	press(t, app, app.home.container, "Send")
 	assert.Equal(t, thinking, current(app))
 	assert.True(t, shows(app.session.content, "Make a clock"))
 	assert.Nil(t, buttons(app.session.foot)["Send"], "one thing at a time")
@@ -523,7 +523,7 @@ func TestWhileItOnlyReads(t *testing.T) {
 	app := started(t, options{settings: runs(slow)})
 	tick(t, app, 1280, 820)
 	app.home.editor.SetText("Why?")
-	press(t, app, app.home.head, "Send")
+	press(t, app, app.home.container, "Send")
 	id := app.session.current
 	until(t, app, "the model", func() bool { return app.answering[id].runs.Model != "" })
 	tick(t, app, 1280, 820)
@@ -538,7 +538,7 @@ func TestWhatWillRunIsBesideSend(t *testing.T) {
 	fake, folder := agenttest.Script(t, `echo '{"type":"system","subtype":"init","model":"claude-opus-5-6"}'`+"\n"+agenttest.Lines(t, agenttest.Result(explained)))
 	app := started(t, options{settings: runs(fake)})
 	tick(t, app, 1280, 820)
-	shown := buttons(app.home.head)
+	shown := buttons(app.home.container)
 	for _, each := range []string{"Send", "Mode: Manual ▼", "Model: its default ▼", "Effort: its default ▼"} {
 		assert.NotNil(t, shown[each], each)
 	}
@@ -547,13 +547,13 @@ func TestWhatWillRunIsBesideSend(t *testing.T) {
 	app.modeItems(nil)[1].Run()
 	tick(t, app, 1280, 820)
 	assert.Equal(t, "Why?", app.home.editor.GetText(), "what is written stays")
-	assert.NotNil(t, buttons(app.home.head)["Effort: high ▼"])
-	assert.NotNil(t, buttons(app.home.head)["Mode: Accept edits ▼"])
+	assert.NotNil(t, buttons(app.home.container)["Effort: high ▼"])
+	assert.NotNil(t, buttons(app.home.container)["Mode: Accept edits ▼"])
 	writes(t, app, "Why?")
 	assert.Contains(t, contents(t, folder, "arguments"), "--effort\nhigh\n")
 	app.back()
 	tick(t, app, 1280, 820)
-	assert.NotNil(t, buttons(app.home.head)["Model: Opus 5.6 ▼"], "the default is known now")
+	assert.NotNil(t, buttons(app.home.container)["Model: Opus 5.6 ▼"], "the default is known now")
 }
 
 func TestWhatGoesAlongIsBesideSend(t *testing.T) {
@@ -563,12 +563,12 @@ func TestWhatGoesAlongIsBesideSend(t *testing.T) {
 	app.project.HideBeside = true // it tells the same
 	app.show(onHome)
 	tick(t, app, 1280, 820)
-	require.NotNil(t, buttons(app.home.head)["With: your code ▼"])
+	require.NotNil(t, buttons(app.home.container)["With: your code ▼"])
 	app.home.editor.SetText("The tractor fails in frost and rain")
 	app.focusSoon(app.home.editor)
 	until(t, app, "the pick", func() bool { return app.home.goes.label() == "With: your code, 1 document ▼" })
 	tick(t, app, 1280, 820)
-	assert.NotNil(t, buttons(app.home.head)["With: your code, 1 document ▼"], "told as it is written")
+	assert.NotNil(t, buttons(app.home.container)["With: your code, 1 document ▼"], "told as it is written")
 	assert.True(t, app.home.editor.IsFocused(), "still writing")
 	app.refresh()
 	tick(t, app, 1280, 820)
@@ -587,14 +587,14 @@ func TestWhatGoesAlongIsBesideSend(t *testing.T) {
 	}
 	toggle("✓ weather.md · picked for you")
 	toggle("✓ " + app.home.goes.offers[0].label)
-	assert.NotNil(t, buttons(app.home.head)["With: only your words ▼"])
+	assert.NotNil(t, buttons(app.home.container)["With: only your words ▼"])
 	app.show(onSettings)
 	app.show(onHome)
 	app.home.editor.SetText("The tractor fails in frost and rain again")
 	for range 3 {
 		tick(t, app, 1280, 820)
 	}
-	assert.NotNil(t, buttons(app.home.head)["With: only your words ▼"], "left out stays out")
+	assert.NotNil(t, buttons(app.home.container)["With: only your words ▼"], "left out stays out")
 
 	notes := filepath.Join(t.TempDir(), "notes.md")
 	require.NoError(t, os.WriteFile(notes, []byte("Barley too"), 0o600))

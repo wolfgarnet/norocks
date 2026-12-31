@@ -212,11 +212,14 @@ type entry struct {
 	answer *question.Answer
 }
 
-// entries are what can be continued, ideas or all else: what wants the user first, and then
+// gone says it was discarded.
+func (shown entry) gone() bool { return shown.answer != nil && shown.answer.Discarded }
+
+// entries are what can be continued: what wants the user first, and then
 // the last touched.
-func (app *app) entries(ideas bool) []entry {
-	made := app.sessionEntries(false, ideas)
-	if spec, ok := app.specEntry(); ok && !ideas {
+func (app *app) entries() []entry {
+	made := app.sessionEntries(false)
+	if spec, ok := app.specEntry(); ok {
 		made = append(made, spec)
 	}
 	slices.SortStableFunc(made, func(first entry, second entry) int {
@@ -228,11 +231,11 @@ func (app *app) entries(ideas bool) []entry {
 	return made
 }
 
-// sessionEntries are the sessions as lines, ideas or all else: those discarded, or all but those.
-func (app *app) sessionEntries(discarded bool, ideas bool) []entry {
+// sessionEntries are the sessions as lines: those discarded, or all but those.
+func (app *app) sessionEntries(discarded bool) []entry {
 	var made []entry
 	for _, each := range app.project.Answers {
-		if each.Discarded != discarded || each.Idea != ideas {
+		if each.Discarded != discarded {
 			continue
 		}
 		state, stands := app.standing(each)
@@ -294,13 +297,16 @@ func (app *app) entryItems(shown entry) []menu.Item {
 	return append(items, menu.Item{Name: "Remove…", Run: func() { app.removeAnswer(answer) }})
 }
 
+// specSettled is how a spec with nothing open is told of.
+const specSettled = "settled"
+
 // specEntry is the project's spec, with its iterations; false for none yet.
 func (app *app) specEntry() (entry, bool) {
 	spec, iterations := app.board.In(""), app.board.In(part.Listed)
 	if len(spec.Parts) == 0 && strings.TrimSpace(app.describe.editor.GetText()) == "" {
 		return entry{}, false
 	}
-	made := entry{title: "The spec: " + app.project.SpecTitle(), state: "settled", standing: isDone, when: app.project.Changed}
+	made := entry{title: "The spec: " + app.project.SpecTitle(), state: specSettled, standing: isDone, when: app.project.Changed}
 	made.open = func() { app.openSpec("") }
 	open := len(spec.LeftOpen()) + len(iterations.LeftOpen())
 	left := slices.IndexFunc(app.project.Builds, func(each *build.Build) bool { return !app.isJob(each.Iteration) && app.left(each) != nil })

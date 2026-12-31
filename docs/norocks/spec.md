@@ -325,7 +325,7 @@ can work on.
 - [x] **Phase 36: Paths.** An idea that branches and joins, and its map.
 - [x] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
 - [x] **Phase 38: A partner to think with.** Claude talks an idea through, and argues; ideas have a place apart.
-- [ ] **Phase 39: The work as a picture.** Start shows what Claude does. Its layout is proposed first.
+- [x] **Phase 39: The work as a picture.** Start shows what Claude does, a lane for each piece of work.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1636,6 +1636,34 @@ In `idea.go`, `home.go`, `question/idea.go` and `prompt/idea.go`.
 - **It is drawn from what is known,** as the map of an idea is, and asks Claude for nothing.
 - The layout is proposed to the user before it is built.
 
+Proposed and approved on 2026-12-31, with one lane large and questions answered in the session:
+- **A lane for each piece of work,** a path with five stops: Understand, Plan, Build, Check, Keep. What is behind it is
+  filled, where it is now is large, and what is ahead is an outline. A question has a lane with two stops, Asked and Answered.
+- **Under the stop it is at,** what Claude does there now: the file it reads or changes, or the command it runs, as it happens.
+  Where it waits for the user, the question itself and a button to it.
+- **One lane is large,** the first that waits for the user or else the one last at work. The others are a line high, with the same
+  path in small. Pressing a lane opens its session.
+- **What is done** is a shelf under them: a line each, folded after a few.
+- **The place to write** is at the foot, as in a session, with the quick questions over it. The band to the ideas is over the lanes.
+- **Not shown:** how far Claude is within Build, in percent or by the plan's steps. It doesn't say, so it isn't guessed at.
+- With nothing under way there are no lanes, and the place to write is in the middle.
+
+#### Phase 39, as built
+In `lanes.go` and `home.go`.
+- **Where a lane is** follows from `app.stage`, and for something asked beside the work from the work itself.
+- **A thing just asked** has the short path until Claude has replied, as it isn't known before whether it is work.
+- **Only what Claude is at now is large,** or is held up at by a question: its path, the last three things done, what it does now
+  and the question with a button to it. What a search was for isn't told, as it is a pattern.
+- **All that can be gone on with is a line** under "Continue": work with its path in small and how it stands, ideas marked "Idea",
+  and answers. At first what waited for the user was large too, as proposed, but the user found that it filled the view with details of
+  something they may not go on with.
+- **Never folded away:** what waits for the user or has something new, work that isn't kept yet, and the spec while something in it is open.
+- **It is told anew** as it happens, looked at four times a second, and made again only when something changed.
+- **An idea begins** in the same place to write, with "Think it through" beside Send. The band and the page of their own that ideas had
+  from phase 38 are gone.
+- **With nothing there yet** the place to write is somewhat down from the top, not in the exact middle.
+- Nothing new is kept in the project's file.
+
 #### For all of them
 - **The rule stays:** the agent proposes, the user decides. An idea is kept apart from the board, so nothing in it
   is in the spec before phase 35 puts it there.
@@ -1760,3 +1788,4 @@ its notifications whenever wanted.
 - 2026-12-31: phase 37 built: an idea seen another way, with sketches of screens.
 - 2026-12-31: Start for the work and ideas as thinking together, as phases 38 and 39, before the rest of phase 22.
 - 2026-12-31: phase 38 built: Claude talks an idea through, argues, says what it would mean, or only listens.
+- 2026-12-31: phase 39 built: the work on Start as lanes, from understanding to keeping. Ideas are listed under it.

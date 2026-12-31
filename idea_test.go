@@ -27,9 +27,17 @@ const (
 func ideaOn(t *testing.T) (*app, *question.Answer, string) {
 	t.Helper()
 	app, folder := atHome(t, waysOn)
-	press(t, app, app.home.head, "Explore an idea")
-	writes(t, app, "A shopping list")
+	begins(t, app, "A shopping list")
 	return app, app.answer(app.session.current), folder
+}
+
+// begins has what is written on Start thought through as an idea.
+func begins(t *testing.T, app *app, text string) {
+	t.Helper()
+	app.home.editor.SetText(text)
+	press(t, app, app.home.container, "Think it through")
+	until(t, app, "the reply", answered(app))
+	tick(t, app, 1280, 820)
 }
 
 func TestAnIdeaIsExplored(t *testing.T) {
@@ -131,9 +139,8 @@ func TestAnIdeaIsNoAnswer(t *testing.T) {
 	assert.Nil(t, app.asked.shown())
 	app.show(onHome)
 	tick(t, app, 1280, 820)
-	assert.Empty(t, app.home.listed, "it isn't among the work")
-	assert.True(t, shows(app.home.head, "1 idea you think through with Claude"))
-	press(t, app, app.home.head, "Explore an idea")
+	assert.Empty(t, paths(app), "it isn't among the work")
+	assert.True(t, shows(app.home.content, "Idea"))
 	require.Len(t, app.home.listed, 1)
 	assert.Equal(t, "an idea", app.home.listed[0].state)
 }

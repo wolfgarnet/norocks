@@ -21,7 +21,7 @@ import (
 	"github.com/wolfgarnet/norocks/question"
 )
 
-// exploring is picked on Start as a quick question is, for an idea to explore.
+// exploring stands for a quick question, for an idea to explore.
 var exploring = &question.Template{Title: "Explore an idea", Input: "What is the idea? Half a sentence is enough."}
 
 const exploringSays = "For what isn't a plan yet: Claude gives ways to go on, and you say what it becomes"

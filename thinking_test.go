@@ -77,36 +77,33 @@ func TestClaudeOnlyListens(t *testing.T) {
 	assert.False(t, answer.Listens)
 }
 
-func TestIdeasHaveAPlaceApart(t *testing.T) {
+func TestIdeasAreListedUnderTheWork(t *testing.T) {
 	app, answer, _ := ideaOn(t)
 	assert.True(t, shows(app.session.head, "Thinking together"))
+	next(t, app, explained)
+	app.show(onHome)
+	writes(t, app, "Why is it slow?")
 	press(t, app, app.session.head, "← Back")
-	assert.True(t, app.home.thinks(), "back to where it was opened")
-	assert.True(t, shows(app.home.content, "Your ideas"))
-	require.Len(t, app.home.listed, 1)
-	press(t, app, app.home.head, "← Back to the work")
-	assert.Empty(t, app.home.listed)
+	require.Len(t, app.home.listed, 2)
+	assert.Empty(t, paths(app))
+	assert.True(t, shows(app.home.content, "Idea"))
+	assert.Equal(t, "answered", app.home.listed[0].state, "the last touched is first")
+
 	app.unseen[answer.ID] = true
 	app.refresh()
 	tick(t, app, 1280, 820)
-	assert.True(t, shows(app.home.head, "Claude has something for you on an idea"))
-
-	next(t, app, explained)
-	writes(t, app, "Why is it slow?")
-	press(t, app, app.session.head, "← Back")
-	assert.False(t, app.home.thinks())
-	assert.Len(t, app.home.listed, 1)
+	assert.Equal(t, answer, app.home.listed[0].answer, "Claude has replied on it")
+	assert.True(t, shows(app.home.content, "Claude replied"))
+	assert.Empty(t, paths(app), "it doesn't take the place of the work")
 	for _, width := range []int{560, 760, 1500} {
-		for _, ideas := range []bool{false, true} {
-			app.home.face(ideas)
-			app.refresh()
-			for range 4 {
-				tick(t, app, width, 900)
-			}
-			inside := app.home.head.GetWidget().Rect
-			for label, each := range buttons(app.home.head) {
-				assert.True(t, each.GetWidget().Rect.In(inside), "%d: %s", width, label)
-			}
+		for range 4 {
+			tick(t, app, width, 900)
+		}
+		inside := app.home.container.GetWidget().Rect
+		for label, each := range buttons(app.home.container) {
+			assert.True(t, each.GetWidget().Rect.In(inside), "%d: %s", width, label)
 		}
 	}
+	app.home.listed[0].open()
+	assert.Equal(t, answer.ID, app.session.current)
 }

@@ -258,7 +258,7 @@ func (page *sessionPage) rebuild() {
 			}
 		}
 	}
-	back := app.kit.FlatButton(label, "Escape. Everything here is kept, and what is under way goes on", app.toStart)
+	back := app.kit.FlatButton(label, "Escape. Everything here is kept, and what is under way goes on", func() { app.show(onHome) })
 	if page.spec {
 		page.news.begin("spec/" + page.scope)
 		about := ""

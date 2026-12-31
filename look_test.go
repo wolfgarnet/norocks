@@ -159,9 +159,3 @@ func TestGapsAreFromOneScale(t *testing.T) {
 		}
 	}
 }
-
-func TestWhatWaitsIsSaidOnStart(t *testing.T) {
-	assert.Empty(t, waitingSays([]entry{{standing: isWorking}}))
-	assert.Equal(t, "1 thing needs you", waitingSays([]entry{{standing: wantsYou}, {standing: isDone}}))
-	assert.Equal(t, "2 things need you", waitingSays([]entry{{standing: wantsYou}, {standing: wantsYou}}))
-}
