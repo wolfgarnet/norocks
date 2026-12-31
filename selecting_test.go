@@ -165,7 +165,7 @@ func TestDiscardingASession(t *testing.T) {
 	app.discard(answer)
 	tick(t, app, 1280, 820)
 	assert.True(t, app.page == onHome)
-	assert.Empty(t, app.entries())
+	assert.Empty(t, app.entries(false))
 	assert.False(t, shows(app.home.content, answer.Title))
 
 	press(t, app, app.home.content, "Discarded · 1")
@@ -174,7 +174,7 @@ func TestDiscardingASession(t *testing.T) {
 	tick(t, app, 1280, 820)
 	assert.Contains(t, named(app.session.items(answer)), "Bring it back")
 	app.bringBack(answer)
-	assert.Len(t, app.entries(), 1)
+	assert.Len(t, app.entries(false), 1)
 
 	// Going on with one brings it back by itself.
 	app.discard(answer)

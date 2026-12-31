@@ -20,16 +20,22 @@ const (
 	Like     WayKind = "like_something"
 	InApp    WayKind = "in_your_app"
 	Join     WayKind = "join"
+	// Good is something the user said that is worth keeping, Objection the case
+	// against something, and Implication what follows from it.
+	Good        WayKind = "worth_keeping"
+	Objection   WayKind = "objection"
+	Implication WayKind = "implication"
 	// Own is what the user wrote themselves.
 	Own WayKind = "own"
 )
 
 // WayKinds are those the agent may give, in the order they are explained.
-var WayKinds = []WayKind{Shape, Asks, Fork, Scene, Around, WeakSpot, Smallest, Like, InApp, Join}
+var WayKinds = []WayKind{Shape, Asks, Fork, Scene, Around, WeakSpot, Smallest, Like, InApp, Join, Good, Objection, Implication}
 
 var wayNames = map[WayKind]string{
 	Shape: "Shape", Asks: "Question", Fork: "Fork", Scene: "Scene", Around: "Turned around", WeakSpot: "Weak spot",
 	Smallest: "Smallest version", Like: "Like something else", InApp: "In your app", Join: "Join", Own: "Yours",
+	Good: "Worth keeping", Objection: "Objection", Implication: "What it means",
 }
 
 // String is the kind's name, as shown.
@@ -37,6 +43,24 @@ func (kind WayKind) String() string { return wayNames[kind] }
 
 // Known says there is such a kind.
 func (kind WayKind) Known() bool { return wayNames[kind] != "" }
+
+// Reckons says it is nothing the idea has or does, but something to reckon with.
+func (kind WayKind) Reckons() bool {
+	return kind == Objection || kind == Implication || kind == WeakSpot
+}
+
+// Mode is how the agent takes part in a turn of an idea.
+type Mode string
+
+// The modes there are; none is as a partner who does what helps most.
+const (
+	Partner Mode = ""
+	// Against makes the case against something, Means says what would follow from it,
+	// and Listens only says it back and asks.
+	Against Mode = "against"
+	Means   Mode = "means"
+	Listens Mode = "listens"
+)
 
 // Stand is what the user makes of a way on.
 type Stand string
@@ -71,6 +95,9 @@ type Way struct {
 // Picks says it is settled by picking or answering, not by a yes.
 func (way *Way) Picks() bool { return len(way.Choices) > 0 || way.Kind == Asks }
 
+// Forks says it has ways to go that can each be explored.
+func (way *Way) Forks() bool { return way.Kind == Fork && len(way.Choices) > 1 }
+
 // open says it waits for the user: it asks something, or is to be gone into.
 func (way *Way) open() bool {
 	return way.Stand == NoStand && (way.Picks() || way.Deeper || way.Deepened)
@@ -87,6 +114,10 @@ func (section *Section) Says() string {
 			title = strings.TrimRight(title, ".") + ":"
 		}
 		title += " " + section.Way.Said
+	}
+	if section.Way != nil && section.Way.Stand == Agreed && section.Way.Kind.Reckons() {
+		// Not to be taken for something the idea is to do.
+		title = "To reckon with: " + title
 	}
 	return title
 }

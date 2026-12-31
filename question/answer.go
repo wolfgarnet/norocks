@@ -81,6 +81,10 @@ type Turn struct {
 	Plan  string   `json:"plan,omitempty"`
 	// Gist is what the agent took the idea to be, for a turn of one.
 	Gist string `json:"gist,omitempty"`
+	// Reply is what the agent said to the user then, as Markdown, and Mode how it took
+	// part.
+	Reply string `json:"reply,omitempty"`
+	Mode  Mode   `json:"mode,omitempty"`
 	// Path is the path of an idea it is on.
 	Path int       `json:"path,omitempty"`
 	When time.Time `json:"when,omitzero"`
@@ -127,6 +131,8 @@ type Answer struct {
 	Free bool `json:"free,omitempty"`
 	// Idea says it is an idea that is explored: what comes back are ways on.
 	Idea bool `json:"idea,omitempty"`
+	// Listens says the agent is only to listen and ask, for now.
+	Listens bool `json:"listens,omitempty"`
 	// Paths are the directions and sides of an idea that are explored apart, and At
 	// the one the user is on.
 	Paths []*Path `json:"paths,omitempty"`
@@ -231,7 +237,7 @@ func (answer *Answer) Last() *Turn { return &answer.Turns[len(answer.Turns)-1] }
 // Waiting says the last turn has no reply.
 func (answer *Answer) Waiting() bool {
 	last := answer.Last()
-	return len(last.Sections) == 0 && !last.Work && last.Led == ""
+	return len(last.Sections) == 0 && last.Reply == "" && !last.Work && last.Led == ""
 }
 
 // Next are what is natural to ask now: the template's follow-ups, then the

@@ -188,7 +188,7 @@ func (app *app) standing(answer *question.Answer) (string, standing) {
 		return "done", isKept
 	case exploringIt:
 		if app.unseen[answer.ID] {
-			return "an idea, with new ways on", toReview
+			return "Claude replied", toReview
 		}
 		return "an idea", isDone
 	}
@@ -212,11 +212,11 @@ type entry struct {
 	answer *question.Answer
 }
 
-// entries are what can be continued: what wants the user first, and then
+// entries are what can be continued, ideas or all else: what wants the user first, and then
 // the last touched.
-func (app *app) entries() []entry {
-	made := app.sessionEntries(false)
-	if spec, ok := app.specEntry(); ok {
+func (app *app) entries(ideas bool) []entry {
+	made := app.sessionEntries(false, ideas)
+	if spec, ok := app.specEntry(); ok && !ideas {
 		made = append(made, spec)
 	}
 	slices.SortStableFunc(made, func(first entry, second entry) int {
@@ -228,11 +228,11 @@ func (app *app) entries() []entry {
 	return made
 }
 
-// sessionEntries are the sessions as lines: those discarded, or all but those.
-func (app *app) sessionEntries(discarded bool) []entry {
+// sessionEntries are the sessions as lines, ideas or all else: those discarded, or all but those.
+func (app *app) sessionEntries(discarded bool, ideas bool) []entry {
 	var made []entry
 	for _, each := range app.project.Answers {
-		if each.Discarded != discarded {
+		if each.Discarded != discarded || each.Idea != ideas {
 			continue
 		}
 		state, stands := app.standing(each)

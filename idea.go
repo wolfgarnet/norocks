@@ -29,6 +29,9 @@ const exploringSays = "For what isn't a plan yet: Claude gives ways to go on, an
 // surpriseMe is what asks for ways on that are further off.
 const surpriseMe = "Surprise me"
 
+// askMore asks for ways on, whatever way Claude takes part otherwise.
+const askMore = "More ways to go on"
+
 // ideaShown is how many of each kind the list at the right has.
 const ideaShown = 12
 
@@ -38,7 +41,7 @@ func (app *app) explored(answer *question.Answer, last agent.Event) error {
 	if err != nil {
 		return err
 	}
-	if made.Ways = answer.Fresh(made.Ways); len(made.Ways) == 0 {
+	if made.Ways = answer.Fresh(made.Ways); len(made.Ways) == 0 && made.Reply == "" {
 		return prompt.ErrNoWays
 	}
 	app.takeWays(answer, made)
@@ -50,12 +53,21 @@ func (app *app) takeWays(answer *question.Answer, made prompt.Explored) {
 		answer.Title = title
 	}
 	turn := answer.Last()
-	turn.Sections, turn.Gist = made.Ways, made.Gist
+	turn.Sections, turn.Gist, turn.Reply = made.Ways, made.Gist, made.Reply
 }
 
 // explore goes on with an idea: with what the user made of the ways on, and what
 // they wrote.
 func (app *app) explore(answer *question.Answer, text string) {
+	mode := question.Partner
+	if answer.Listens && strings.TrimSpace(text) != "" {
+		mode = question.Listens
+	}
+	app.exploreAs(answer, text, mode)
+}
+
+// exploreAs is the same with Claude taking part in a way of the user's choosing.
+func (app *app) exploreAs(answer *question.Answer, text string, mode question.Mode) {
 	if app.answering[answer.ID] != nil || answer.Waiting() {
 		return
 	}
@@ -70,10 +82,10 @@ func (app *app) explore(answer *question.Answer, text string) {
 		said = append(said, text)
 	}
 	if len(said) == 0 {
-		said = []string{"More ways to go on"}
+		said = []string{askMore}
 	}
 	answer.Tell()
-	app.followUp(answer, strings.Join(said, "\n"))
+	app.sayNext(answer, question.Turn{Asked: strings.Join(said, "\n"), Mode: mode})
 }
 
 // settleWay changes what the user makes of a way on, so that it can be undone.
@@ -177,11 +189,11 @@ func (app *app) putDown(answer *question.Answer, title string, body string) {
 		return
 	}
 	at := answer.LastOn(answer.At)
-	if at >= 0 && len(answer.Turns[at].Sections) == 0 {
+	if at >= 0 && len(answer.Turns[at].Sections) == 0 && answer.Turns[at].Reply == "" {
 		at = -1
 	}
 	if at < 0 {
-		app.window.Notices.Notify("Wait for the first ways on, or stop Claude")
+		app.window.Notices.Notify("Wait for the first reply, or stop Claude")
 		return
 	}
 	turn := &answer.Turns[at]
@@ -196,8 +208,12 @@ func (theme *colours) wayColour(kind question.WayKind) color.Color {
 		return theme.Question
 	case question.Fork:
 		return theme.Decision
-	case question.WeakSpot:
+	case question.WeakSpot, question.Objection:
 		return theme.Risk
+	case question.Implication:
+		return theme.Note
+	case question.Good:
+		return theme.Done
 	case question.Shape, question.Smallest, question.Join:
 		return theme.Requirement
 	case question.InApp:
@@ -235,12 +251,74 @@ func (app *app) standLook(way *question.Way) (glyph, color.Color) {
 	return markWaiting, app.palette.Waits
 }
 
-// makeWays is where an idea has come to: what it is taken to be, and the ways on.
+// whoSays leads a reply: that it is Claude, and how it took part.
+func whoSays(mode question.Mode) string {
+	switch mode {
+	case question.Against:
+		return "Claude, arguing against it"
+	case question.Means:
+		return "Claude, on what it would mean"
+	case question.Listens:
+		return "Claude, listening"
+	}
+	return "Claude"
+}
+
+// thinkItems are the ways to have Claude take part. send is given what to ask, with what
+// is written.
+func (app *app) thinkItems(answer *question.Answer, send func(text string, mode question.Mode)) []menu.Item {
+	listens := "Only listen, and ask me"
+	if answer.Listens {
+		listens = "✓ " + listens
+	}
+	return []menu.Item{
+		{Name: "Argue against it", Run: func() { send("Argue against it", question.Against) }},
+		{Name: "What would it mean?", Run: func() { send("What would it mean?", question.Means) }},
+		{Name: whatIsMissing, Run: func() { send(whatIsMissing, question.Partner) }},
+		{Name: surpriseMe, Run: func() { send(surpriseMe, question.Partner) }},
+		menu.Separator,
+		{Name: listens, Run: func() { app.listen(answer, !answer.Listens) }},
+	}
+}
+
+// listen has Claude only listen and ask from now on, or be a partner again.
+func (app *app) listen(answer *question.Answer, listens bool) {
+	answer.Listens = listens
+	if listens {
+		app.window.Notices.Notify("Think aloud: Claude says it back and asks, and suggests nothing")
+	}
+	app.refresh()
+}
+
+// challenge has Claude argue against one thing, or say what would follow from it.
+func (app *app) challenge(answer *question.Answer, path []int, mode question.Mode) {
+	section := answer.Section(path...)
+	if section == nil || !app.canPart(answer) {
+		return
+	}
+	asks := "Argue against this: "
+	if mode == question.Means {
+		asks = "What would this mean: "
+	}
+	app.exploreAs(answer, asks+section.Says(), mode)
+}
+
+// makeWays is where an idea has come to: what Claude says, what it takes the idea to be,
+// and what came of the talk.
 func (page *sessionPage) makeWays(answer *question.Answer, turn int) {
 	app := page.app
-	page.lead("What I take it to be", false)
-	if gist := answer.Turns[turn].Gist; gist != "" {
-		page.content.AddChild(app.markdown(gist, &page.inside)...)
+	told := &answer.Turns[turn]
+	if told.Reply != "" {
+		page.lead(whoSays(told.Mode), false)
+		page.content.AddChild(app.markdown(told.Reply, &page.inside)...)
+	} else {
+		page.lead("What I take it to be", false)
+	}
+	if told.Gist != "" {
+		if told.Reply != "" {
+			page.content.AddChild(app.wrapped(app.small, "The idea, as I take it now", app.palette.Dim, &page.inside))
+		}
+		page.content.AddChild(app.markdown(told.Gist, &page.inside)...)
 	}
 	page.addView(answer)
 	for place := range answer.Turns[turn].Sections {
@@ -249,27 +327,37 @@ func (page *sessionPage) makeWays(answer *question.Answer, turn int) {
 	if done := ofTurn(&answer.Turns[turn]); done.some() {
 		page.offers(page.content, app.deedsButton(done, true))
 	}
-	label, tip := "More ways on", "Mark what you like first, or just go on"
+	label, tip := "More ways on", "Things to keep, go into or turn down"
 	if news := len(answer.News()); news > 0 {
 		label, tip = "Go on", "Claude is told what you made of these"
 	}
 	// What is written goes along with either.
-	send := func(text string) {
+	send := func(text string, mode question.Mode) {
 		written := strings.TrimSpace(page.editor.GetText())
 		page.editor.SetText("")
-		app.explore(answer, strings.TrimSpace(text+"\n"+written))
+		app.exploreAs(answer, strings.TrimSpace(text+"\n"+written), mode)
+	}
+	goOn := func() {
+		if answer.Listens && (len(answer.News()) > 0 || strings.TrimSpace(page.editor.GetText()) != "") {
+			send("", question.Listens)
+			return
+		}
+		send("", question.Partner)
 	}
 	buttons := []widget.PreferredSizeLocateableWidget{
-		page.main(label, tip, func() { send("") }),
-		page.other(surpriseMe, "Ways on that are further off", func() { send(surpriseMe) }),
+		page.main(label, tip, goOn),
+		app.menuButton("Think with me ▼", "Have Claude argue against it, say what it would mean, or only listen", func() []menu.Item { return app.thinkItems(answer, send) }),
 		app.menuButton("Show it ▼", "In a few lines, as a chart, as a sketch of a screen or as code", func() []menu.Item { return app.viewItems(answer) }),
 		app.menuButton("Make something of it ▼", "A spec, a piece of work or a document. The idea stays", func() []menu.Item { return app.makeItems(answer) }),
 	}
 	if !page.beside.shows() {
 		buttons = append(buttons, app.menuButton("The idea so far ▼", "What is agreed on, maybe, open and ruled out", func() []menu.Item { return app.ideaItems(answer) }))
 	}
-	page.offers(page.foot, buttons...)
-	page.write(answer.ID, "Or say it in your own words")
+	hint := "Say what you think, or ask"
+	if answer.Listens {
+		hint = "Think aloud. Claude listens, and asks"
+	}
+	page.write(answer.ID, hint, buttons...)
 }
 
 // addWay is a way on as a card. Those of earlier rounds have what can be made of
@@ -313,7 +401,7 @@ func (page *sessionPage) addWay(onto *widget.Container, inside *slot, answer *qu
 		if section.Body != "" {
 			box.AddChild(app.markdown(section.Body, inside)...)
 		}
-		app.addFigure(box, section.Figure, nil, inside)
+		app.addFigure(box, section.Figure, way.Choices, inside)
 		app.addSketch(box, section.Sketch, inside, func() []menu.Item { return app.sketchedItems(answer, path) })
 		app.addCode(box, "", section.Title, section.Code, inside)
 		if way.Against != "" {
@@ -357,23 +445,54 @@ func (page *sessionPage) addMarks(box *widget.Container, inside *slot, answer *q
 	}
 	var marks []widget.PreferredSizeLocateableWidget
 	if !way.Picks() {
-		marks = append(marks, button("Keep", "It is part of the idea", way.Stand == question.Agreed, func() { app.stand(answer, path, question.Agreed) }))
+		marks = append(marks, button(keepLabel(way), keepSays(way), way.Stand == question.Agreed, func() { app.stand(answer, path, question.Agreed) }))
 	}
 	marks = append(marks,
 		button("Go deeper", "The next ways on take this further", way.Deeper, func() { app.deepen(answer, path) }),
 		button("Maybe", "Kept in mind, and not agreed on", way.Stand == question.Maybe, func() { app.stand(answer, path, question.Maybe) }),
 		button("No", "It isn't suggested again", way.Stand == question.RuledOut, func() { app.stand(answer, path, question.RuledOut) }),
 	)
-	if len(app.partedItems(answer, path)) == 0 {
+	apart := len(app.partedItems(answer, path)) == 0
+	if apart && way.Forks() {
 		marks = append(marks, app.kit.FlatButton(apartLabel(way), apartSays, func() { app.partWay(answer, path) }))
 	}
+	marks = append(marks, app.menuButton("More ▼", "Argue against it, what it would mean, a path of its own", func() []menu.Item {
+		items := app.challengeItems(answer, path)
+		if apart && !way.Forks() {
+			items = append(items, menu.Item{Name: apartLabel(way), Run: func() { app.partWay(answer, path) }})
+		}
+		return append(items, menu.Item{Name: "Say it your way…", Run: func() { app.changeWay(answer, path) }})
+	}))
 	box.AddChild(app.flow(inside, marks...))
 }
 
 const apartSays = "A path of its own, with ways on and an idea so far of its own. This one stays as it is"
 
+// keepLabel is what agreeing to a way on is called: one grants an objection, and keeps
+// anything else.
+func keepLabel(way *question.Way) string {
+	if way.Kind.Reckons() {
+		return "Fair point"
+	}
+	return "Keep"
+}
+
+func keepSays(way *question.Way) string {
+	if way.Kind.Reckons() {
+		return "The idea has to reckon with it"
+	}
+	return "It is part of the idea"
+}
+
+func (app *app) challengeItems(answer *question.Answer, path []int) []menu.Item {
+	return []menu.Item{
+		{Name: "Argue against this", Run: func() { app.challenge(answer, path, question.Against) }},
+		{Name: "What would this mean?", Run: func() { app.challenge(answer, path, question.Means) }},
+	}
+}
+
 func apartLabel(way *question.Way) string {
-	if way.Kind == question.Fork && len(way.Choices) > 1 {
+	if way.Forks() {
 		return "Explore each apart"
 	}
 	return "Explore apart"
@@ -395,7 +514,7 @@ func (app *app) wayItems(answer *question.Answer, path []int) []menu.Item {
 		}
 		add("My own answer…", false, func() { app.writeAnswerTo(answer, path) })
 	} else {
-		add("Keep", way.Stand == question.Agreed, func() { app.stand(answer, path, question.Agreed) })
+		add(keepLabel(way), way.Stand == question.Agreed, func() { app.stand(answer, path, question.Agreed) })
 	}
 	add("Go deeper", way.Deeper, func() { app.deepen(answer, path) })
 	add("Maybe", way.Stand == question.Maybe, func() { app.stand(answer, path, question.Maybe) })
@@ -406,7 +525,7 @@ func (app *app) wayItems(answer *question.Answer, path []int) []menu.Item {
 		add(apartLabel(way), false, func() { app.partWay(answer, path) })
 	}
 	add("Say it your way…", false, func() { app.changeWay(answer, path) })
-	return append(items, menu.Separator)
+	return append(append(items, app.challengeItems(answer, path)...), menu.Separator)
 }
 
 // soFarItems are what can be done with something in the idea so far.

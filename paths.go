@@ -221,13 +221,22 @@ func (app *app) pathItems(answer *question.Answer) []menu.Item {
 // addPath says which path of an idea is on show, over it all.
 func (page *sessionPage) addPath(answer *question.Answer) {
 	app := page.app
-	if len(answer.Paths) == 0 {
+	if !answer.Idea {
 		return
 	}
-	shown := []widget.PreferredSizeLocateableWidget{
+	says := "Thinking together"
+	if answer.Listens {
+		says = "Claude only listens"
+	}
+	shown := []widget.PreferredSizeLocateableWidget{app.pillIn(app.small, says, app.palette.Iteration, app.palette.OnKind)}
+	if len(answer.Paths) == 0 {
+		page.head.AddChild(app.flow(&page.bar, append(shown, app.wrapped(app.small, "Nothing is planned or built here", app.palette.Dim, &slot{}))...))
+		return
+	}
+	shown = append(shown,
 		app.smallMenu("Path: "+brief(answer.PathName(answer.At), 50)+" ▼", "The other paths, and what can be done with them", func() []menu.Item { return app.pathItems(answer) }),
 		app.small.FlatButton("The map", "All the paths, and what each came to", func() { app.showMap(answer) }),
-	}
+	)
 	if rivals := answer.Rivals(answer.At); rivals != nil {
 		shown = append(shown, app.small.FlatButton("Compare", "Side by side with the others of the same fork", func() { app.comparePaths(answer, rivals) }))
 	}

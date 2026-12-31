@@ -427,6 +427,14 @@ func (app *app) back() {
 		app.openSession(app.session.current)
 		return
 	}
+	app.toStart()
+}
+
+// toStart leaves what is on show for where it was opened: the ideas, or the work.
+func (app *app) toStart() {
+	if answer := app.answer(app.session.current); answer != nil && app.page == onSession && !app.session.spec {
+		app.home.face(answer.Idea)
+	}
 	app.show(onHome)
 }
 

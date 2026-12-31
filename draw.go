@@ -41,7 +41,11 @@ func (topic topic) drawable() (prompt.Drawable, bool) {
 		return prompt.Drawable{Title: topic.said.Asked, Body: topic.said.Reply}, true
 	}
 	if topic.section != nil {
-		return prompt.Drawable{Title: topic.section.Title, Body: topic.section.Body}, true
+		made := prompt.Drawable{Title: topic.section.Title, Body: topic.section.Body}
+		if way := topic.section.Way; way != nil {
+			made.Choices = way.Choices // its chart is seen beside them
+		}
+		return made, true
 	}
 	shown := topic.part
 	if shown == nil || shown.Proposal != nil || !shown.Stands() || !slices.Contains([]part.Kind{part.Question, part.Decision, part.Risk, part.Note}, shown.Kind) {

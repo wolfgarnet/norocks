@@ -324,6 +324,8 @@ can work on.
 - [x] **Phase 35: What it becomes.** A spec, a piece of work or a document.
 - [x] **Phase 36: Paths.** An idea that branches and joins, and its map.
 - [x] **Phase 37: Seen another way.** Summaries, sketches and code of an idea.
+- [x] **Phase 38: A partner to think with.** Claude talks an idea through, and argues; ideas have a place apart.
+- [ ] **Phase 39: The work as a picture.** Start shows what Claude does. Its layout is proposed first.
 - [ ] **After the guard rails:** a control center for a project, with its skills and what
   else belongs to it. Only noted.
 - [ ] **Later, if missed:** work in several projects at once; sessions started in a terminal; what a change to a card
@@ -1603,6 +1605,37 @@ In `views.go`, `sketch.go`, `part/sketch.go`, `question/view.go` and `prompt/vie
 - The project's file is version 34.
 - Not tried with the real Claude.
 
+#### Phase 38: a partner to think with
+Asked for on 2026-12-31: Start is to be a visual abstraction of what Claude does, and exploring an idea a mode of its own
+where Claude is a rubber duck and a devil's advocate, shows what an idea would imply, accepts what is good and can
+show the concept.
+- **A conversation first:** Claude answers what was said. The cards are what comes of the talk, and there may be none.
+- **Honest:** it says when something is good and why, without objections for their own sake, and as plainly when it doubts.
+- **Against it, what it would mean, only listening:** asked for of the whole or of one thing.
+- **A place apart** from the work, on Start and in how it looks.
+
+#### Phase 38, as built
+In `idea.go`, `home.go`, `question/idea.go` and `prompt/idea.go`.
+- **A reply** (`Turn.Reply`) is over the cards, and what was said before goes along, the last 12 turns.
+- **New cards:** worth keeping, which is how Claude accepts what the user said; objection; and what it means. One can
+  have a chart from the start.
+- **"Think with me"** has Claude argue against it, say what it would mean, look for what is missing or surprise. "Only
+  listen, and ask me" stays on until it is turned off; "More ways on" still asks for ways then.
+- **On each card,** More has "Argue against this" and "What would this mean?", also for what is agreed on.
+- **"Fair point"** is what keeping an objection, a weak spot or an implication is called. It is then told as "To reckon with", so
+  that it isn't taken for something to build.
+- **Nothing is agreed on by Claude,** whatever it says of it. How honest it is, is its to keep to.
+- **Start** has the ideas behind a band of their own, which says when Claude has something for the user. They aren't among
+  the work, and Back from an idea leads to them.
+- The project's file is version 35.
+- Not tried with the real Claude.
+
+#### Phase 39: the work as a picture
+- **Each piece of work** goes through understanding, planning, building, checking and keeping. Start shows where each
+  is, what Claude does for it now and where it waits for the user. Pressing one opens it.
+- **It is drawn from what is known,** as the map of an idea is, and asks Claude for nothing.
+- The layout is proposed to the user before it is built.
+
 #### For all of them
 - **The rule stays:** the agent proposes, the user decides. An idea is kept apart from the board, so nothing in it
   is in the spec before phase 35 puts it there.
@@ -1725,3 +1758,5 @@ its notifications whenever wanted.
 - 2026-12-31: phase 35 built: what an idea becomes.
 - 2026-12-31: phase 36 built: an idea that branches and joins, and its map.
 - 2026-12-31: phase 37 built: an idea seen another way, with sketches of screens.
+- 2026-12-31: Start for the work and ideas as thinking together, as phases 38 and 39, before the rest of phase 22.
+- 2026-12-31: phase 38 built: Claude talks an idea through, argues, says what it would mean, or only listens.

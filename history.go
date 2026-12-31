@@ -84,7 +84,7 @@ func (app *app) history(answer *question.Answer, stands stage) []said {
 		made = append(made, said{you: turn.Asked, turn: -1, when: turn.When})
 		planning := index == planned && app.build(answer.Job()) == nil && !before
 		switch {
-		case len(turn.Sections) > 0:
+		case len(turn.Sections) > 0 || turn.Reply != "":
 			made = append(made, said{turn: index, stint: ofTurn(turn)})
 		case turn.Work && !planning:
 			plan := turn.Plan
@@ -340,7 +340,9 @@ func (page *sessionPage) addOne(onto *widget.Container, answer *question.Answer,
 			page.addCards(onto, &page.theirs, each.cards)
 		}
 	default:
-		if gist := answer.Turns[each.turn].Gist; gist != "" {
+		if reply := answer.Turns[each.turn].Reply; reply != "" {
+			onto.AddChild(app.markdown(reply, &page.theirs)...)
+		} else if gist := answer.Turns[each.turn].Gist; gist != "" {
 			onto.AddChild(app.markdown(gist, &page.theirs)...)
 		}
 		for place := range answer.Turns[each.turn].Sections {
@@ -373,6 +375,7 @@ func (app *app) wordsOf(answer *question.Answer, all []said) string {
 				}
 			}
 		default:
+			add(answer.Turns[each.turn].Reply)
 			add(answer.Turns[each.turn].Gist)
 			for _, section := range answer.Turns[each.turn].Sections {
 				add(section.Title + "\n\n" + section.Body)

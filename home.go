@@ -166,6 +166,9 @@ type homePage struct {
 	// listed are the lines on show.
 	listed []entry
 	names  slot
+	// saysIdeas and thinking are the widths of the texts about ideas.
+	saysIdeas slot
+	thinking  slot
 }
 
 func newHomePage(app *app) *homePage {
@@ -210,6 +213,21 @@ func (page *homePage) pick(template *question.Template) {
 	page.app.focusSoon(page.editor)
 }
 
+// thinks says Start shows the ideas, a place apart from the work.
+func (page *homePage) thinks() bool { return page.picked == exploring }
+
+// face turns Start to the ideas, or back to the work.
+func (page *homePage) face(ideas bool) {
+	if page.thinks() == ideas {
+		return
+	}
+	page.picked, page.all, page.discarded = nil, false, false
+	if ideas {
+		page.picked = exploring
+	}
+	page.makeEditor(page.editor.GetText())
+}
+
 func (page *homePage) submit() {
 	text := strings.TrimSpace(page.editor.GetText())
 	if text == "" {
@@ -237,30 +255,16 @@ func (page *homePage) rebuild() {
 		app.menuButton("More ▼", "The spec, the code, settings and the rest", app.moreItems),
 	))
 
-	page.listed = app.entries()
+	page.listed = app.entries(page.thinks())
 	if says := waitingSays(page.listed); says != "" {
 		page.head.AddChild(app.ends(app.icon(markWaiting, theme.Waits), app.wrapped(app.strong, says, theme.Waits, &slot{}), app.column(0, app.kit.InsetsSimple(0))))
 	}
 
-	fill, ink := color.Color(mix(theme.Accent, theme.Background, 0.18)), color.Color(theme.Text)
-	if page.picked == exploring {
-		fill, ink = theme.Accent, theme.OnKind
+	if page.thinks() {
+		page.addThinking()
+	} else {
+		page.addQuick()
 	}
-	quick := []widget.PreferredSizeLocateableWidget{app.button(exploring.Title, exploringSays, fill, ink, func() { page.pick(exploring) })}
-	starred := app.questions.Starred()
-	shown := starred[:min(len(starred), quickShown)]
-	if page.picked != nil && page.picked != exploring && !slices.Contains(shown, page.picked) {
-		shown = append(slices.Clone(shown), page.picked)
-	}
-	for _, each := range shown {
-		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
-		if each == page.picked {
-			fill, ink = theme.Accent, theme.OnKind
-		}
-		quick = append(quick, app.button(each.Name(), each.Input, fill, ink, func() { page.pick(each) }))
-	}
-	quick = append(quick, app.menuButton("▼", "Every quick question, and where to change them", app.questionItems))
-	page.head.AddChild(app.flow(&page.bar, quick...), app.writing(page.editor, page.submit, startRoom))
 
 	var actions []widget.PreferredSizeLocateableWidget
 	if !app.demo {
@@ -283,7 +287,11 @@ func (page *homePage) rebuild() {
 		page.listed = page.listed[:min(len(page.listed), continueShown)]
 	}
 	if total > 0 {
-		page.content.AddChild(app.wrapped(app.kit, "Continue", theme.Dim, &page.inside))
+		says := "Continue"
+		if page.thinks() {
+			says = "Your ideas"
+		}
+		page.content.AddChild(app.wrapped(app.kit, says, theme.Dim, &page.inside))
 	}
 	for _, each := range page.listed {
 		page.content.AddChild(page.makeEntry(each))
@@ -291,16 +299,80 @@ func (page *homePage) rebuild() {
 	if page.all && total > continueShown {
 		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show fewer", "", func() { page.showAll(false) })))
 	} else if total > len(page.listed) {
-		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show all", counted(total, "session"), func() { page.showAll(true) })))
+		page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton("Show all", counted(total, map[bool]string{true: "idea", false: "session"}[page.thinks()]), func() { page.showAll(true) })))
 	}
 	page.addDiscarded()
 	page.scroll.ScrollBy(offset - page.scroll.Offset())
 }
 
+// addQuick is where one asks for something: the quick questions, and a place to write.
+// Over it is the way to the ideas.
+func (page *homePage) addQuick() {
+	app, theme := page.app, page.app.palette
+	page.head.AddChild(page.toIdeas())
+	starred := app.questions.Starred()
+	shown := starred[:min(len(starred), quickShown)]
+	if page.picked != nil && !slices.Contains(shown, page.picked) {
+		shown = append(slices.Clone(shown), page.picked)
+	}
+	var quick []widget.PreferredSizeLocateableWidget
+	for _, each := range shown {
+		fill, ink := color.Color(theme.Button), color.Color(theme.Text)
+		if each == page.picked {
+			fill, ink = theme.Accent, theme.OnKind
+		}
+		quick = append(quick, app.button(each.Name(), each.Input, fill, ink, func() { page.pick(each) }))
+	}
+	quick = append(quick, app.menuButton("Quick questions ▼", "Every quick question, and where to change them", app.questionItems))
+	page.head.AddChild(app.flow(&page.bar, quick...), app.writing(page.editor, page.submit, startRoom))
+}
+
+// toIdeas is the way to the ideas, with how many there are.
+func (page *homePage) toIdeas() *widget.Container {
+	app, theme := page.app, page.app.palette
+	ideas := app.entries(true)
+	says := "Not sure yet what it should be? Think it through with Claude first"
+	news := slices.ContainsFunc(ideas, func(each entry) bool { return each.standing == wantsYou || each.standing == toReview })
+	switch {
+	case news:
+		says = "Claude has something for you on an idea"
+	case len(ideas) > 0:
+		says = counted(len(ideas), "idea") + " you think through with Claude"
+	}
+	box := app.column(0, app.kit.Insets(20, 12, 8, 8))
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.EdgedImage(app.thinkingFill(), theme.Iteration, int(cardRadius*scale), max(1, int(scale)))
+	})
+	// Room for the icon, the button and what is around them.
+	box.AddChild(app.ends(app.icon(markClaude, theme.Iteration), app.wrapped(app.kit, says, theme.Text, &page.saysIdeas),
+		app.button(exploring.Title, exploringSays, theme.Iteration, theme.OnKind, func() { page.pick(exploring) })))
+	return box
+}
+
+// thinkingFill is behind what belongs to ideas, so that they are told from work.
+func (app *app) thinkingFill() color.Color {
+	return mix(app.palette.Iteration, app.palette.Background, 0.12)
+}
+
+// addThinking is where one begins an idea.
+func (page *homePage) addThinking() {
+	app, theme := page.app, page.app.palette
+	box := app.column(8, app.kit.Insets(20, 20, 12, 20))
+	app.kit.Background(box, func(scale float64) *image.NineSlice {
+		return widgets.EdgedImage(app.thinkingFill(), theme.Iteration, int(cardRadius*scale), max(1, int(scale)))
+	})
+	box.AddChild(
+		app.wrapped(app.large, "Think something through", theme.Strong, &page.thinking),
+		app.wrapped(app.kit, "Say what is on your mind. Claude tells you what it thinks, argues against it when it should, and says so when it is good. Nothing is planned or built.", theme.Text, &page.thinking),
+		app.writing(page.editor, page.submit, startRoom),
+	)
+	page.head.AddChild(app.flow(&page.bar, app.kit.FlatButton("← Back to the work", "Escape", func() { page.pick(nil) })), box)
+}
+
 // addDiscarded is the way to the sessions out of sight, at the end.
 func (page *homePage) addDiscarded() {
 	app := page.app
-	gone := app.sessionEntries(true)
+	gone := app.sessionEntries(true, page.thinks())
 	if len(gone) == 0 {
 		return
 	}
@@ -308,7 +380,7 @@ func (page *homePage) addDiscarded() {
 	if page.discarded {
 		label = "Hide what is discarded"
 	}
-	page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton(label, "Sessions you are done with. Right click on one to bring it back", func() {
+	page.content.AddChild(app.flow(&page.inside, app.kit.FlatButton(label, "What you are done with. Right click on one to bring it back", func() {
 		page.discarded = !page.discarded
 		app.refresh()
 	})))

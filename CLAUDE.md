@@ -22,7 +22,7 @@ The tests start ebiten and need a display.
 ```
 main.go      starts the window
 app.go       the window: steps, pages, sending, the reply arriving
-home.go      the Start screen, and the frame of the calm screens
+home.go      the Start screen, its two faces, the work and the ideas, and the frame of the calm screens
 session.go   the screen of something asked: the one thing it has come to
 history.go   all that was said in a session, above that
 deeds.go     what the agent did for each thing said to it, as a list
@@ -34,8 +34,8 @@ sessions.go  where a session stands, the list of them, its work and check
 asking.go    the agent in the window: rounds, what is asked about a part,
              progress, cancel, failure; undo
 saving.go    saving as the user works; new, open and rename a project
-idea.go      an idea that is explored: its ways on, what the user makes of them, and
-             the idea so far
+idea.go      an idea that is talked through: what Claude says and how it takes part, the
+             ways on, what the user makes of them, and the idea so far
 outcome.go   what an idea becomes: a spec, a piece of work, a document, which is saved
              where the user says
 paths.go     the paths of an idea: exploring apart, comparing, bringing together

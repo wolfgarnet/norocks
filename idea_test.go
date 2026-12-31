@@ -78,7 +78,7 @@ func TestTheIdeaSoFarIsBeside(t *testing.T) {
 	for range scrollTicks + 1 {
 		wide(t, app)
 	}
-	assert.Equal(t, []string{"Show where it came up", "Talk about it…", "✓ Keep", "Go deeper", "Maybe", "No", "Explore apart", "Say it your way…"}, named(app.soFarItems(answer, []int{0, 0})))
+	assert.Equal(t, []string{"Show where it came up", "Talk about it…", "✓ Keep", "Go deeper", "Maybe", "No", "Explore apart", "Say it your way…", "Argue against this", "What would this mean?"}, named(app.soFarItems(answer, []int{0, 0})))
 }
 
 func TestWhatIsMadeOfAnIdeaCanBeUndone(t *testing.T) {
@@ -111,11 +111,11 @@ func TestAnIdeaThatBringsNothingNew(t *testing.T) {
 	for place := range answer.Turns[0].Sections {
 		app.stand(answer, []int{0, place}, question.RuledOut)
 	}
-	press(t, app, app.session.foot, surpriseMe)
+	app.explore(answer, surpriseMe)
 	until(t, app, "the reply", answered(app))
 	tick(t, app, 1280, 820)
 	assert.Equal(t, noReply, app.stage(answer))
-	assert.True(t, shows(app.session.content, "The reply had no new ways on in it"))
+	assert.True(t, shows(app.session.content, "The reply had nothing new in it"))
 	press(t, app, app.session.foot, "Never mind")
 	assert.Equal(t, exploringIt, app.stage(answer))
 }
@@ -131,6 +131,9 @@ func TestAnIdeaIsNoAnswer(t *testing.T) {
 	assert.Nil(t, app.asked.shown())
 	app.show(onHome)
 	tick(t, app, 1280, 820)
+	assert.Empty(t, app.home.listed, "it isn't among the work")
+	assert.True(t, shows(app.home.head, "1 idea you think through with Claude"))
+	press(t, app, app.home.head, "Explore an idea")
 	require.Len(t, app.home.listed, 1)
 	assert.Equal(t, "an idea", app.home.listed[0].state)
 }

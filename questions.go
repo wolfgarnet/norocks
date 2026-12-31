@@ -358,7 +358,13 @@ func (app *app) followUp(answer *question.Answer, asked string) {
 	if app.answering[answer.ID] != nil || answer.Waiting() {
 		return
 	}
-	answer.Turns = append(answer.Turns, question.Turn{Asked: strings.TrimSpace(asked), When: app.now(), Path: answer.At})
+	app.sayNext(answer, question.Turn{Asked: strings.TrimSpace(asked)})
+}
+
+// sayNext asks a turn, on the path of an idea that is on show.
+func (app *app) sayNext(answer *question.Answer, turn question.Turn) {
+	turn.When, turn.Path = app.now(), answer.At
+	answer.Turns = append(answer.Turns, turn)
 	app.askOrKeep(answer)
 }
 
@@ -380,7 +386,7 @@ func (app *app) runQuestion(answer *question.Answer) {
 	answer.Discarded = false // it is gone on with
 	app.asked.toEnd()
 	if app.demo && answer.Idea {
-		app.takeWays(answer, sample.Ways(len(answer.Turns)))
+		app.takeWays(answer, sample.Ways(len(answer.Turns), answer.Last().Mode))
 		app.refresh()
 		return
 	}
@@ -461,7 +467,7 @@ func (app *app) finishAnswer(run *asking, last agent.Event) {
 			app.unseen[answer.ID] = true
 			says := "Answered: "
 			if answer.Idea {
-				says = "Ways to go on with: "
+				says = "Claude replied on the idea: "
 			}
 			app.window.Notices.Notify(says + answer.Title)
 		}
