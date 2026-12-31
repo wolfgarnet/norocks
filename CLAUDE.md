@@ -51,6 +51,8 @@ rails.go     the Guard rails page: what the agent stays within, suggested, in th
              repository
 crossing.go  a guard rail that is crossed, in a plan or in work: asked about, and
              kept, allowed or changed; nothing is kept before
+limits.go    what work is held back from by the guard rails, and the commands that
+             only read, which it may run without asking
 aim.go       what a session is about, at its top, and what is for later
 templates.go the page where the questions are changed
 browse.go    the Code page: pixframe's code browser, asking about what is
@@ -86,6 +88,7 @@ theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
 rail/        a project's guard rails, and those suggested; no UI
+reads/       tells a command that only reads from any other; no UI
 question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
@@ -131,6 +134,8 @@ docs/        living specs
 - A guard rail is the user's: the agent's are `Set.Suggested` until taken. All that is
   asked passes `app.compose`, which adds them. One that is crossed is a part with a
   `Rail`, which the user settles; `app.railsSettled` holds back the work until then.
+- Work begins with its rails as the agent's own rules (`agent.Limits`), and not without. A
+  command is let through only by `reads.Only`: what it can't tell for certain is asked.
 - A change to the board goes through `app.change`, so it can be undone.
 
 ## Data

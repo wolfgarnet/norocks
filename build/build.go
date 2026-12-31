@@ -29,9 +29,11 @@ type Entry struct {
 	Kind Kind   `json:"kind"`
 	Text string `json:"text"`
 	// Detail is all of what was done, and Result how it went.
-	Detail string    `json:"detail,omitempty"`
-	Result string    `json:"result,omitempty"`
-	Failed bool      `json:"failed,omitempty"`
+	Detail string `json:"detail,omitempty"`
+	Result string `json:"result,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
+	// Passed says the app allowed it, as it only reads.
+	Passed bool      `json:"passed,omitempty"`
 	When   time.Time `json:"when"`
 	// ID is the agent's, to know how it went by.
 	ID string `json:"id,omitempty"`

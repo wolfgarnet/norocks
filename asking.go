@@ -456,6 +456,9 @@ func (app *app) explain(err error) string {
 	if errors.Is(err, agent.ErrNotFound) {
 		text += ". Install Claude Code, or choose the program in the project's settings (Ctrl+,), or for all projects in " + app.settingsPath
 	}
+	if errors.Is(err, agent.ErrLimits) {
+		text += ". Nothing was begun, as your guard rails would not have held. A newer Claude Code may help, or have them only remind"
+	}
 	return text
 }
 

@@ -44,7 +44,7 @@ func TestGuardRailsFromSuggestingToSaying(t *testing.T) {
 	press(t, app, app.rails.cards, "Take it") // the last there is
 	press(t, app, app.rails.cards, "Never")
 	assert.Equal(t, rail.Never, app.project.Rails.Rails[1].Firm)
-	assert.True(t, shows(app.rails.cards, "can't stop it from doing so yet"))
+	assert.True(t, shows(app.rails.cards, "is stopped from changing the files"))
 	app.steps.Undo()
 	assert.Equal(t, rail.Ask, app.project.Rails.Rails[1].Firm)
 	app.steps.Redo()

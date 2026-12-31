@@ -1098,6 +1098,9 @@ func (page *sessionPage) makePermission(asked *waiting) {
 	app, theme, permission := page.app, page.app.palette, asked.permission
 	page.lead("Claude asks to do this", false)
 	page.large(cut(permission.Short, 160))
+	if why := app.limitedBy(asked); why != "" {
+		page.say(why, app.palette.Risk)
+	}
 	detail, whole := spaced(permission.Detail), true
 	if lines := strings.Split(detail, "\n"); len(lines) > detailLines {
 		detail, whole = strings.Join(lines[:detailLines], "\n"), false

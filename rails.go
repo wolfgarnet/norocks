@@ -54,8 +54,8 @@ var groupSays = map[rail.Group][2]string{
 // firmSays is what each firmness comes to now. What isn't enforced says so.
 var firmSays = map[rail.Firmness]string{
 	rail.Remind: "Claude is told to keep to it",
-	rail.Ask:    "Claude is told to ask you before it crosses it. A plan or work that does is put to you",
-	rail.Never:  "Claude is told never to cross it. The app can't stop it from doing so yet, but work that did can't be kept until you have settled it",
+	rail.Ask:    "Claude is told to ask you before it crosses it. A plan or work that does is put to you, and in the work it has to ask before it changes the files or runs the commands named here",
+	rail.Never:  "Claude is stopped from changing the files and running the commands named here. A command run for something else could still change a file: the review finds that, and the work can't be kept until you have settled it",
 }
 
 func (app *app) groupColour(group rail.Group) color.Color {

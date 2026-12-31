@@ -57,7 +57,11 @@ func (app *app) stints(answer *question.Answer) []*stint {
 				now = &stint{asked: "You: " + each.Text, began: each.When}
 				made = append(made, now)
 			case each.Kind == build.Did:
-				now.deeds = append(now.deeds, deed{text: shortDeed(each.Text, built.Folder), when: each.When, failed: each.Failed, skill: each.Skill, entry: each})
+				text := shortDeed(each.Text, built.Folder)
+				if each.Passed {
+					text += passedSays
+				}
+				now.deeds = append(now.deeds, deed{text: text, when: each.When, failed: each.Failed, skill: each.Skill, entry: each})
 			}
 		}
 	}

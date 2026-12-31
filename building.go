@@ -318,6 +318,7 @@ func (app *app) work(made *build.Build, said string, documents []material.Materi
 	settings := app.agent()
 	session, err := agent.Begin(settings, agent.Work{
 		Folder: made.Folder, Mode: made.Mode, Session: made.Session, Resume: made.Begun, Rules: prompt.BuildRules, Said: prompt.Aim(said, app.writtenAim(made.Iteration)),
+		Limits: app.limits(made), Reads: app.reads(made),
 	})
 	if err != nil {
 		made.Add(build.Entry{Kind: build.Problem, Text: app.explain(err), When: app.now()})
@@ -407,6 +408,13 @@ func (app *app) takeStep(working *working, step agent.Step) {
 		}
 		delete(working.looks, step.Ended.ID)
 		working.doing = ""
+	case step.Passed != "":
+		for index := range slices.Backward(made.Log) {
+			if made.Log[index].ID == step.Passed {
+				made.Log[index].Passed = true
+				break
+			}
+		}
 	case step.Asks != nil:
 		working.waiting = append(working.waiting, &waiting{permission: step.Asks})
 		needs(step.Asks.Short)

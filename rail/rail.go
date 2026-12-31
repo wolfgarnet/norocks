@@ -158,6 +158,15 @@ func (rail Rail) Touched(files []string) []string {
 	return touched
 }
 
+// Named says a command has one of the places in it, up to a star.
+func (rail Rail) Named(command string) bool {
+	return slices.ContainsFunc(rail.Places, func(place string) bool {
+		begins, _, _ := strings.Cut(place, "*")
+		begins = strings.TrimSpace(begins)
+		return begins != "" && strings.Contains(command, begins)
+	})
+}
+
 func covers(place string, file string) bool {
 	place = path.Clean(strings.ReplaceAll(place, `\`, "/"))
 	place = strings.TrimSuffix(strings.TrimSuffix(place, "/**"), "/*")

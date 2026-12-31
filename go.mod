@@ -11,6 +11,7 @@ require (
 	github.com/hajimehoshi/ebiten/v2 v2.9.1
 	github.com/stretchr/testify v1.11.1
 	github.com/wolfgarnet/pixframe v0.0.0-20261230214828-2c1f4d8eb9ed
+	mvdan.cc/sh/v3 v3.15.0
 )
 
 require (
@@ -28,7 +29,7 @@ require (
 	golang.design/x/clipboard v0.7.0 // indirect
 	golang.org/x/exp v0.0.0-20250305212735-054e65f0b394 // indirect
 	golang.org/x/exp/shiny v0.0.0-20250305212735-054e65f0b394 // indirect
-	golang.org/x/image v0.44.0
+	golang.org/x/image v0.44.0 // indirect
 	golang.org/x/mobile v0.0.0-20231127183840-76ac6878050a // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

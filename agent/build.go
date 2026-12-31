@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -47,6 +48,11 @@ type Work struct {
 	// Rules are added to what the agent goes by.
 	Rules string
 	Said  string
+	// Limits are what it is held back from, whatever its mode.
+	Limits Limits
+	// Reads says a command only reads: it is then allowed without asking, in the
+	// modes that ask. With nil all is asked.
+	Reads func(command string) bool
 }
 
 // Step is something the agent reports as it builds: one of its fields.
@@ -57,7 +63,9 @@ type Step struct {
 	Did   *Action
 	Ended *Outcome
 	// Asks waits for a yes or a no, and Wonders for answers.
-	Asks    *Permission
+	Asks *Permission
+	// Passed is the ID of an action allowed as it only reads.
+	Passed  string
 	Wonders *Questions
 	// Withdrawn is the ID of something asked that no longer waits.
 	Withdrawn string
@@ -101,7 +109,12 @@ type Permission struct {
 	Lasting []string
 	// Edits says the mode that accepts edits would have allowed it.
 	Edits bool
+	// Limited says one of the limits it was given has it ask.
+	Limited bool
 
+	// plain says it is a command with no more to it, asked about for no other
+	// reason than that it may not be run without a yes.
+	plain   bool
 	input   json.RawMessage
 	updates []json.RawMessage
 }
@@ -174,6 +187,10 @@ func Begin(settings Settings, work Work) (*Session, error) {
 	arguments := settings.workArguments(work)
 	command := exec.CommandContext(ctx, arguments[0], arguments[1:]...)
 	command.Dir, command.Env = work.Folder, settings.environment()
+	if work.Reads != nil {
+		// Each command begins in the folder, so what it names can be found.
+		command.Env = append(command.Env, "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1")
+	}
 	ownProcessGroup(command)
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
@@ -217,9 +234,18 @@ func Begin(settings Settings, work Work) (*Session, error) {
 		}
 	}()
 	session.control("begin", map[string]any{"subtype": "initialize"})
+	limits := work.Limits.rules(work.Folder)
+	if !limits.none() {
+		// Not in its arguments, which others can see, nor in a file, which the
+		// agent could change.
+		session.control(limitsRequest, map[string]any{"subtype": "apply_flag_settings", "settings": map[string]any{"permissions": limits}})
+	}
 	// The answer holds all of its settings: only what it applies is read.
 	session.control(settingsRequest, map[string]any{"subtype": "get_settings"})
-	session.lines <- map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": work.Said}}
+	said := map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": work.Said}}
+	if limits.none() {
+		session.lines <- said
+	}
 
 	go func() {
 		defer close(steps)
@@ -227,8 +253,36 @@ func Begin(settings Settings, work Work) (*Session, error) {
 		ended := false
 		scanner := bufio.NewScanner(stdout)
 		scanner.Buffer(nil, 64<<20)
+		mode, held := work.Mode, !limits.none()
+		var late atomic.Bool
+		waits := time.AfterFunc(limitsWait, func() {
+			late.Store(true)
+			stop()
+		})
+		defer waits.Stop()
+		if !held {
+			waits.Stop()
+		}
 		for scanner.Scan() {
-			for _, step := range readStep(scanner.Bytes()) {
+			told := readStep(scanner.Bytes())
+			if held {
+				// Nothing is said to it before it has its limits.
+				switch answered, err := limitsAnswered(scanner.Bytes(), limits); {
+				case err != nil:
+					told = []Step{{Err: err}}
+				case answered && waits.Stop():
+					held = false
+					session.send(said)
+				}
+			}
+			for _, step := range told {
+				if step.Mode != "" {
+					mode = step.Mode
+				}
+				if asked := step.Asks; asked != nil && asked.plain && (mode == Manual || mode == AcceptEdits) && work.Reads != nil && work.Reads(asked.Ran) {
+					session.Allow(asked, false)
+					step = Step{Passed: asked.Action.ID}
+				}
 				if (step.Done || step.Err != nil) && !ended {
 					ended = true
 					close(over)
@@ -245,6 +299,13 @@ func Begin(settings Settings, work Work) (*Session, error) {
 		stop() // reading is over: whatever still runs is of no use
 		waitErr := command.Wait()
 		if ended {
+			return
+		}
+		if late.Load() {
+			select {
+			case steps <- Step{Err: fmt.Errorf("%w: it doesn't answer", ErrLimits)}:
+			default: // no one reads any more
+			}
 			return
 		}
 		reason := lastLines(stderr.String(), 3)
@@ -347,6 +408,8 @@ func readStep(line []byte) []Step {
 			Input       json.RawMessage   `json:"input"`
 			ToolID      string            `json:"tool_use_id"`
 			Suggestions []json.RawMessage `json:"permission_suggestions"`
+			Reason      string            `json:"decision_reason_type"`
+			From        string            `json:"decision_reason_rule_source"`
 		} `json:"request"`
 		Response struct {
 			Subtype   string `json:"subtype"`
@@ -395,7 +458,10 @@ func readStep(line []byte) []Step {
 				return []Step{{Wonders: asked}}
 			}
 		}
-		return []Step{{Asks: permission(message.RequestID, request.ToolID, request.Tool, request.Input, request.Suggestions)}}
+		asked := permission(message.RequestID, request.ToolID, request.Tool, request.Input, request.Suggestions)
+		asked.Limited = request.Reason == "rule" && request.From == "flagSettings"
+		asked.plain = request.Tool == "Bash" && (request.Reason == "" || request.Reason == "other") && plainCommand(request.Input)
+		return []Step{{Asks: asked}}
 	case "assistant", "user":
 		return blocks(message.Message.Content, message.Parent == "")
 	case "result":
@@ -412,6 +478,20 @@ func readStep(line []byte) []Step {
 		return []Step{{Done: true}}
 	}
 	return nil
+}
+
+// plainCommand says a command is asked for with nothing that changes how it is run.
+func plainCommand(input json.RawMessage) bool {
+	var given map[string]json.RawMessage
+	if json.Unmarshal(input, &given) != nil {
+		return false
+	}
+	for name := range given {
+		if !slices.Contains([]string{"command", "description", "timeout"}, name) {
+			return false
+		}
+	}
+	return true
 }
 
 // modeOf is a mode by the name to ask for it by.
@@ -541,7 +621,7 @@ func marked(mark string, text string) string {
 // the agent suggests but a change of mode, and for this session only.
 func permission(id string, toolID string, tool string, input json.RawMessage, suggestions []json.RawMessage) *Permission {
 	asked := &Permission{ID: id, Action: describe(tool, input), input: input}
-	asked.Action.ID = toolID
+	asked.Action.ID, asked.Look = toolID, lookOf(tool, input)
 	for _, each := range suggestions {
 		var update map[string]any
 		var read struct {

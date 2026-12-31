@@ -1,6 +1,6 @@
 # No Rocks: Living Spec
 
-Status: **version 1 built; version 2 built up to phase 25, but for phase 22; phase 25 to be tried**. Phases
+Status: **version 1 built; version 2 built, but for phases 22 (B and C), 30 and 32; the guard rails to be tried**. Phases
 wait for confirmation.
 
 ## Goal
@@ -304,15 +304,15 @@ can work on.
 - [x] **Phase 20: Small movements.** What is new comes in, dots beat, and what was settled
   lights up.
 - [x] **Phase 21: A plan as a picture.** The way to the goal, or a poster of it all.
-- [ ] **Phase 22: Fewer questions, and told when needed.** Proposed below, for after
-  phase 21.
+- [ ] **Phase 22: Fewer questions, and told when needed.** Part A is built, with phase 27.
+  B and C are proposed below.
 - [x] **Phase 23: Figures.** Charts and pictograms with a choice, a risk or an
   explanation, where they say more than words. Built before phase 22.
 - [x] **Phase 24: Your skills in answers too.** A setting, off from the start.
 - [x] **Phase 25: Guard rails, said.** Built before phase 22. What the project
   is, isn't, always does and leaves alone, and what a session is about.
 - [x] **Phase 26: Guard rails, noticed.** Plans and finished work compared with them.
-- [ ] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
+- [x] **Phase 27: Guard rails, stopped.** Files and commands asked about or refused.
 - [x] **Phase 28: Code in the explanation.** Snippets of the code there is, and examples of
   what would be, beside the words. Built before 26, as 29 and 31 were; 30 and 32 are proposed below.
 - [x] **Phase 29: What happened, explained.** Notes on the changed lines in "What changed".
@@ -1326,6 +1326,30 @@ to be optional.
 that the agent can't change one; for phase 27, with the real Claude Code and in every
 mode, Auto too, that "Ask me" asks and "Never" refuses.
 
+#### Phase 27 and part A of phase 22, as built
+In `agent/limits.go`, `reads/` and `limits.go`. Tried with Claude Code 2.1.358 itself, with a made-up
+model behind it, in Manual, Accept edits and Auto.
+- **"Ask me" asks and "Never" refuses** in all three, over anything the user's own settings allow.
+  The question says which guard rail it is about.
+- **The rules go to Claude Code on its standard input**, for that turn alone: not in its arguments,
+  nor in a file the agent could change. It is told what to do only once it says that it has them. If it
+  can't be given them, nothing is begun.
+- **A place** is a file or a folder as in phase 26. It is a command too, unless it is there as a file or
+  folder, ends with a slash or begins with a star. `git push` is also `git push origin` and `cd x && git push`.
+- **What the user allowed** with a plan isn't held back in that work. What came up in its review is asked
+  about, also for "Never", as it may have to be put back.
+- **Not stopped:** a script or program that changes a file. For "Ask me" also `>` and `sed -i`, where the mode
+  accepts edits: Claude Code doesn't ask then. The review finds these, as before.
+- **Commands that only read** are allowed by the app in Manual and Accept edits, by the list in phase 22:
+  each has the flags it may be given, and any other is asked about. In the log it says "allowed by the app".
+  It never answers where a rule or a hook asks, the user's own or a guard rail.
+- **Secrets:** what the app allows never takes them in, but Claude Code itself lets `cat .env` through in the
+  folder of the work without asking anyone. That was so before.
+- Each command in the work begins in its folder, so that what it names is known.
+- `echo` isn't in the list, so a command with it in is asked about, unless Claude Code lets it through itself.
+- The commands of the log in phase 22 were not tried one by one.
+- The project's file is version 30.
+
 ### Phases 28 to 32, proposed: code that explains
 Asked for on 2026-12-30: code is to be used to explain how something works, how it is or
 will be implemented, and what a change does. Today an answer has a button that leads to
@@ -1545,3 +1569,4 @@ its notifications whenever wanted.
 - 2026-12-31: phase 31 built: what changed can be read after the copy is removed.
 - 2026-12-31: phase 26 built: plans and work are compared with the guard rails, and the user settles what crosses one.
 - 2026-12-31: phase 33 built: messages copied, text selected, sessions discarded.
+- 2026-12-31: phase 27 and part A of phase 22 built: guard rails that stop, and commands that only read let through.

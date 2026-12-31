@@ -319,6 +319,9 @@ func (page *buildPage) addLog(made *build.Build) {
 			if each.Failed {
 				label, ink = "×  "+cut(each.Text, 100)+": failed", theme.Risk
 			}
+			if each.Passed {
+				label += passedSays
+			}
 			page.cards.AddChild(app.flow(&page.width, app.wrapped(app.kit, label, ink, &slot{width: max(0, page.width.width-int(90*app.kit.Factor()))}),
 				app.kit.FlatButton("Show", "All of it, and how it went", func() { page.showEntry(each) })))
 		}
@@ -330,6 +333,9 @@ func (page *buildPage) showEntry(entry build.Entry) { page.app.reader.open(page.
 // entryText is all of something done, and how it went.
 func (app *app) entryText(entry build.Entry) read {
 	text := entry.Detail
+	if entry.Passed {
+		text += "\n\nThe app allowed it without asking you, as it only reads. That can be changed in Settings."
+	}
 	if entry.Result != "" {
 		text += "\n\nHOW IT WENT\n\n" + entry.Result
 	}
@@ -395,6 +401,9 @@ func (page *buildPage) addPermission(box *widget.Container, asked *waiting) {
 	say := func(text string, ink color.Color) { box.AddChild(app.wrapped(app.kit, text, ink, &page.inside)) }
 	say("The agent asks to do this", theme.Note)
 	say(cut(permission.Short, 200), theme.Strong)
+	if why := app.limitedBy(asked); why != "" {
+		say(why, theme.Risk)
+	}
 	detail, whole := spaced(permission.Detail), true
 	if lines := strings.Split(detail, "\n"); len(lines) > detailLines {
 		detail, whole = strings.Join(lines[:detailLines], "\n"), false

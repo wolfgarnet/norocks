@@ -119,6 +119,9 @@ func lookOf(tool string, input json.RawMessage) *Look {
 // ErrNotFound is an agent whose program isn't there.
 var ErrNotFound = errors.New("the agent's program was not found")
 
+// ErrLimits is an agent that can't be held to the limits given.
+var ErrLimits = errors.New("the agent could not be given its limits")
+
 // unread are the files kept from the agent in a folder it may read: they
 // tend to hold secrets, and what it reads is sent to its provider.
 var unread = []string{".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_ed25519*"}
