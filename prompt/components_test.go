@@ -16,7 +16,7 @@ import (
 
 func TestManyFilesAreToldByTheirFolders(t *testing.T) {
 	few := []component.File{{Path: "a/b.go", Size: 2048}, {Path: "main.go", Size: 7}}
-	request := Components("A shop.", few, false, "/code")
+	request := Components("A shop.", few, false, nil, "/code")
 	assert.Contains(t, request.Prompt, "a/b.go (2 kB)\nmain.go (7 bytes)\n")
 	assert.Contains(t, request.Prompt, "A shop.")
 	assert.Equal(t, "/code", request.Folder)
@@ -25,7 +25,7 @@ func TestManyFilesAreToldByTheirFolders(t *testing.T) {
 	for index := range listedMost + 1 {
 		many = append(many, component.File{Path: fmt.Sprintf("a/%d.go", index), Size: 1024})
 	}
-	request = Components("", many, true, "/code")
+	request = Components("", many, true, nil, "/code")
 	assert.Contains(t, request.Prompt, "a/ (2501 files, 2501 kB)")
 	assert.NotContains(t, request.Prompt, "a/7.go")
 	assert.Contains(t, request.Prompt, "There are more files than these")
@@ -71,8 +71,10 @@ func TestAComponentIsLookedInside(t *testing.T) {
 	whole := &component.Map{Folder: "/code", Components: []*component.Component{one}}
 	files := []component.File{{Path: "pay.go"}, {Path: "back.go"}}
 	has := func(_ string, name string) bool { return name == "Take" }
-	assert.Contains(t, Inside(whole, one, files).Prompt, `"back.go"`)
+	assert.Contains(t, Inside(whole, one, files, nil).Prompt, `"back.go"`)
 	assert.True(t, json.Valid([]byte(insideSchema)))
+	assert.NotContains(t, Inside(whole, one, files, nil).Prompt, "divided_by_the_user")
+	assert.Contains(t, Inside(whole, one, files, []*component.Component{{Name: "Mine"}}).Prompt, `"name": "Mine"`)
 	read := func(reply string) ([]*component.Component, string, error) {
 		return ReadInside(agent.Event{Reply: json.RawMessage(reply)}, one, files, has)
 	}

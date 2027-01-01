@@ -46,16 +46,11 @@ func TestAFolderWhoseFilesAreOthersIsNoComponent(t *testing.T) {
 func TestWhatWasToldIsKept(t *testing.T) {
 	said := guide.Explained{Told: map[guide.Level]*guide.Telling{guide.Plain: {Text: "kept"}}}
 	before := &Map{Folder: "/a", At: 1, Components: []*Component{{Name: "Keeping", Places: []string{"a", "b"}, Explained: said}, {Name: "Other", Places: []string{"c"}, Explained: said}}}
-	now := func(folder string) *Map {
-		made := &Map{Folder: folder, Components: []*Component{{Name: "Other", Places: []string{"d"}}, {Name: "Keeping", Places: []string{"b", "a"}}}}
-		made.Keep(before)
-		return made
-	}
-	made := now("/a")
+	made := before
+	assert.Equal(t, Replaced, made.Found(nil, []*Component{{Name: "Other", Places: []string{"d"}}, {Name: "Keeping", Places: []string{"b", "a"}}}))
 	assert.Nil(t, made.Components[0].Told, "it is of other files")
 	assert.NotNil(t, made.Components[1].Told)
 	assert.Equal(t, 2, made.At)
-	assert.Nil(t, now("/b").Components[1].Told, "another application")
 	made.At = 7
 	assert.Nil(t, made.Component())
 }
@@ -117,9 +112,8 @@ func TestWhatIsSmallIsNotLookedInside(t *testing.T) {
 func TestWhatWasFoundInsideIsKept(t *testing.T) {
 	part := &Component{Name: "Part", Places: []string{"a"}}
 	old := &Component{Name: "Keeping", Places: []string{"a", "b"}, Parts: []*Component{part}, At: 1}
-	before := &Map{At: 1, Components: []*Component{old}}
-	made := &Map{Components: []*Component{{Name: "New", Places: []string{"c"}}, {Name: "Keeping", Short: "Anew.", Places: []string{"a", "b"}}}}
-	made.Keep(before)
+	made := &Map{At: 1, Components: []*Component{old}}
+	made.Found(nil, []*Component{{Name: "New", Places: []string{"c"}}, {Name: "Keeping", Short: "Anew.", Places: []string{"a", "b"}}})
 	assert.Same(t, old, made.Components[1], "what is under way for it still counts")
 	assert.Equal(t, "Anew.", old.Short)
 	assert.Same(t, part, made.Component())

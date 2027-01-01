@@ -47,8 +47,8 @@ var componentsSchema = `{"type": "object", "additionalProperties": false, "requi
     "places": {"type": "array", "minItems": 1, "items": {"type": "string", "description": "A file, or a folder with / after it"}}}}}}}`
 
 // Components asks what an application consists of. application says what it is, and more
-// that there are more files than were listed.
-func Components(application string, files []component.File, more bool, folder string) agent.Request {
+// that there are more files than were listed. settled are those the user made of it.
+func Components(application string, files []component.File, more bool, settled []*component.Component, folder string) agent.Request {
 	var out strings.Builder
 	if application = strings.TrimSpace(application); application != "" {
 		out.WriteString("<application>\n" + application + "\n</application>\n\n")
@@ -57,8 +57,25 @@ func Components(application string, files []component.File, more bool, folder st
 	if more {
 		out.WriteString("\nThere are more files than these. Name folders for what you can't see all of.\n")
 	}
-	out.WriteString("\nFind the components of this application.\n")
+	out.WriteString(asSettled(settled) + "\nFind the components of this application.\n")
 	return reading(agent.Request{System: componentsSystem, Schema: componentsSchema, Prompt: out.String()}, folder)
+}
+
+// asSettled says how the user has it divided; "" for not at all.
+func asSettled(settled []*component.Component) string {
+	if len(settled) == 0 {
+		return ""
+	}
+	var all []namedPart
+	for _, each := range settled {
+		all = append(all, namedPart{Name: each.Name, Short: each.Short, Places: each.Places})
+	}
+	data, err := json.MarshalIndent(all, "", " ")
+	if err != nil {
+		// Strings of our own: it can't fail.
+		panic(fmt.Errorf("writing components for the agent: %w", err))
+	}
+	return "\n<divided_by_the_user>\n" + string(data) + "\n</divided_by_the_user>\n\nThey divided and named it so themselves. Give the same back, names and places as they are, but for what the code no longer fits, and what has no place in it yet.\n"
 }
 
 // listing names files with their sizes, or for very many how much each folder has.
@@ -168,13 +185,13 @@ var insideSchema = `{"type": "object", "additionalProperties": false, "required"
     "places": {"type": "array", "minItems": 1, "items": {"type": "string", "description": "A file, a folder with / after it, or a file, # and a name in it"}}}}},
   "why_whole": {"type": "string", "description": "Only when there are no parts"}}}`
 
-// Inside asks what a component consists of.
-func Inside(whole *component.Map, one *component.Component, files []component.File) agent.Request {
+// Inside asks what a component consists of. settled are the parts the user made of it.
+func Inside(whole *component.Map, one *component.Component, files []component.File, settled []*component.Component) agent.Request {
 	said := toldOf(whole, one, files)
 	if told := one.Known(one.Level); told != nil {
 		said.Told = told.Text
 	}
-	return reading(agent.Request{System: insideSystem, Schema: insideSchema, Prompt: said.prompt("Look inside this component, and find its parts.")}, whole.Folder)
+	return reading(agent.Request{System: insideSystem, Schema: insideSchema, Prompt: said.prompt("Look inside this component, and find its parts.\n" + asSettled(settled))}, whole.Folder)
 }
 
 // ReadInside reads the parts of a component with files, or why it has none. has says

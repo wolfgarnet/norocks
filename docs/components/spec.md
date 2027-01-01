@@ -1,6 +1,6 @@
 # Components
 
-Status: approved on 2027-01-01. Phases 1 to 3 are built, and are to be tried on real projects.
+Status: approved on 2027-01-01. Phases 1 to 4 are built, and are to be tried on real projects.
 
 ## Goal
 One should understand how an application is made without reading its code: what it consists of, what each
@@ -93,7 +93,7 @@ Each component begins with a picture, before the words. There are two kinds:
 - [ ] **Tried** on norocks and on one other project.
 - [x] **Phase 2: Going down.** Look inside, as far as there are parts, with the way down on top.
 - [x] **Phase 3: The map.** What uses what, backed by code, drawn at each step down and pressed to go there.
-- [ ] **Phase 4: Yours to change.** Rename, join, split off, remove and move, kept when Claude looks again.
+- [x] **Phase 4: Yours to change.** Rename, join, split off, remove and move, kept when Claude looks again.
 - [ ] **Phase 5: As the code changes.** What changed since, looked at again by itself, and files that are new.
 - [ ] **Phase 6: Used elsewhere.** In the one search, as the subject of a session, and which components a build touched.
 
@@ -140,6 +140,20 @@ In `joins.go` and `component/uses.go`.
 - **Where there is no room** for the map it is a list that says where each leads, as with the other charts.
 - The project's file is version 42.
 
+### Phase 4, as built
+In `changing.go` and `component/change.go`.
+- **Change,** on each component and part: rename it, join it with one beside it, take it out of what it is in, or remove it.
+- **Joining** makes a new component with the two as its parts, so that nothing told of them is lost.
+- **Files:** pressing one in a list opens it, moves it to another component or part, or makes a component of it. A component keeps at
+  least one file: the last is not moved away.
+- **Undo** is at the foot, and Ctrl+Z; Ctrl+Y does it again. It is of this window alone, and is gone once another project is opened.
+  What was told since stays.
+- **When Claude looks again** it is told how the user has it. Where they only named things, the names stay as long as the files are the
+  same. Otherwise what differs is suggested, as a whole, with what is new in it: "Take this" or "Keep mine".
+- **The map** follows a new name, and two that were joined. What was taken out has its uses looked at anew. A use that was shown by a file that
+  moved is gone.
+- The project's file is version 43.
+
 ## Settled
 As proposed, on 2027-01-01: it is opened from the Code page and under More; a file has one home; and a flow chart is made when its
 component is opened.
@@ -152,3 +166,4 @@ component is opened.
 - 2027-01-01: phase 1 built.
 - 2027-01-01: phase 2 built, before the trial.
 - 2027-01-01: phase 3 built, before the trial.
+- 2027-01-01: the map seen by the user, and stays where it is. Phase 4 built.

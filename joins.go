@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	stdimage "image"
+	"slices"
 	"strings"
 
 	"github.com/ebitenui/ebitenui/widget"
@@ -31,10 +32,10 @@ func (shown *componentsWindow) joinsDue(made *component.Map, holder *component.C
 
 // join has Claude find which of the components makes use of which.
 func (shown *componentsWindow) join(made *component.Map, holder *component.Component) {
-	among := made.In(holder)
+	among, names := made.In(holder), namesOf(made.In(holder))
 	files := func(one *component.Component) []component.File { return shown.filesOf(made, one) }
 	shown.ask(joinsRun(holder), "finding what uses what", prompt.Joins(made, holder, files), func(last agent.Event) error {
-		if !component.Same(among, made.In(holder)) {
+		if !component.Same(among, made.In(holder)) || !slices.Equal(names, namesOf(among)) {
 			return nil // it is of parts that are others now, and is looked at again
 		}
 		joins, err := prompt.ReadJoins(last, among, files, func(spot part.Spot) bool { return !shown.app.excerpt("", spot).gone })
@@ -44,6 +45,14 @@ func (shown *componentsWindow) join(made *component.Map, holder *component.Compo
 		made.Join(holder, joins)
 		return nil
 	})
+}
+
+func namesOf(all []*component.Component) []string {
+	var names []string
+	for _, each := range all {
+		names = append(names, each.Name)
+	}
+	return names
 }
 
 // addJoins draws how all that is in a component is joined, each to be pressed to go there.

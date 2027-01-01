@@ -72,6 +72,8 @@ guides.go    a spec, explained: the page over the window with a card for each th
 components.go what the application is made of: its components over the window, each told,
              with a flow chart, its code and its files
 joins.go     which of them uses which, drawn, and the code that shows it
+changing.go  the components named, joined, taken apart and given files by the user, and what
+             Claude would rather have
 errands.go   what Claude does for those two windows, and what they both show
 choosing.go  the list of specs to have explained: in groups, and searched
 searching.go the one search for all there is in the project (Ctrl+P)
@@ -157,7 +159,8 @@ docs/        living specs
   `Rail`, which the user settles; `app.railsSettled` holds back the work until then.
 - Work begins with its rails as the agent's own rules (`agent.Limits`), and not without. A
   command is let through only by `reads.Only`: what it can't tell for certain is asked.
-- A change to the board goes through `app.change`, so it can be undone.
+- A change to the board goes through `app.change`, so it can be undone. One to the components goes
+  through `componentsWindow.change`: how the user divided or named them is only replaced when they say so.
 
 ## Data
 

@@ -5,12 +5,15 @@ import (
 	stdimage "image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/wolfgarnet/pixframe/menu"
 
 	"github.com/wolfgarnet/norocks/component"
 	"github.com/wolfgarnet/norocks/guide"
@@ -338,4 +341,95 @@ func TestWhatUsesWhatIsOfThePartsThereAre(t *testing.T) {
 	until(t, app, "the reply", foundAll(app))
 	assert.Nil(t, one.Joins)
 	assert.False(t, window.joinsDue(made, one), "one alone uses none")
+}
+
+// pickItem takes an item of a menu, and of the one under it.
+func pickItem(t *testing.T, items []menu.Item, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		at := slices.IndexFunc(items, func(each menu.Item) bool { return each.Name == name })
+		require.GreaterOrEqual(t, at, 0, "no %q among %v", name, named(items))
+		if items[at].Run != nil {
+			items[at].Run()
+			return
+		}
+		items = items[at].Items
+	}
+}
+
+func TestTheComponentsAreTheUsersToChange(t *testing.T) {
+	app, made := atComponents(t)
+	window, web, pay := app.components, made.Components[0], made.Components[1]
+	for _, each := range made.Components {
+		each.Tell(guide.Plain, &guide.Telling{Text: "It is told."})
+	}
+	window.goOn(made, pay)
+	tick(t, app, 1280, 820)
+	assert.Nil(t, buttons(window.panel)["Undo"], "nothing is changed")
+	assert.NotNil(t, buttons(window.body)["Change ▼"])
+	pickItem(t, window.changeItems(made, pay), "Rename it…")
+	assert.True(t, app.forms.IsOpen())
+	app.forms.Close()
+	window.change("Rename it", func(made *component.Map) error { return made.Rename(pay, "Money", "It comes in.") })
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "Money"))
+	press(t, app, window.panel, "Undo")
+	assert.Equal(t, "Paying", pay.Name)
+	window.steps.Redo()
+	assert.Equal(t, "Money", pay.Name)
+
+	readme := component.File{Path: "README.md"}
+	pickItem(t, window.fileItems(made, nil, readme), "Put it in", "Money")
+	assert.Len(t, window.filesOf(made, pay), 2)
+	pickItem(t, window.fileItems(made, pay, component.File{Path: "pay.go"}), "Move it to", "Choosing a tractor")
+	assert.Len(t, window.filesOf(made, web), 2)
+	pickItem(t, window.fileItems(made, pay, readme), "Move it to", "Choosing a tractor")
+	assert.Len(t, window.filesOf(made, pay), 1, "it would have none left")
+
+	pickItem(t, window.changeItems(made, pay), "Remove it")
+	assert.Len(t, made.Components, 1)
+	assert.Nil(t, made.Component(), "back at the whole")
+	window.steps.Undo()
+	assert.Len(t, made.Components, 2)
+	assert.Same(t, pay, made.Component())
+
+	pickItem(t, window.changeItems(made, pay), "Join it with", "Choosing a tractor")
+	assert.True(t, app.forms.IsOpen())
+	app.forms.Close()
+	window.change("Join them", func(made *component.Map) error {
+		both, err := made.Merge(pay, web, "All", "")
+		made.Show(both)
+		return err
+	})
+	both := made.Component()
+	assert.Equal(t, "All", both.Name)
+	window.goOn(made, web)
+	pickItem(t, window.changeItems(made, web), "Take it out of All")
+	assert.Equal(t, []*component.Component{both, web}, made.Components)
+	assert.Same(t, web, made.Component())
+}
+
+func TestClaudeSuggestsWhereTheUserDivided(t *testing.T) {
+	app, made := atComponents(t)
+	window, pay := app.components, made.Components[1]
+	window.change("Remove it", func(made *component.Map) error { return made.Remove(made.Components[0]) })
+	made.Joins = &component.Joins{}
+	folder := next(t, app, shopMade)
+	press(t, app, window.panel, "Look again")
+	until(t, app, "the components", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.Contains(t, contents(t, folder, "prompt"), "divided_by_the_user")
+	assert.Len(t, made.Components, 1, "it is as the user made it")
+	assert.True(t, shows(window.body, "Claude would divide it otherwise"))
+	assert.True(t, shows(window.body, "Choosing a tractor · 1 file, new"))
+	assert.True(t, shows(window.body, "Paying · 1 file, as it is"))
+	press(t, app, window.body, "Keep mine")
+	assert.False(t, shows(window.body, "Claude would divide it otherwise"))
+	press(t, app, window.panel, "Undo")
+	press(t, app, window.body, "Take this")
+	require.Len(t, window.theMap().Components, 2)
+	assert.Same(t, pay, made.Components[1])
+	press(t, app, window.panel, "Undo")
+	assert.Len(t, made.Components, 1)
+	assert.NotEmpty(t, made.Suggested)
 }

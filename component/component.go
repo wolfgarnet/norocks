@@ -38,6 +38,11 @@ type Component struct {
 	Whole string       `json:"whole,omitempty"`
 	// Joins are how its parts are joined; nil while that wasn't looked at.
 	Joins *Joins `json:"joins,omitempty"`
+	// Renamed says its name is the user's, and Own that its parts are divided as the user
+	// wants them. Suggested is how Claude would divide them then.
+	Renamed   bool         `json:"renamed,omitempty"`
+	Own       bool         `json:"own,omitempty"`
+	Suggested []*Component `json:"suggested,omitempty"`
 }
 
 // Map is the whole of them.
@@ -50,6 +55,9 @@ type Map struct {
 	Components []*Component `json:"components"`
 	// Joins are how those are joined; nil while that wasn't looked at.
 	Joins *Joins `json:"joins,omitempty"`
+	// Own says they are divided as the user wants them, and Suggested is how Claude would.
+	Own       bool         `json:"own,omitempty"`
+	Suggested []*Component `json:"suggested,omitempty"`
 	// At is the one the user is at: 1 is the first, and 0 the whole.
 	At   int       `json:"at,omitempty"`
 	When time.Time `json:"when"`
@@ -219,33 +227,20 @@ func (one *Component) Divisible(files []File) bool {
 	return size >= smallest
 }
 
-// Keep takes over from the map before it the components that are as they were, with what
-// was told of them and what was found inside, and where the user was.
-func (made *Map) Keep(before *Map) {
-	if before == nil || before.Folder != made.Folder {
-		return
-	}
-	made.At = Kept(made.Components, before.Components, before.At)
-	if Same(made.Components, before.Components) {
-		made.Joins = before.Joins
-	}
-}
-
 // Kept puts those of before that have the same name and places in the place of the new, so
 // that what is under way for them still counts. It gives where the one at that place is now,
 // 0 for nowhere.
 func Kept(found []*Component, before []*Component, at int) int {
 	now := 0
-	for index, each := range found {
-		place := slices.IndexFunc(before, func(old *Component) bool {
-			return old.Name == each.Name && slices.Equal(slices.Sorted(slices.Values(old.Places)), slices.Sorted(slices.Values(each.Places)))
-		})
-		if place < 0 {
+	for index, old := range matched(found, before) {
+		if old == nil {
 			continue
 		}
-		before[place].Short = each.Short
-		found[index] = before[place]
-		if place+1 == at {
+		if !old.Renamed {
+			old.Short = found[index].Short
+		}
+		found[index] = old
+		if slices.Index(before, old)+1 == at {
 			now = index + 1
 		}
 	}

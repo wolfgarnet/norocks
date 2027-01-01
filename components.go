@@ -13,6 +13,8 @@ import (
 
 	"github.com/wolfgarnet/pixframe"
 	"github.com/wolfgarnet/pixframe/form"
+	"github.com/wolfgarnet/pixframe/history"
+	"github.com/wolfgarnet/pixframe/keys"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/widgets"
 
@@ -42,7 +44,9 @@ const (
 type componentsWindow struct {
 	errands
 
-	app    *app
+	app *app
+	// steps are what the user changed here, to be undone here.
+	steps  history.History
 	ui     *ebitenui.UI
 	panel  *widget.Container
 	list   *widget.Container
@@ -90,6 +94,7 @@ func (shown *componentsWindow) isOpen() bool { return shown.shows }
 // reset closes it and stops what it was at, as for another project.
 func (shown *componentsWindow) reset() {
 	shown.stopAll()
+	shown.steps.Clear()
 	shown.shows, shown.listed, shown.loading, shown.files = false, nil, nil, false
 }
 
@@ -145,16 +150,25 @@ func (shown *componentsWindow) find() {
 	if len(files) == 0 {
 		return
 	}
-	request := prompt.Components(app.describe.editor.GetText(), files, shown.listed.more, folder)
+	request := prompt.Components(app.describe.editor.GetText(), files, shown.listed.more, usersOwn(shown.theMap(), nil), folder)
 	shown.ask(findingOf, "looking at the code to find what it consists of", request, func(last agent.Event) error {
 		made, err := prompt.ReadComponents(last, files)
 		if err != nil {
 			return err
 		}
 		made.Folder, made.When = folder, app.now()
-		made.Keep(app.project.Components)
+		shown.linger = 0
 		delete(shown.failures, joinsRun(nil))
-		app.project.Components, shown.linger = made, 0
+		if now := app.project.Components; now == nil || now.Folder != folder {
+			shown.steps.Clear()
+			app.project.Components = made
+		} else {
+			if back := now.Shape(); shown.took(now, nil, made.Components) == component.Replaced {
+				now.About, now.Figure = made.About, made.Figure
+				shown.canUndo("Look again", now, back)
+			}
+			now.When = made.When
+		}
 		if !shown.shows {
 			app.window.Notices.Notify("What the application consists of is found: More, " + componentsName)
 		}
@@ -207,17 +221,23 @@ const insideOf = "inside"
 // kept as they are.
 func (shown *componentsWindow) lookInside(made *component.Map, one *component.Component) {
 	files, folder := shown.filesOf(made, one), made.Folder
-	shown.ask(componentRun(one, insideOf), "looking inside it", prompt.Inside(made, one, files), func(last agent.Event) error {
+	shown.ask(componentRun(one, insideOf), "looking inside it", prompt.Inside(made, one, files, usersOwn(made, one)), func(last agent.Event) error {
 		parts, why, err := prompt.ReadInside(last, one, files, func(file string, name string) bool { return codebase.Names(folder, file, name) })
 		if err != nil {
 			return err
 		}
-		one.At = component.Kept(parts, one.Parts, one.At)
-		if !component.Same(parts, one.Parts) {
-			one.Joins = nil
-			delete(shown.failures, joinsRun(one))
+		if len(parts) == 0 {
+			if one.Whole = why; len(one.Parts) > 0 {
+				app := shown.app
+				app.window.Notices.Notify("Claude finds no parts in it now. Those there are stay")
+			}
+			return nil
 		}
-		one.Parts, one.Whole = parts, why
+		if back := made.Shape(); shown.took(made, one, parts) == component.Replaced {
+			one.Whole = ""
+			delete(shown.failures, joinsRun(one))
+			shown.canUndo("Look inside", made, back)
+		}
 		return nil
 	})
 }
@@ -496,13 +516,14 @@ func (shown *componentsWindow) makeList(made *component.Map) widget.PreferredSiz
 
 func (shown *componentsWindow) makeWhole(made *component.Map) {
 	app := shown.app
+	shown.addSuggested(made, nil)
 	app.addFigure(shown.body, made.Figure, nil, &shown.inside)
 	shown.body.AddChild(app.markdown(made.About, &shown.inside)...)
 	shown.addJoins(made, nil)
 	of, left := made.Divide(shown.known())
 	shown.addLines(made, made.Components, func(one *component.Component) int { return len(of[one]) })
 	if len(left) > 0 {
-		shown.addFiles("In no component: "+counted(len(left), "file"), "As documents and settings, or what was missed", left)
+		shown.addFiles("In no component: "+counted(len(left), "file"), "As documents and settings, or what was missed", made, nil, left)
 	}
 }
 
@@ -547,6 +568,7 @@ func (shown *componentsWindow) addInside(made *component.Map, one *component.Com
 	switch {
 	case len(one.Parts) > 0:
 		shown.body.AddChild(app.wrapped(app.large, "Inside it", theme.Strong, &shown.inside))
+		shown.addSuggested(made, one)
 		shown.addJoins(made, one)
 		shown.addLines(made, one.Parts, func(part *component.Component) int { return len(shown.filesOf(made, part)) })
 		if left := made.Left(one, shown.known()); len(left) > 0 {
@@ -569,7 +591,7 @@ func pathsOf(files []component.File) string {
 }
 
 // addFiles is a button that lists files, each to be opened.
-func (shown *componentsWindow) addFiles(label string, tip string, files []component.File) {
+func (shown *componentsWindow) addFiles(label string, tip string, made *component.Map, one *component.Component, files []component.File) {
 	app, theme := shown.app, shown.app.palette
 	shown.body.AddChild(app.flow(&shown.inside, app.kit.FlatButton(label, tip, func() {
 		shown.files = !shown.files
@@ -583,10 +605,7 @@ func (shown *componentsWindow) addFiles(label string, tip string, files []compon
 	for _, each := range files[:min(len(files), filesMost)] {
 		line := app.column(0, app.kit.Insets(12, 12, 4, 4))
 		line.AddChild(app.wrapped(app.kit, each.Path, theme.Text, inside))
-		app.pressed(line, func() {
-			shown.close()
-			app.lookInto(func() { app.browser.open(question.Place{File: each.Path}) })
-		})
+		app.pressed(line, func() { shown.openFileMenu(made, one, each) })
 		rows.AddChild(line)
 	}
 	shown.body.AddChild(rows)
@@ -630,7 +649,7 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 		app.addCode(shown.body, "", one.Name, one.Code, &shown.inside)
 	}
 	if files := shown.filesOf(made, one); len(files) > 0 {
-		shown.addFiles("Its files · "+fmt.Sprint(len(files)), "Each can be opened on the Code page", files)
+		shown.addFiles("Its files · "+fmt.Sprint(len(files)), "Press one to open it, or to move it to another component", made, one, files)
 	}
 }
 
@@ -645,6 +664,7 @@ func (shown *componentsWindow) addActions(made *component.Map, one *component.Co
 	actions = append(actions,
 		app.menuButton("Show it ▼", "Drawn, or as an example", func() []menu.Item { return shown.wayItems(made, one) }),
 		app.button("Ask…", "What you want to know about it", theme.Button, theme.Text, func() { shown.question(made, one) }),
+		app.menuButton("Change ▼", "Name it, join it or take it apart yourself", func() []menu.Item { return shown.changeItems(made, one) }),
 		app.kit.FlatButton(talkAboutIt, "A session of its own. Nothing is planned or changed unless you ask for it", func() { shown.talkAbout(one) }))
 	shown.body.AddChild(app.wrapped(app.small, "Told now: "+strings.ToLower(one.Level.String()), theme.Dim, &shown.inside), app.flow(&shown.inside, actions...))
 }
@@ -672,6 +692,9 @@ func (shown *componentsWindow) buttons(made *component.Map, lists bool) []widget
 			buttons = append(buttons, app.kit.FlatButton("Look again", "The components are found anew. What was told of one that comes back with the same name and files is kept", shown.find))
 		}
 	}
+	if shown.steps.CanUndo() {
+		buttons = append(buttons, app.kit.FlatButton("Undo", shown.steps.UndoName()+" (Ctrl+Z)", shown.steps.Undo))
+	}
 	return append(buttons, app.button("Close", "Escape", theme.Button, theme.Text, shown.close))
 }
 
@@ -692,6 +715,10 @@ func (shown *componentsWindow) update() {
 	case !opening && inpututil.IsKeyJustPressed(ebiten.KeyEscape):
 		shown.close()
 		return
+	case keys.ControlPressed(ebiten.KeyZ) && ebiten.IsKeyPressed(ebiten.KeyShift), keys.ControlPressed(ebiten.KeyY):
+		shown.steps.Redo()
+	case keys.ControlPressed(ebiten.KeyZ):
+		shown.steps.Undo()
 	case made != nil && inpututil.IsKeyJustPressed(ebiten.KeyArrowRight):
 		at, _ := placeOf(made, made.Component())
 		shown.goTo(at + 1)

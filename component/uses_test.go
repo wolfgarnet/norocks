@@ -29,11 +29,10 @@ func TestJoinsGoWithTheSameComponents(t *testing.T) {
 	one, other := &Component{Name: "A", Places: []string{"a"}}, &Component{Name: "B", Places: []string{"b"}}
 	assert.True(t, Same([]*Component{one, other}, []*Component{other, one}))
 	assert.False(t, Same([]*Component{one}, []*Component{other}))
-	before := &Map{Components: []*Component{one, other}, Joins: &Joins{}}
-	made := &Map{Components: []*Component{{Name: "B", Places: []string{"b"}}, {Name: "A", Places: []string{"a"}}}}
-	made.Keep(before)
-	assert.Same(t, before.Joins, made.Joins)
-	made = &Map{Components: []*Component{{Name: "A", Places: []string{"a"}}, {Name: "C", Places: []string{"c"}}}}
-	made.Keep(before)
+	joins := &Joins{}
+	made := &Map{Components: []*Component{one, other}, Joins: joins}
+	assert.Equal(t, AsItWas, made.Found(nil, []*Component{{Name: "B", Places: []string{"b"}}, {Name: "A", Places: []string{"a"}}}))
+	assert.Same(t, joins, made.Joins)
+	made.Found(nil, []*Component{{Name: "A", Places: []string{"a"}}, {Name: "C", Places: []string{"c"}}})
 	assert.Nil(t, made.Joins, "they are others now")
 }
