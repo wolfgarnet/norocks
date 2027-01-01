@@ -159,3 +159,16 @@ func TestGapsAreFromOneScale(t *testing.T) {
 		}
 	}
 }
+
+func TestTheThemeIsRemembered(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sizes.json")
+	app := started(t, options{sizesPath: path})
+	assert.False(t, app.isDark())
+	app.switchTheme()
+	again := started(t, options{sizesPath: path})
+	assert.Equal(t, evening, *again.palette)
+	again.zoomTo(false, 1.2)
+	assert.True(t, started(t, options{sizesPath: path}).isDark(), "another choice keeps it")
+	again.switchTheme()
+	assert.False(t, started(t, options{sizesPath: path}).isDark())
+}

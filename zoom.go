@@ -114,7 +114,7 @@ func (app *app) saveSizes() {
 	if app.sizesPath == "" {
 		return
 	}
-	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor, Still: app.still, Drawn: app.drawnPlans, Poster: app.posters, Sort: app.sorted}).Save(app.sizesPath); err != nil {
+	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor, Still: app.still, Drawn: app.drawnPlans, Poster: app.posters, Sort: app.sorted, Dark: app.isDark()}).Save(app.sizesPath); err != nil {
 		app.window.Notices.SetProblem(sentence(err.Error()))
 	}
 }
@@ -158,6 +158,9 @@ func (app *app) loadSizes(path string) {
 	app.pages.resize(fit(sizes.Pages))
 	app.dialogs.resize(fit(sizes.Dialogs))
 	app.still, app.drawnPlans, app.posters = sizes.Still, sizes.Drawn, sizes.Poster
+	if sizes.Dark {
+		*app.palette = evening // before anything is made with its colours
+	}
 	if slices.ContainsFunc(sortings, func(each sorting) bool { return each.key == sizes.Sort }) {
 		app.sorted = sizes.Sort
 	}

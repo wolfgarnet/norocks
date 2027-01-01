@@ -521,14 +521,17 @@ func counted(count int, noun string) string {
 	return fmt.Sprintf("%d %ss", count, noun)
 }
 
-// switchTheme changes between the light and the dark theme. What is made
-// with fixed colours is made again.
+func (app *app) isDark() bool { return app.palette.Background == evening.Background }
+
+// switchTheme changes between the light and the dark theme, and remembers it. What is
+// made with fixed colours is made again.
 func (app *app) switchTheme() {
-	if app.palette.Background == daylight.Background {
-		*app.palette = evening
-	} else {
+	if app.isDark() {
 		*app.palette = daylight
+	} else {
+		*app.palette = evening
 	}
+	app.saveSizes()
 	app.describe.rebuild()
 	app.specify.document.Restyle()
 	app.browser.restyle()

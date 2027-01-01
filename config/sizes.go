@@ -22,6 +22,8 @@ type Sizes struct {
 	Poster bool `json:"poster,omitempty"`
 	// Sort is how documents are sorted, "" in groups.
 	Sort string `json:"sort,omitempty"`
+	// Dark is the dark theme.
+	Dark bool `json:"dark,omitempty"`
 }
 
 // LoadSizes reads them; 1 for each when there are none, or none that can be
