@@ -64,6 +64,42 @@ func Look(data []byte) (About, error) {
 	return about, nil
 }
 
+// Opened is an image as it is shown.
+type Opened struct {
+	About About
+	// Pixels are its own, of one that moves those of its first frame.
+	Pixels *image.RGBA
+	// Sheet tells the frames in it; nil for none that are known. For a GIF they are in
+	// Frames, each a picture, and not in Pixels.
+	Sheet  *Sheet
+	Frames []*image.RGBA
+	// Wrong is why what is told of its frames can't be used; nil when it can, or nothing is.
+	Wrong error
+}
+
+// Open reads an image, and what a file beside it tells of its frames, nil for none.
+func Open(name string, data []byte, beside []byte) (Opened, error) {
+	pixels, about, err := Pixels(data)
+	made := Opened{About: about, Pixels: pixels}
+	if err != nil {
+		return made, err
+	}
+	if beside != nil {
+		sheet, err := ReadSheet(beside, name, about)
+		if sheet != nil {
+			made.Sheet = sheet
+			return made, nil
+		}
+		if !errors.Is(err, ErrNoSheet) {
+			made.Wrong = err
+		}
+	}
+	if about.Kind == "gif" {
+		made.Frames, made.Sheet = framesOf(data, about)
+	}
+	return made, nil
+}
+
 // Pixels are an image's, of one that moves those of its first frame.
 func Pixels(data []byte) (*image.RGBA, About, error) {
 	about, err := Look(data)

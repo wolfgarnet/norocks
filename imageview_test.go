@@ -36,7 +36,7 @@ func TestAnImageIsShownInPlaceOfCode(t *testing.T) {
 	tick(t, app, 1280, 820)
 	require.NoError(t, page.browser.Unread())
 	assert.True(t, shows(page.header, "32 x 16 · "))
-	assert.True(t, shows(page.footer, "Shown x16."), "enlarged by a whole number, and no more than that by itself")
+	assert.True(t, shows(page.footer, "Shown x16. Drag"), "enlarged by a whole number, and no more than that by itself")
 	assert.False(t, page.view.GetWidget().Rect.Empty())
 	assert.True(t, page.image.place().In(page.view.GetWidget().Rect))
 	assert.Contains(t, buttons(page.header), "Ask…")
@@ -63,7 +63,7 @@ func TestAnImageIsShownInPlaceOfCode(t *testing.T) {
 	until(t, app, "the new one", read)
 	tick(t, app, 1280, 820)
 	assert.True(t, shows(page.header, "4000 x 200 · "))
-	assert.True(t, shows(page.footer, "%."), "a large one is made smaller")
+	assert.True(t, shows(page.footer, "%. Drag"), "a large one is made smaller")
 	assert.True(t, page.image.place().In(page.view.GetWidget().Rect))
 
 	page.askOwn(t, app, folder)

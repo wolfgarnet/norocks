@@ -4,7 +4,9 @@ import (
 	"fmt"
 	stdimage "image"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -84,11 +86,14 @@ type codePage struct {
 	view      *code.View
 	image     *imageView
 	// sized says how large the image is shown; nil for none.
-	sized  *widget.Text
-	header *widget.Container
-	find   *editor.Editor
-	found  *widget.Text
-	footer *widget.Container
+	sized *widget.Text
+	// move and playing are what the buttons were made for.
+	move    int
+	playing bool
+	header  *widget.Container
+	find    *editor.Editor
+	found   *widget.Text
+	footer  *widget.Container
 
 	// folder is the one browsed.
 	folder string
@@ -217,6 +222,11 @@ func (page *codePage) poll() {
 	}
 	if page.app.window.TopOverlay() == nil {
 		page.image.follow()
+	}
+	if player := &page.image.player; page.onImage() {
+		player.tick(time.Now())
+		// A frame can be pressed too, and not only a button.
+		page.changed = page.changed || player.playing != page.playing || player.move != page.move
 	}
 	page.saySize()
 	if sought := page.find.GetText(); sought != page.sought {
@@ -370,6 +380,7 @@ func (page *codePage) menuItems() []menu.Item {
 func (page *codePage) rebuild() {
 	app, theme := page.app, page.app.palette
 	page.changed, page.sized = false, nil
+	page.move, page.playing = page.image.player.move, page.image.player.playing
 	page.header.RemoveChildren()
 	page.footer.RemoveChildren()
 	add := func(value string, large bool) {
@@ -413,6 +424,7 @@ func (page *codePage) rebuild() {
 	switch {
 	case page.onImage():
 		add(page.imageSays(), false)
+		page.addMoves()
 	case page.browser.Problem() != nil || page.browser.Unread() != nil:
 		// The browser says why, in the file's place.
 	case page.browser.Listing() && len(listed.Files) == 0:
@@ -478,42 +490,122 @@ func (page *codePage) imageSays() string {
 		return "An image"
 	}
 	says := fmt.Sprintf("%d x %d · %s", image.about.Width, image.about.Height, bytesSay(image.about.Bytes))
-	if image.about.Kind == "gif" {
-		says += " · the first frame of a GIF"
+	if holds := image.player.holds(); holds != "" {
+		says += " · " + holds
 	}
 	return says
 }
 
-// addZooms puts the sizes under an image.
+// movesMost is how many animations have a button of their own.
+const movesMost = 8
+
+// addMoves puts what is in an image over it, to pick from.
+func (page *codePage) addMoves() {
+	app, theme, image := page.app, page.app.palette, page.image
+	if image.wrong != nil {
+		page.header.AddChild(app.wrapped(app.kit, "Its frames can't be shown: in "+filepath.Base(picture.SheetOf(page.path))+", "+image.wrong.Error()+".", theme.Risk, &page.width))
+	}
+	sheet := image.player.sheet
+	if image.image == nil || sheet == nil {
+		return
+	}
+	pick := func(move int) func() {
+		return func() {
+			image.pick(move)
+			page.changed = true
+		}
+	}
+	button := func(label string, tip string, move int) widget.PreferredSizeLocateableWidget {
+		fill, ink := theme.Button, theme.Text
+		if image.player.move == move {
+			fill, ink = theme.Accent, theme.OnKind
+		}
+		return app.button(label, tip, fill, ink, pick(move))
+	}
+	var row []widget.PreferredSizeLocateableWidget
+	if image.about.Kind != "gif" {
+		row = append(row, button("The whole image", "Press a frame in it to see that", -1))
+	}
+	if len(sheet.Moves) <= movesMost {
+		for index, each := range sheet.Moves {
+			row = append(row, button(brief(each.Name, 40), counted(len(each.Steps), "frame"), index))
+		}
+	} else {
+		label := "Pick one of " + fmt.Sprint(len(sheet.Moves)) + " ▼"
+		if move := image.player.now(); move != nil {
+			label = brief(move.Name, 40) + " ▼"
+		}
+		row = append(row, app.menuButton(label, "What is in the image", func() []menu.Item {
+			var items []menu.Item
+			for index, each := range sheet.Moves {
+				items = append(items, menu.Item{Name: brief(each.Name, 60), Run: pick(index)})
+			}
+			return items
+		}))
+	}
+	if len(sheet.Layers) > 0 && image.player.move >= 0 {
+		row = append(row, app.menuButton("Layers ▼", "What is drawn over each other. Press one to leave it out", func() []menu.Item {
+			var items []menu.Item
+			for index, each := range slices.Backward(sheet.Layers) {
+				mark := "✓ "
+				if image.player.hidden[index] {
+					mark = "    "
+				}
+				items = append(items, menu.Item{Name: mark + each, Run: func() { image.player.hidden[index] = !image.player.hidden[index] }})
+			}
+			return items
+		}))
+	}
+	page.header.AddChild(app.flow(&page.width, row...))
+}
+
+// addZooms puts the sizes under an image, and how it plays.
 func (page *codePage) addZooms() {
 	app, theme, image := page.app, page.app.palette, page.image
 	if image.image == nil {
 		return
 	}
-	words := app.besideWords("")
-	page.sized = words.Children()[0].(*widget.Text)
+	button := func(label string, tip string, run func()) widget.PreferredSizeLocateableWidget {
+		return app.button(label, tip, theme.Button, theme.Text, func() {
+			run()
+			page.changed = true
+		})
+	}
+	row := []widget.PreferredSizeLocateableWidget{
+		button("−", "Smaller. The wheel does it too", func() { image.zoom(-1, image.centre()) }),
+		button("+", "Larger. The wheel does it too", func() { image.zoom(1, image.centre()) }),
+		button("Fit", "All of it", image.fit),
+	}
+	if player := &image.player; player.plays() {
+		label, speed := "Play", "Half speed"
+		if player.playing {
+			label = "Pause"
+		}
+		if player.slow {
+			speed = "Full speed"
+		}
+		row = append(row,
+			button(label, "", func() { player.playing = !player.playing }),
+			button("‹", "The frame before", func() { player.goBy(-1) }),
+			button("›", "The next frame", func() { player.goBy(1) }),
+			button(speed, "", func() { player.slow = !player.slow }))
+	}
+	words := widget.NewText(widget.TextOpts.Text("", app.small.TextFace(), theme.Dim))
+	page.sized = words
 	// The header's width is the footer's too, and known: a row that had to find its own would
-	// for a moment leave another room for the image.
-	page.footer.AddChild(app.flow(&page.width,
-		app.button("−", "Smaller. The wheel does it too", theme.Button, theme.Text, func() { image.zoom(-1, image.centre()) }),
-		app.button("+", "Larger. The wheel does it too", theme.Button, theme.Text, func() { image.zoom(1, image.centre()) }),
-		app.button("Fit", "All of it", theme.Button, theme.Text, func() {
-			image.fit()
-		}),
-		words,
-	))
+	// for a moment leave another room for the image. The words have a line of their own, as
+	// they change with every frame and aren't to push the buttons about.
+	under := app.column(4, app.kit.InsetsSimple(0))
+	under.AddChild(app.flow(&page.width, row...), words)
+	page.footer.AddChild(under)
 	page.saySize()
 }
 
-// saySize follows how large the image is shown. Only the words are changed: making the page
-// again can change the room for the image, and so its size, without end.
+// saySize follows how the image is shown. Only the words are changed: making the page again
+// can change the room for the image, and so its size, without end.
 func (page *codePage) saySize() {
-	if page.sized == nil || page.image.image == nil {
-		return
-	}
-	if says := "Shown " + page.image.sizeSays() + ". Drag it to move it."; page.sized.Label != says {
-		page.sized.Label = says
-		page.app.relayout()
+	if page.sized != nil && page.image.image != nil {
+		page.sized.Label = page.image.says()
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/picture"
@@ -22,6 +23,8 @@ const (
 	squaresSide = 32
 	// fitMost is how much an image is enlarged at most by itself.
 	fitMost = 16
+	// pressMost is how far the mouse moves at most in a press that isn't a drag.
+	pressMost = 4
 )
 
 // zooms are the sizes an image is shown in, besides the one that fits. Over its own size it
@@ -40,6 +43,9 @@ type imageView struct {
 	stamp string
 	about picture.About
 	image *ebiten.Image
+	// player shows the frames in it, where they are known, and wrong is why they aren't.
+	player player
+	wrong  error
 	// loading gives the pixels once they are read.
 	loading chan loadedImage
 	// problem is why there are none.
@@ -50,7 +56,9 @@ type imageView struct {
 	scale  float64
 	middle [2]float64
 	// dragged is where the mouse was, while it is.
-	dragged  *stdimage.Point
+	dragged *stdimage.Point
+	// pressed is where the mouse went down; nil once it was dragged from there.
+	pressed  *stdimage.Point
 	turned   float64
 	squares  *ebiten.Image
 	squareOf color.Color
@@ -58,30 +66,28 @@ type imageView struct {
 
 // loadedImage is what came of reading an image.
 type loadedImage struct {
-	pixels *stdimage.RGBA
-	about  picture.About
-	err    error
+	picture.Opened
+	err error
 }
 
 func newImageView(app *app, over func() stdimage.Rectangle) *imageView {
-	return &imageView{app: app, over: over, widget: widget.NewWidget()}
+	return &imageView{app: app, over: over, widget: widget.NewWidget(), player: player{app: app, move: -1}}
 }
 
 // open reads an image of a folder, unless it is the one on show and as it was. "" is none.
 func (view *imageView) open(folder string, path string) {
 	stamp := ""
 	if path != "" {
-		stamp = codebase.Stamp(folder, path)
+		stamp = codebase.Stamp(folder, path) + " " + codebase.Stamp(folder, picture.SheetOf(path))
 	}
 	if path == view.path && stamp == view.stamp {
 		return
 	}
 	if path != view.path {
+		view.player.move = -1
 		view.fit()
 	}
-	if view.image != nil {
-		view.image.Deallocate()
-	}
+	view.drop()
 	view.path, view.stamp, view.image, view.about, view.loading, view.problem, view.dragged = path, stamp, nil, picture.About{}, nil, nil, nil
 	if path == "" {
 		return
@@ -94,8 +100,12 @@ func (view *imageView) open(folder string, path string) {
 			loading <- loadedImage{err: err}
 			return
 		}
-		pixels, about, err := picture.Pixels(data)
-		loading <- loadedImage{pixels: pixels, about: about, err: err}
+		beside, err := codebase.Bytes(folder, picture.SheetOf(path), picture.SheetMost)
+		if err != nil {
+			beside = nil // most images have none
+		}
+		opened, err := picture.Open(path, data, beside)
+		loading <- loadedImage{Opened: opened, err: err}
 	}()
 }
 
@@ -103,12 +113,11 @@ func (view *imageView) open(folder string, path string) {
 func (view *imageView) poll() bool {
 	select {
 	case read := <-view.loading:
-		view.loading, view.about, view.problem = nil, read.about, read.err
+		view.loading, view.about, view.problem, view.wrong = nil, read.About, read.err, read.Wrong
 		if read.err == nil {
-			view.image = ebiten.NewImageFromImage(read.pixels)
-			if view.scale == 0 {
-				view.fit()
-			}
+			view.image = ebiten.NewImageFromImage(read.Pixels)
+			view.cut(read.Opened)
+			view.fit()
 		}
 		return true
 	default:
@@ -116,19 +125,73 @@ func (view *imageView) poll() bool {
 	}
 }
 
+// drop lets go of the pixels.
+func (view *imageView) drop() {
+	if view.image != nil {
+		view.image.Deallocate()
+	}
+	for _, each := range view.player.cuts {
+		each.Deallocate() // nothing, for one that is a part of the image
+	}
+	view.player.cuts, view.player.sheet, view.player.hidden = nil, nil, nil
+	view.wrong, view.pressed = nil, nil
+}
+
+// cut takes the frames that are told of, and shows the first animation there is.
+func (view *imageView) cut(opened picture.Opened) {
+	player := &view.player
+	player.sheet, player.hidden = opened.Sheet, map[int]bool{}
+	if opened.Sheet == nil {
+		player.pick(-1)
+		return
+	}
+	for index, each := range opened.Sheet.Frames {
+		if opened.Frames != nil {
+			player.cuts = append(player.cuts, ebiten.NewImageFromImage(opened.Frames[index]))
+			continue
+		}
+		player.cuts = append(player.cuts, view.image.SubImage(each.At).(*ebiten.Image))
+	}
+	player.pick(slices.IndexFunc(opened.Sheet.Moves, func(each picture.Move) bool { return len(each.Steps) > 1 }))
+}
+
+// pick shows a move of it, or for -1 the whole image.
+func (view *imageView) pick(move int) {
+	view.player.pick(move)
+	view.fit()
+}
+
+// extent is how large what is on show is: the image, or a picture in it.
+func (view *imageView) extent() stdimage.Point {
+	if move := view.player.now(); move != nil {
+		return view.player.sheet.Whole(*move)
+	}
+	return stdimage.Pt(view.about.Width, view.about.Height)
+}
+
+// area is where that is shown: over the frames under it.
+func (view *imageView) area() stdimage.Rectangle {
+	rect := view.over()
+	if strip := view.player.strip(rect); !strip.Empty() {
+		rect.Max.Y = strip.Min.Y
+	}
+	return rect
+}
+
 // fit shows all of it again.
 func (view *imageView) fit() {
-	view.scale, view.middle = 0, [2]float64{float64(view.about.Width) / 2, float64(view.about.Height) / 2}
+	extent := view.extent()
+	view.scale, view.middle = 0, [2]float64{float64(extent.X) / 2, float64(extent.Y) / 2}
 }
 
 // fits is the size all of the image is seen in.
 func (view *imageView) fits() float64 {
-	rect := view.over()
-	if view.about.Width == 0 || rect.Empty() {
+	rect, extent := view.area(), view.extent()
+	if extent.X == 0 || rect.Empty() {
 		return 1
 	}
 	room := 2 * 12 * view.app.kit.Factor()
-	scale := min((float64(rect.Dx())-room)/float64(view.about.Width), (float64(rect.Dy())-room)/float64(view.about.Height))
+	scale := min((float64(rect.Dx())-room)/float64(extent.X), (float64(rect.Dy())-room)/float64(extent.Y))
 	if scale >= 1 {
 		return min(fitMost, math.Floor(scale))
 	}
@@ -174,7 +237,7 @@ func (view *imageView) zoom(steps int, at stdimage.Point) {
 		}
 		size = smaller
 	}
-	rect := view.over()
+	rect := view.area()
 	across, down := float64(at.X)-float64(rect.Min.X+rect.Max.X)/2, float64(at.Y)-float64(rect.Min.Y+rect.Max.Y)/2
 	if view.scale == 0 {
 		view.fit() // it stands in the middle then
@@ -185,28 +248,40 @@ func (view *imageView) zoom(steps int, at stdimage.Point) {
 
 // move has another place of the image in the middle, and never leaves it.
 func (view *imageView) move(across float64, down float64) {
-	view.middle[0] = max(0, min(float64(view.about.Width), view.middle[0]+across))
-	view.middle[1] = max(0, min(float64(view.about.Height), view.middle[1]+down))
+	extent := view.extent()
+	view.middle[0] = max(0, min(float64(extent.X), view.middle[0]+across))
+	view.middle[1] = max(0, min(float64(extent.Y), view.middle[1]+down))
 }
 
 // centre is the middle of the place it is shown in.
 func (view *imageView) centre() stdimage.Point {
-	rect := view.over()
+	rect := view.area()
 	return rect.Min.Add(rect.Size().Div(2))
 }
 
 // follow has the mouse drag it and the wheel size it.
 func (view *imageView) follow() {
 	point := stdimage.Pt(ebiten.CursorPosition())
+	if view.pressed != nil && !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+		view.press(*view.pressed)
+		view.pressed = nil
+	}
 	if view.image == nil || !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 		view.dragged = nil
 	}
 	if view.image == nil {
 		return
 	}
-	over := point.In(view.over())
-	if over && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		view.dragged = &point
+	over := point.In(view.area())
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if over {
+			view.dragged, view.pressed = &point, &point
+		} else {
+			view.player.pressStrip(view.player.strip(view.over()), point)
+		}
+	}
+	if view.pressed != nil && !point.In(stdimage.Rect(-pressMost, -pressMost, pressMost+1, pressMost+1).Add(*view.pressed)) {
+		view.pressed = nil
 	}
 	if view.dragged != nil && *view.dragged != point {
 		moved, size := point.Sub(*view.dragged), view.size()
@@ -228,14 +303,39 @@ func (view *imageView) follow() {
 	view.zoom(steps, point)
 }
 
-// place is where all of the image is on the window.
+// frameAt is the frame at a point of the whole image, where it is shown; -1 for none.
+func (view *imageView) frameAt(point stdimage.Point) int {
+	if view.player.sheet == nil || view.player.now() != nil || !point.In(view.area()) || len(view.player.cuts) == 0 || view.about.Kind == "gif" {
+		return -1
+	}
+	from, size := point.Sub(view.place().Min), view.size()
+	at := stdimage.Pt(int(math.Floor(float64(from.X)/size)), int(math.Floor(float64(from.Y)/size)))
+	return slices.IndexFunc(view.player.sheet.Frames, func(each picture.Frame) bool { return at.In(each.At) })
+}
+
+// press shows the animation a frame of the sheet is in, standing still at that frame.
+func (view *imageView) press(point stdimage.Point) bool {
+	frame := view.frameAt(point)
+	if frame < 0 {
+		return false
+	}
+	move, step := view.player.sheet.Of(frame)
+	if move < 0 {
+		return false
+	}
+	view.pick(move)
+	view.player.stopAt(step)
+	return true
+}
+
+// place is where all of what is on show is on the window.
 func (view *imageView) place() stdimage.Rectangle {
-	size, middle := view.size(), view.centre()
+	size, middle, extent := view.size(), view.centre(), view.extent()
 	if view.scale == 0 {
 		view.fit()
 	}
 	corner := stdimage.Pt(middle.X-int(math.Round(view.middle[0]*size)), middle.Y-int(math.Round(view.middle[1]*size)))
-	return stdimage.Rectangle{Min: corner, Max: corner.Add(stdimage.Pt(max(1, int(math.Round(float64(view.about.Width)*size))), max(1, int(math.Round(float64(view.about.Height)*size)))))}
+	return stdimage.Rectangle{Min: corner, Max: corner.Add(stdimage.Pt(max(1, int(math.Round(float64(extent.X)*size))), max(1, int(math.Round(float64(extent.Y)*size)))))}
 }
 
 func (view *imageView) GetWidget() *widget.Widget { return view.widget }
@@ -255,10 +355,19 @@ func (view *imageView) Render(screen *ebiten.Image) {
 	if view.image == nil || rect.Empty() {
 		return
 	}
-	on := screen.SubImage(rect).(*ebiten.Image)
-	on.Fill(view.app.palette.Background)
-	place := view.place()
-	view.drawSquares(on, place.Intersect(rect), place.Min)
+	whole := screen.SubImage(rect).(*ebiten.Image)
+	whole.Fill(view.app.palette.Background)
+	area := view.area().Intersect(rect)
+	if area.Empty() {
+		return
+	}
+	on, place := screen.SubImage(area).(*ebiten.Image), view.place()
+	view.drawSquares(on, place.Intersect(area), place.Min)
+	if move := view.player.now(); move != nil {
+		view.player.draw(on, move.Steps[view.player.step], float64(place.Min.X), float64(place.Min.Y), view.size())
+		view.player.drawStrip(whole, view.player.strip(view.over()))
+		return
+	}
 	options := &ebiten.DrawImageOptions{}
 	options.GeoM.Scale(view.size(), view.size())
 	options.GeoM.Translate(float64(place.Min.X), float64(place.Min.Y))
@@ -266,6 +375,23 @@ func (view *imageView) Render(screen *ebiten.Image) {
 		options.Filter = ebiten.FilterLinear
 	}
 	on.DrawImage(view.image, options)
+	if frame := view.frameAt(stdimage.Pt(ebiten.CursorPosition())); frame >= 0 {
+		at, size := view.player.sheet.Frames[frame].At, float32(view.size())
+		vector.StrokeRect(on, float32(place.Min.X)+float32(at.Min.X)*size, float32(place.Min.Y)+float32(at.Min.Y)*size, float32(at.Dx())*size, float32(at.Dy())*size,
+			float32(max(1, 2*view.app.kit.Factor())), view.app.palette.Accent, false)
+	}
+}
+
+// says is how what is on show is shown, and where in it one is.
+func (view *imageView) says() string {
+	says := "Shown " + view.sizeSays()
+	if step := view.player.says(); step != "" {
+		return says + ". " + step
+	}
+	if frame := view.frameAt(stdimage.Pt(ebiten.CursorPosition())); frame >= 0 {
+		return says + ". Press to see: " + brief(view.player.sheet.Frames[frame].Name, 60)
+	}
+	return says + ". Drag it to move it"
 }
 
 func (view *imageView) drawSquares(screen *ebiten.Image, within stdimage.Rectangle, corner stdimage.Point) {

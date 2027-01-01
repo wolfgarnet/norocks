@@ -1,6 +1,6 @@
 # Images
 
-Status: approved on 2027-01-01. Phase 1 is built.
+Status: approved on 2027-01-01. Phases 1 and 2 are built.
 
 ## Goal
 One should see what a project's images are, and how they are used, without opening another program: the picture itself,
@@ -89,7 +89,7 @@ Counted in pixelmaster, the first project this is for:
 
 ## Phases
 - [x] **Phase 1: One image.** Opened on the Code page and from the search, enlarged, with its size. PNG, JPEG and GIF, of a GIF the first frame.
-- [ ] **Phase 2: Sheets and animations.** The frames of a sheet, its animations by name, played, paused and stepped through. GIFs played too.
+- [x] **Phase 2: Sheets and animations.** The frames of a sheet, its animations by name, played, paused and stepped through. GIFs played too.
 - [ ] **Phase 3: In what Claude says.** Images, frames and animations beside answers and explanations, and "With its images".
 - [ ] **Phase 4: As an overview.** The images of a component, and a page with all of the project's.
 - [ ] **Tried** on pixelmaster and on one project without sheets.
@@ -106,6 +106,20 @@ In `picture/` and `imageview.go`.
 - **A photo turned by its camera** is shown as it is stored, maybe on its side.
 - **What a build changed** still says of an image that it isn't text.
 
+### Phase 2, as built
+In `picture/sheet.go`, `picture/gif.go` and `playing.go`.
+- **The sheet** is the JSON file with the image's own name beside it, as all 35 of pixelmaster's are. One that names another image, or has no frames,
+  is left alone. One that doesn't fit its image is said to be wrong, and the image is shown.
+- **Opened at the first animation that moves,** which plays by itself unless the user wants nothing to move. A sheet of still pictures opens whole.
+- **Under the animation** are its frames: pressing one stops there. Of more than there is room for, those around the one on show.
+- **In the whole image** the frame under the mouse is outlined and named, and pressing it shows the animation it is in.
+- **Many animations:** up to 8 have a button, and more are in a menu.
+- **Layers:** five of pixelmaster's sheets keep each part of a body in frames of its own. They are drawn over each other, and each can be left out. Told
+  by the names of the frames, as Aseprite names the layers also where it has put them together. Where a sheet has parts that are never seen at once,
+  as two heads, both are there until one is left out.
+- **GIFs** play as browsers play them, of up to 32 million pixels for all the frames together. Above that only the first is shown.
+- **Not read:** frames lying on their side, and how many times an animation is to repeat: it goes round.
+
 ## Settled
 1. **The project's own files,** as `zombie.json` with its "walking" and "melee", aren't read by the app. Claude reads them and names the
    animation that is used, so it works for any project.
@@ -117,3 +131,4 @@ In `picture/` and `imageview.go`.
 ## Revision history
 - 2027-01-01: first draft., approved with what it proposed.
 - 2027-01-01: phase 1 built.
+- 2027-01-01: phase 2 built.
