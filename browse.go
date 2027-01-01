@@ -20,6 +20,7 @@ import (
 	"github.com/wolfgarnet/norocks/codebase"
 	"github.com/wolfgarnet/norocks/material"
 	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/picture"
 	"github.com/wolfgarnet/norocks/question"
 )
 
@@ -52,6 +53,20 @@ func (folder folder) List() (browser.List, error) {
 }
 
 func (folder folder) Read(path string) (browser.Content, error) {
+	switch {
+	case picture.IsAseprite(path):
+		return browser.Content{}, codebase.Unshown(path, picture.ErrAseprite)
+	case picture.Is(path):
+		// The image is shown over the place of the code.
+		data, err := codebase.Bytes(folder.path, path, picture.FileMost)
+		if err != nil {
+			return browser.Content{}, err
+		}
+		if _, err := picture.Look(data); err != nil {
+			return browser.Content{}, codebase.Unshown(path, err)
+		}
+		return browser.Content{}, nil
+	}
 	source, err := codebase.Read(folder.path, path)
 	if err != nil {
 		return browser.Content{}, err
@@ -62,13 +77,18 @@ func (folder folder) Read(path string) (browser.Content, error) {
 // codePage is the application's code to read, and to ask about: its files,
 // and the one picked beside them.
 type codePage struct {
-	app     *app
-	browser *browser.Browser
-	view    *code.View
-	header  *widget.Container
-	find    *editor.Editor
-	found   *widget.Text
-	footer  *widget.Container
+	app *app
+	// container has the browser, and the image over the place of the code.
+	container *widget.Container
+	browser   *browser.Browser
+	view      *code.View
+	image     *imageView
+	// sized says how large the image is shown; nil for none.
+	sized  *widget.Text
+	header *widget.Container
+	find   *editor.Editor
+	found  *widget.Text
+	footer *widget.Container
 
 	// folder is the one browsed.
 	folder string
@@ -89,7 +109,6 @@ type codePage struct {
 	pointing  bool
 
 	width slot
-	foot  slot
 }
 
 func newCodePage(app *app) *codePage {
@@ -102,11 +121,15 @@ func newCodePage(app *app) *codePage {
 	page.browser.OnPick = page.picked
 	page.browser.OnShow = func(path string) {
 		page.path = path
+		page.look()
 		page.annotate()
 		page.settle()
 	}
 	page.browser.OnList = func() { page.changed = true }
 	page.view = page.browser.View
+	page.image = newImageView(app, func() stdimage.Rectangle { return page.view.GetWidget().Rect })
+	page.container = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewStackedLayout()))
+	page.container.AddChild(page.browser.Container, page.image)
 	page.view.OnPick = func(int, int) { page.changed = true }
 	page.view.OnMenu = func(_ int, point stdimage.Point) {
 		page.settle()
@@ -139,10 +162,25 @@ func (page *codePage) makeFind() {
 	page.find.SetText(text)
 }
 
+// look shows the file on show as an image, if it is one.
+func (page *codePage) look() {
+	path := page.browser.Shown()
+	if !picture.Is(path) || page.browser.Unread() != nil {
+		page.image.open("", "")
+		return
+	}
+	page.view.SetNotice(path, "") // no line to pick under it
+	page.image.open(page.folder, path)
+}
+
+// onImage says an image is on show, or about to be.
+func (page *codePage) onImage() bool { return page.image.path != "" }
+
 // reset forgets the folder on show, as for another project.
 func (page *codePage) reset() {
 	page.folder, page.path, page.explained = "", "", nil
 	page.browser.Open(nil)
+	page.look()
 	page.settle()
 }
 
@@ -151,6 +189,7 @@ func (page *codePage) enter() {
 	opened := page.app.project.Folder
 	if page.folder == opened {
 		page.browser.Reload()
+		page.look()
 		return
 	}
 	page.reset()
@@ -170,6 +209,16 @@ func (page *codePage) poll() {
 	if page.app.page != onCode {
 		return
 	}
+	if page.image.poll() {
+		if page.image.problem != nil {
+			page.view.SetNotice(page.path, sentence(page.image.problem.Error()))
+		}
+		page.changed = true
+	}
+	if page.app.window.TopOverlay() == nil {
+		page.image.follow()
+	}
+	page.saySize()
 	if sought := page.find.GetText(); sought != page.sought {
 		page.sought = sought
 		page.view.Find(sought)
@@ -190,6 +239,7 @@ func (page *codePage) picked(pick browser.Pick) {
 	page.path = pick.Path
 	if pick.Folder {
 		page.browser.Clear()
+		page.look()
 	}
 	page.settle()
 }
@@ -225,6 +275,7 @@ func (page *codePage) goTo(place question.Place) {
 	page.path = place.File
 	page.browser.Files.Show(place.File)
 	page.browser.Clear()
+	page.look()
 }
 
 // settle works out what can be asked about, the likeliest first: the
@@ -232,7 +283,7 @@ func (page *codePage) goTo(place question.Place) {
 func (page *codePage) settle() {
 	page.places, page.place = nil, 0
 	whole := question.Place{File: page.path}
-	if first, last, ok := page.view.Picked(); ok && page.path != "" && !whole.IsFolder() && page.browser.Unread() == nil && !page.suggests() {
+	if first, last, ok := page.view.Picked(); ok && page.path != "" && !page.onImage() && !whole.IsFolder() && page.browser.Unread() == nil && !page.suggests() {
 		source := page.view.Text()
 		marked := page.lines(first, last, "")
 		unit, inside := units.Enclosing(page.path, source, first, code.DefaultTabWidth)
@@ -296,6 +347,9 @@ func (page *codePage) stopFinding() bool {
 func (page *codePage) asks(add func(name string, tip string, run func())) {
 	place := page.places[page.place]
 	add("Ask…", "A question of your own", func() { page.app.askCode(nil, place) })
+	if picture.Is(place.File) {
+		return // the rest are for code
+	}
 	for _, template := range page.app.questions.Code() {
 		name, tip := template.Name(), map[question.Making]string{
 			question.Answers:      "Answered in sections",
@@ -315,7 +369,7 @@ func (page *codePage) menuItems() []menu.Item {
 // rebuild makes what is around the code.
 func (page *codePage) rebuild() {
 	app, theme := page.app, page.app.palette
-	page.changed = false
+	page.changed, page.sized = false, nil
 	page.header.RemoveChildren()
 	page.footer.RemoveChildren()
 	add := func(value string, large bool) {
@@ -357,6 +411,8 @@ func (page *codePage) rebuild() {
 	}
 	listed := page.browser.Files.List()
 	switch {
+	case page.onImage():
+		add(page.imageSays(), false)
 	case page.browser.Problem() != nil || page.browser.Unread() != nil:
 		// The browser says why, in the file's place.
 	case page.browser.Listing() && len(listed.Files) == 0:
@@ -395,6 +451,10 @@ func (page *codePage) rebuild() {
 // addFind puts the field to look for a text under a file.
 func (page *codePage) addFind() {
 	app, theme := page.app, page.app.palette
+	if page.onImage() {
+		page.addZooms()
+		return
+	}
 	if page.path != "" && !strings.HasSuffix(page.path, "/") {
 		row := widget.NewContainer(
 			widget.ContainerOpts.Layout(app.kit.GridLayout(8, 0, widget.GridLayoutOpts.Columns(4), widget.GridLayoutOpts.Stretch([]bool{true, false, false, false}, nil))),
@@ -408,6 +468,55 @@ func (page *codePage) addFind() {
 	}
 }
 
+// imageSays is what the image on show is.
+func (page *codePage) imageSays() string {
+	image := page.image
+	switch {
+	case image.loading != nil:
+		return "Reading the image…"
+	case image.image == nil:
+		return "An image"
+	}
+	says := fmt.Sprintf("%d x %d · %s", image.about.Width, image.about.Height, bytesSay(image.about.Bytes))
+	if image.about.Kind == "gif" {
+		says += " · the first frame of a GIF"
+	}
+	return says
+}
+
+// addZooms puts the sizes under an image.
+func (page *codePage) addZooms() {
+	app, theme, image := page.app, page.app.palette, page.image
+	if image.image == nil {
+		return
+	}
+	words := app.besideWords("")
+	page.sized = words.Children()[0].(*widget.Text)
+	// The header's width is the footer's too, and known: a row that had to find its own would
+	// for a moment leave another room for the image.
+	page.footer.AddChild(app.flow(&page.width,
+		app.button("−", "Smaller. The wheel does it too", theme.Button, theme.Text, func() { image.zoom(-1, image.centre()) }),
+		app.button("+", "Larger. The wheel does it too", theme.Button, theme.Text, func() { image.zoom(1, image.centre()) }),
+		app.button("Fit", "All of it", theme.Button, theme.Text, func() {
+			image.fit()
+		}),
+		words,
+	))
+	page.saySize()
+}
+
+// saySize follows how large the image is shown. Only the words are changed: making the page
+// again can change the room for the image, and so its size, without end.
+func (page *codePage) saySize() {
+	if page.sized == nil || page.image.image == nil {
+		return
+	}
+	if says := "Shown " + page.image.sizeSays() + ". Drag it to move it."; page.sized.Label != says {
+		page.sized.Label = says
+		page.app.relayout()
+	}
+}
+
 // restyle takes a switch of theme: the field and the names have fixed
 // colours.
 func (page *codePage) restyle() {
@@ -417,14 +526,14 @@ func (page *codePage) restyle() {
 }
 
 // material is what is picked, to go along with a question; false for a
-// folder, or nothing.
+// folder, an image, as only text goes along, or nothing.
 func (page *codePage) material() (material.Material, bool) {
 	if page.app.project.Folder != page.folder || page.folder == "" || page.place >= len(page.places) {
 		return material.Material{}, false
 	}
 	place := page.places[page.place]
 	switch {
-	case place.IsFolder():
+	case place.IsFolder() || picture.Is(place.File):
 		return material.Material{}, false
 	case place.First == 0:
 		return material.Material{Name: place.File, Path: filepath.Join(page.folder, filepath.FromSlash(place.File))}, true

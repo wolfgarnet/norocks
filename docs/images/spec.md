@@ -1,6 +1,6 @@
 # Images
 
-Status: approved on 2027-01-01. Nothing is built yet.
+Status: approved on 2027-01-01. Phase 1 is built.
 
 ## Goal
 One should see what a project's images are, and how they are used, without opening another program: the picture itself,
@@ -88,11 +88,23 @@ Counted in pixelmaster, the first project this is for:
   the image is shown in norocks, over the window.
 
 ## Phases
-- [ ] **Phase 1: One image.** Opened on the Code page and from the search, enlarged, with its size. PNG, JPEG and GIF, of a GIF the first frame.
+- [x] **Phase 1: One image.** Opened on the Code page and from the search, enlarged, with its size. PNG, JPEG and GIF, of a GIF the first frame.
 - [ ] **Phase 2: Sheets and animations.** The frames of a sheet, its animations by name, played, paused and stepped through. GIFs played too.
 - [ ] **Phase 3: In what Claude says.** Images, frames and animations beside answers and explanations, and "With its images".
 - [ ] **Phase 4: As an overview.** The images of a component, and a page with all of the project's.
 - [ ] **Tried** on pixelmaster and on one project without sheets.
+
+### Phase 1, as built
+In `picture/` and `imageview.go`.
+- **On the Code page** the image takes the place of the code, and not a window of its own. Opening a file from the search, from a component or from
+  what Claude looked at leads there too.
+- **Sizes:** by itself as large as there is room for, at most 16 times, by whole numbers. Smaller and larger by buttons and the wheel, up to 48 times,
+  and it is dragged. With the wheel what is under the mouse stays there. Ctrl and the wheel still size the page.
+- **Asking about it:** "Ask…" names the file, and Claude reads it itself. The questions for code aren't offered, and an image can't yet
+  go along with what is written on Start.
+- **Not opened:** over 8192 pixels on a side, over 32 million pixels in all, as they take 128 MB, or a file over 32 MB.
+- **A photo turned by its camera** is shown as it is stored, maybe on its side.
+- **What a build changed** still says of an image that it isn't text.
 
 ## Settled
 1. **The project's own files,** as `zombie.json` with its "walking" and "melee", aren't read by the app. Claude reads them and names the
@@ -104,3 +116,4 @@ Counted in pixelmaster, the first project this is for:
 
 ## Revision history
 - 2027-01-01: first draft., approved with what it proposed.
+- 2027-01-01: phase 1 built.

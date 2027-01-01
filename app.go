@@ -406,7 +406,7 @@ func (app *app) show(page page) {
 		app.body.AddChild(app.editing.container)
 	case onCode:
 		app.browser.enter()
-		app.body.AddChild(app.browser.browser.Container)
+		app.body.AddChild(app.browser.container)
 	case onReady:
 		app.body.AddChild(app.ready.container)
 	case onBuild:

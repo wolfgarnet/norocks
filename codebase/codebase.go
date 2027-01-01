@@ -146,7 +146,23 @@ func Changed(folder string, path string) time.Time {
 
 // Read is a file's text, its line ends as \n. It never leaves the folder.
 func Read(folder string, path string) (string, error) {
-	fail := func(err error) (string, error) { return "", fmt.Errorf("%s can't be shown: %w", path, err) }
+	data, err := Bytes(folder, path, sizeLimit)
+	if err != nil {
+		return "", err
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		return "", Unshown(path, ErrBinary)
+	}
+	return strings.ReplaceAll(strings.ToValidUTF8(string(data), "?"), "\r\n", "\n"), nil
+}
+
+// Unshown says of a file why it can't be shown.
+func Unshown(path string, err error) error { return fmt.Errorf("%s can't be shown: %w", path, err) }
+
+// Bytes are a file's as they are, of one that has no more than most. It never leaves the
+// folder.
+func Bytes(folder string, path string, most int) ([]byte, error) {
+	fail := func(err error) ([]byte, error) { return nil, Unshown(path, err) }
 	if agent.Unread(path) {
 		return fail(ErrUnread)
 	}
@@ -168,16 +184,14 @@ func Read(folder string, path string) (string, error) {
 		return fail(err)
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, sizeLimit+1))
+	data, err := io.ReadAll(io.LimitReader(file, int64(most)+1))
 	switch {
 	case err != nil:
 		return fail(err)
-	case len(data) > sizeLimit:
+	case len(data) > most:
 		return fail(ErrLarge)
-	case bytes.IndexByte(data, 0) >= 0:
-		return fail(ErrBinary)
 	}
-	return strings.ReplaceAll(strings.ToValidUTF8(string(data), "?"), "\r\n", "\n"), nil
+	return data, nil
 }
 
 // Sizes are how large files are, by their place in the list; 0 for one that is gone.

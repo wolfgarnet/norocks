@@ -110,7 +110,7 @@ func (app *app) keys(typing bool) {
 		app.showKeep("")
 	case keys.ControlPressed(ebiten.KeyComma) && !app.demo:
 		app.show(onSettings)
-	case keys.ControlPressed(ebiten.KeyF) && app.page == onCode:
+	case keys.ControlPressed(ebiten.KeyF) && app.page == onCode && !app.browser.onImage():
 		app.focusSoon(app.browser.find)
 	case keys.ControlPressed(ebiten.KeyR):
 		app.recap()

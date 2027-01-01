@@ -66,6 +66,7 @@ aim.go       what a session is about, at its top, and what is for later
 templates.go the page where the questions are changed
 browse.go    the Code page: pixframe's code browser, asking about what is
              picked
+imageview.go an image on that page, in the place of the code: enlarged, dragged, sized
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
 guides.go    a spec, explained: the page over the window with a card for each thing in it
@@ -119,6 +120,7 @@ agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
 build/       a build's record, its copy in git, what changed, and keeping
              it: commit, merge, push; no UI
+picture/     reads a project's images; no UI
 codebase/    lists and reads the application's files, writes the spec; no UI
 guide/       a spec told as cards, at four levels; no UI
 component/   what the application is made of, and which files each has; no UI
