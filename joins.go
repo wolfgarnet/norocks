@@ -140,7 +140,7 @@ func (shown *componentsWindow) addUses(made *component.Map, one *component.Compo
 		if len(all) == 0 {
 			return
 		}
-		row := []widget.PreferredSizeLocateableWidget{app.wrapped(app.small, label, app.palette.Dim, &slot{})}
+		row := []widget.PreferredSizeLocateableWidget{app.besideWords(label)}
 		for _, use := range all {
 			for _, each := range beside {
 				if each.Name == other(use) {

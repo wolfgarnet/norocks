@@ -75,6 +75,8 @@ joins.go     which of them uses which, drawn, and the code that shows it
 changing.go  the components named, joined, taken apart and given files by the user, and what
              Claude would rather have
 following.go what changed in the code since a component was told, and files that are new
+touching.go  the components elsewhere: in the search, with the sessions about them, and where
+             a build changed them
 errands.go   what Claude does for those two windows, and what they both show
 choosing.go  the list of specs to have explained: in groups, and searched
 searching.go the one search for all there is in the project (Ctrl+P)

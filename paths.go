@@ -230,7 +230,7 @@ func (page *sessionPage) addPath(answer *question.Answer) {
 	}
 	shown := []widget.PreferredSizeLocateableWidget{app.pillIn(app.small, says, app.palette.Iteration, app.palette.OnKind)}
 	if len(answer.Paths) == 0 {
-		page.head.AddChild(app.flow(&page.bar, append(shown, app.wrapped(app.small, "Nothing is planned or built here", app.palette.Dim, &slot{}))...))
+		page.head.AddChild(app.flow(&page.bar, append(shown, app.besideWords("Nothing is planned or built here"))...))
 		return
 	}
 	shown = append(shown,

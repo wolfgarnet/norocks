@@ -22,13 +22,14 @@ import (
 
 // The kinds of what is found, in the order they are listed.
 const (
-	inSessions  = "Sessions"
-	inIdeas     = "Ideas"
-	inCards     = "Cards"
-	inGuides    = "Specs, explained"
-	inDocuments = "Documents"
-	inFiles     = "Files"
-	toDo        = "Do"
+	inSessions   = "Sessions"
+	inIdeas      = "Ideas"
+	inCards      = "Cards"
+	inGuides     = "Specs, explained"
+	inComponents = "Components"
+	inDocuments  = "Documents"
+	inFiles      = "Files"
+	toDo         = "Do"
 )
 
 const (
@@ -65,8 +66,8 @@ func newSearchBox(app *app) *searchBox {
 
 // make makes the box, whose colours are fixed.
 func (box *searchBox) make() {
-	sources := make([]finder.Source, 0, 7)
-	for _, kind := range []string{inSessions, inIdeas, inCards, inGuides, inDocuments, inFiles, toDo} {
+	sources := make([]finder.Source, 0, 8)
+	for _, kind := range []string{inSessions, inIdeas, inCards, inGuides, inComponents, inDocuments, inFiles, toDo} {
 		sources = append(sources, finder.Source{Name: kind, Entries: func(typed string) []finder.Entry { return box.find(kind, seek.For(typed)) }})
 	}
 	sources[0].Closed = func() { box.things, box.loading = nil, nil } // the texts aren't held on to
@@ -94,7 +95,7 @@ func (box *searchBox) open() {
 	if app.window.Asking() != nil || app.talk.isOpen() || app.box.isOpen() || app.forms.IsOpen() || app.picker.IsOpen() || app.help.IsOpen() || app.popup.IsOpen() {
 		return
 	}
-	box.things = map[string][]thing{inCards: box.cards(), inGuides: box.explained(), toDo: box.deeds()}
+	box.things = map[string][]thing{inCards: box.cards(), inGuides: box.explained(), inComponents: box.components(), toDo: box.deeds()}
 	box.things[inSessions], box.things[inIdeas] = box.sessions()
 	box.read()
 	box.line.Open()

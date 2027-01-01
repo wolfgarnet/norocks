@@ -1,6 +1,6 @@
 # Components
 
-Status: approved on 2027-01-01. Phases 1 to 5 are built, and are to be tried on real projects.
+Status: approved on 2027-01-01. All six phases are built, and are to be tried on real projects.
 
 ## Goal
 One should understand how an application is made without reading its code: what it consists of, what each
@@ -95,7 +95,7 @@ Each component begins with a picture, before the words. There are two kinds:
 - [x] **Phase 3: The map.** What uses what, backed by code, drawn at each step down and pressed to go there.
 - [x] **Phase 4: Yours to change.** Rename, join, split off, remove and move, kept when Claude looks again.
 - [x] **Phase 5: As the code changes.** What changed since, looked at again by itself, and files that are new.
-- [ ] **Phase 6: Used elsewhere.** In the one search, as the subject of a session, and which components a build touched.
+- [x] **Phase 6: Used elsewhere.** In the one search, as the subject of a session, and which components a build touched.
 
 ### Phase 1, as built
 In `components.go`, `component/` and `prompt/components.go`. What it shares with the explained specs is in `errands.go` and
@@ -167,6 +167,16 @@ In `following.go` and `component/follow.go`.
 - **What was told before this phase** isn't followed until it is told anew: "Explain it anew", under Change.
 - The project's file is version 44.
 
+### Phase 6, as built
+In `touching.go`.
+- **In the one search** components and their parts are a kind of their own, found by their names, by what was told and by what was asked.
+- **A session about a component** is one begun with "Discuss or change this…". The list at its right leads to the component, and the component
+  names the latest four sessions about it. Each component has a number of its own for that, so a new name or a move doesn't part them.
+- **What a build changed** is told by its components, in the window of what changed and where the session shows what came of the work: the most
+  first, with the parts inside on hovering. Files that are new go by the folder they are in. Nothing is asked of Claude for it.
+- **Sessions from before this phase** aren't tied to their component.
+- The project's file is version 45.
+
 ## Settled
 As proposed, on 2027-01-01: it is opened from the Code page and under More; a file has one home; and a flow chart is made when its
 component is opened.
@@ -181,3 +191,4 @@ component is opened.
 - 2027-01-01: phase 3 built, before the trial.
 - 2027-01-01: the map seen by the user, and stays where it is. Phase 4 built.
 - 2027-01-01: phase 5 built.
+- 2027-01-01: phase 6 built.

@@ -153,7 +153,9 @@ type Answer struct {
 	From string `json:"from,omitempty"`
 	// Step is the step of a spec it goes on with; nil for none.
 	Step *Step `json:"step,omitempty"`
-	Held *Held `json:"held,omitempty"`
+	// Component is the number of the application's component it is about, 0 for none.
+	Component int   `json:"component,omitempty"`
+	Held      *Held `json:"held,omitempty"`
 	// Aim is what the user says it is about, over what its plan says; nil for
 	// nothing. Asides are what came up beside that.
 	Aim    *part.Aim `json:"aim,omitempty"`

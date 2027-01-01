@@ -15,10 +15,13 @@ import (
 
 	"github.com/wolfgarnet/pixframe/menu"
 
+	"github.com/wolfgarnet/norocks/build"
 	"github.com/wolfgarnet/norocks/component"
 	"github.com/wolfgarnet/norocks/guide"
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/project"
+	"github.com/wolfgarnet/norocks/question"
+	"github.com/wolfgarnet/norocks/seek"
 )
 
 const (
@@ -136,7 +139,19 @@ func TestAComponentIsAskedAboutAndShown(t *testing.T) {
 	assert.False(t, window.isOpen())
 	assert.Equal(t, onSession, app.page)
 	until(t, app, "the reply", answered(app))
-	asked := app.answer(app.session.current).Turns[0].Asked
+	answer := app.answer(app.session.current)
+	assert.Equal(t, one.ID, answer.Component)
+	wide(t, app)
+	assert.True(t, shows(app.session.beside.content, "A component"))
+	window.openAt(app.componentOf(answer))
+	tick(t, app, 1280, 820)
+	assert.Same(t, one, made.Component())
+	assert.True(t, shows(window.body, "Talked about in"))
+	press(t, app, window.body, answer.Title)
+	assert.False(t, window.isOpen())
+	assert.Equal(t, answer.ID, app.session.current)
+	assert.Nil(t, app.componentOf(&question.Answer{Component: 99}), "one that is gone")
+	asked := answer.Turns[0].Asked
 	assert.Contains(t, asked, "- pay.go")
 	assert.Contains(t, asked, "Don't plan or change anything")
 }
@@ -519,4 +534,97 @@ func TestAComponentIsExplainedAnew(t *testing.T) {
 	until(t, app, "it is told", foundAll(app))
 	assert.Contains(t, pay.Telling().Text, "It takes the")
 	assert.Contains(t, pay.Seen, "pay.go", "it is followed now")
+}
+
+func TestComponentsAreFoundByTheSearch(t *testing.T) {
+	app, made := atComponents(t)
+	pay := made.Components[1]
+	pay.Tell(guide.Plain, &guide.Telling{Text: "A till takes the money."})
+	pay.Parts = []*component.Component{{Name: "Giving back", Short: "Coins.", Places: []string{"pay.go"}}}
+	assert.Empty(t, foundIn(app, inComponents, "till"), "nothing is gathered before it opens")
+	app.search.open()
+	until(t, app, "the documents", func() bool { return app.search.loading == nil })
+	assert.Equal(t, []string{"Paying  “A till takes the money.”"}, foundIn(app, inComponents, "till"))
+	found := app.search.find(inComponents, seek.For("coins"))
+	require.Len(t, found, 1)
+	assert.Equal(t, "part of Paying", found[0].Hint)
+	app.search.goTo(app.search.things[inComponents][2], seek.Found{})
+	assert.True(t, app.components.isOpen())
+	assert.Same(t, pay.Parts[0], made.Component())
+}
+
+func TestWhatChangedNamesItsComponents(t *testing.T) {
+	app, source, _ := buildable(t, works)
+	work := &build.Build{Source: source, Folder: source, Base: "HEAD"}
+	for path, text := range map[string]string{"main.go": "package main // more\n", "web/new.go": "package web\n", "notes.md": "x"} {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(source, path)), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(source, path), []byte(text), 0o600))
+	}
+	app.showChanges(work)
+	assert.False(t, shows(app.changesShown.panel, "In the components"), "they weren't looked for")
+	app.changesShown.close()
+	web := &component.Component{Name: "Showing", Places: []string{"web/"}, Parts: []*component.Component{{Name: "Pages", Places: []string{"web/"}}}}
+	app.project.Components = &component.Map{Folder: source, Joins: &component.Joins{}, Components: []*component.Component{{Name: "Beginning", Places: []string{"main.go"}}, web, {Name: "Other", Places: []string{"other.go"}}}}
+	all, left := app.touches([]build.Change{{Path: "web/new.go"}, {Path: "web/old.go"}, {Path: "main.go"}, {Path: "notes.md"}})
+	require.Len(t, all, 2)
+	assert.Same(t, web, all[0].one, "the most first")
+	assert.Equal(t, []string{"Pages"}, all[0].parts)
+	assert.Equal(t, 1, left)
+	app.showChanges(work)
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(app.changesShown.panel, "and 1 file in none"))
+	press(t, app, app.changesShown.panel, "Showing · 1 file")
+	assert.False(t, app.changesShown.isOpen())
+	assert.True(t, app.components.isOpen())
+	assert.Same(t, web, app.components.theMap().Component())
+}
+
+// apart says no text lies over another or over a button, and that there is some.
+func apart(t *testing.T, under *widget.Container) {
+	t.Helper()
+	var all []stdimage.Rectangle
+	var names []string
+	walk(under, func(child widget.PreferredSizeLocateableWidget, _ stdimage.Rectangle) {
+		rect, name := child.GetWidget().Rect, ""
+		switch each := child.(type) {
+		case *widget.Text:
+			name = each.Label
+			wide, high := each.PreferredSize()
+			rect.Max = rect.Min.Add(stdimage.Pt(wide, high)) // as it is drawn, whatever room it was given
+		case *widget.Button:
+			if each.Text() == nil {
+				return
+			}
+			name = each.Text().Label
+		default:
+			return
+		}
+		for index, other := range all {
+			assert.False(t, rect.Overlaps(other), "%q is over %q", name, names[index])
+		}
+		all, names = append(all, rect), append(names, name)
+	})
+	assert.NotEmpty(t, all)
+}
+
+func TestLabelsBesideButtonsHaveRoom(t *testing.T) {
+	app, made := atComponents(t)
+	window, web, pay := app.components, made.Components[0], made.Components[1]
+	made.Number()
+	pay.Tell(guide.Plain, &guide.Telling{Text: "It is told."})
+	made.Joins = &component.Joins{Uses: []component.Use{{From: pay.Name, To: web.Name, Says: "x"}, {From: web.Name, To: pay.Name, Says: "y"}}}
+	app.project.Answers = append(app.project.Answers, &question.Answer{ID: "said", Title: "Pay later", Component: pay.ID, Asked: app.now(), Turns: []question.Turn{{Asked: "Later"}}})
+	window.goTo(2)
+	for _, size := range [][2]int{{1280, 820}, {820, 600}} {
+		tick(t, app, size[0], size[1])
+		tick(t, app, size[0], size[1])
+		for _, label := range []string{"Uses", "Used by", "Talked about in"} {
+			assert.True(t, shows(window.body, label), label)
+		}
+		apart(t, window.body)
+	}
+	app.addTouched(window.body, []build.Change{{Path: "web/page.go"}, {Path: "pay.go"}, {Path: "nowhere.md"}}, &window.inside, func() {})
+	tick(t, app, 820, 600)
+	assert.True(t, shows(window.body, "and 1 file in none"))
+	apart(t, window.body)
 }

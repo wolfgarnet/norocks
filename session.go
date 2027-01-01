@@ -1224,6 +1224,7 @@ func (page *sessionPage) makeResult(answer *question.Answer, stands stage) {
 	if last := app.lastStint(app.answer(page.current)); last.some() {
 		page.offers(page.content, app.deedsButton(last, true))
 	}
+	app.addTouched(page.content, app.seen(made).changes, &page.inside, func() {})
 	changes := len(app.seen(made).changes)
 	see := page.other("See the changes · "+counted(changes, "file"), "Every line", func() { app.showChanges(made) })
 	var buttons []widget.PreferredSizeLocateableWidget

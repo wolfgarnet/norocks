@@ -20,6 +20,8 @@ type File struct {
 
 // Component is a part of the application, named by what it does.
 type Component struct {
+	// ID is a number of its own, whatever it is called; 0 for one that isn't in a map.
+	ID   int    `json:"id,omitempty"`
 	Name string `json:"name"`
 	// Short says in a line what it does.
 	Short string `json:"short"`
@@ -56,6 +58,8 @@ type Map struct {
 	About      string       `json:"about"`
 	Figure     *part.Figure `json:"figure,omitempty"`
 	Components []*Component `json:"components"`
+	// LastID is the last that one was given.
+	LastID int `json:"last_id,omitempty"`
 	// Joins are how those are joined; nil while that wasn't looked at.
 	Joins *Joins `json:"joins,omitempty"`
 	// Own says they are divided as the user wants them, and Suggested is how Claude would.
@@ -76,6 +80,34 @@ func (made *Map) Component() *Component {
 		at, within = found.At, found.Parts
 	}
 	return found
+}
+
+// Number gives each a number that has none.
+func (made *Map) Number() { made.number(made.Components) }
+
+func (made *Map) number(within []*Component) {
+	for _, each := range within {
+		if each.ID == 0 {
+			made.LastID++
+			each.ID = made.LastID
+		}
+		made.number(each.Parts)
+	}
+}
+
+// Find is the component with a number, however far down; nil for none.
+func (made *Map) Find(id int) *Component { return findIn(made.Components, id) }
+
+func findIn(within []*Component, id int) *Component {
+	for _, each := range within {
+		if each.ID == id {
+			return each
+		}
+		if found := findIn(each.Parts, id); found != nil {
+			return found
+		}
+	}
+	return nil
 }
 
 // Way is how one gets to a component: what it is in, the largest first, and itself. None

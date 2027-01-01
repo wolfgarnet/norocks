@@ -125,3 +125,17 @@ func TestClaudeOnlySuggestsToChangeWhatIsTheUsers(t *testing.T) {
 	assert.Empty(t, made.Suggested)
 	assert.Nil(t, made.Joins)
 }
+
+func TestANumberStaysWithItsComponent(t *testing.T) {
+	made, _ := shop()
+	made.Number()
+	pay := made.Components[0]
+	id, last := pay.ID, made.LastID
+	assert.Equal(t, 5, last)
+	assert.Same(t, pay.Parts[1], made.Find(pay.Parts[1].ID))
+	require.NoError(t, made.Rename(pay, "Money", ""))
+	made.Found(nil, []*Component{{Name: "Paying", Places: []string{"pay/"}}, {Name: "The rest", Places: []string{"web/"}}})
+	assert.Same(t, pay, made.Find(id))
+	assert.Equal(t, last+1, made.Components[1].ID, "a number isn't given again")
+	assert.Nil(t, made.Find(99))
+}

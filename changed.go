@@ -177,6 +177,10 @@ func (shown *changesWindow) make() {
 		lead += " Your own changes in the folder are among them."
 	}
 	header.AddChild(app.wrapped(app.kit, lead, theme.Dim, &shown.width))
+	app.addTouched(header, shown.changes, &shown.width, func() {
+		shown.talk = "" // not back to where it was opened from
+		shown.close()
+	})
 	if len(shown.findings) > 0 {
 		header.AddChild(app.wrapped(app.kit, shown.where(), theme.Text, &shown.width))
 	}

@@ -311,6 +311,20 @@ func (app *app) flow(slot *slot, children ...widget.PreferredSizeLocateableWidge
 	return row
 }
 
+// besideWords is a label among the buttons of a flow, in the small size and level with their
+// words. It has the width of its own words: wrapped text has none until it is given one, which
+// a flow doesn't do, and the buttons would lie over it.
+func (app *app) besideWords(value string) *widget.Container {
+	_, tall := text.Measure("x", *app.kit.TextFace(), 0)
+	_, low := text.Measure("x", *app.small.TextFace(), 0)
+	top := 2*app.kit.Factor() + (tall-low)/2 // a flat button's own, and what its words are taller
+	holder := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewRowLayout(
+		widget.RowLayoutOpts.Padding(&widget.Insets{Top: int(top)}),
+	)))
+	holder.AddChild(widget.NewText(widget.TextOpts.Text(value, app.small.TextFace(), app.palette.Dim)))
+	return holder
+}
+
 // button is a rounded button in a fill, lighter or darker under the mouse.
 func (app *app) button(label string, tip string, fill color.Color, ink color.Color, run func()) *widget.Button {
 	theme, face := app.palette, app.kit.TextFace()

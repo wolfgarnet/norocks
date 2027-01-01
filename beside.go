@@ -16,6 +16,7 @@ import (
 
 	"github.com/wolfgarnet/norocks/agent"
 	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/component"
 	"github.com/wolfgarnet/norocks/material"
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/prompt"
@@ -61,6 +62,8 @@ type goesBy struct {
 	made   *build.Build
 	// step is the step of a spec it is for; nil for none.
 	step *question.Step
+	// component is the one it is about; nil for none.
+	component *component.Component
 }
 
 // besideList is the list at the right of a calm screen.
@@ -152,6 +155,7 @@ func (list *besideList) rebuild() {
 		list.content.AddChild(app.flow(&list.inside, app.menuButton("Add ▼", "Something more for Claude to go by", by.add)))
 	}
 	list.addStep(by.step)
+	list.addComponent(by.component)
 	list.addLooked(by)
 	list.scroll.ScrollBy(offset - list.scroll.Offset())
 	app.relayout()
@@ -374,7 +378,7 @@ func (page *sessionPage) goesBy() goesBy {
 		return goesBy{}
 	}
 	made := app.build(answer.Job())
-	by := goesBy{looked: page.looked(), made: made, step: answer.Step}
+	by := goesBy{looked: page.looked(), made: made, step: answer.Step, component: app.componentOf(answer)}
 	if answer.Idea {
 		by.idea = answer
 	}

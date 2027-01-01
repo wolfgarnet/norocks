@@ -171,6 +171,10 @@ func (shown *componentsWindow) find() {
 		if now := app.project.Components; now == nil || now.Folder != folder {
 			shown.steps.Clear()
 			made.Settled(files)
+			if now != nil {
+				made.LastID = now.LastID // sessions may be about those
+			}
+			made.Number()
 			app.project.Components = made
 		} else {
 			back := now.Shape()
@@ -200,8 +204,11 @@ func (shown *componentsWindow) poll() {
 	select {
 	case shown.listed = <-shown.loading:
 		shown.loading = nil
-		if made := shown.theMap(); made != nil && made.Left == nil && shown.listed.err == nil {
-			made.Settled(shown.known())
+		if made := shown.theMap(); made != nil {
+			made.Number() // for one from before they had any
+			if made.Left == nil && shown.listed.err == nil {
+				made.Settled(shown.known())
+			}
 		}
 		shown.rebuild()
 	default:
@@ -394,7 +401,7 @@ func (shown *componentsWindow) talkAbout(one *component.Component) {
 		out.WriteString("- " + strings.Replace(each, "#", ": ", 1) + "\n")
 	}
 	asked := question.Ask(app.project.Answers, &question.Template{Title: one.Name}, strings.TrimSpace(out.String()), app.now())
-	asked.Free = true
+	asked.Free, asked.Component = true, one.ID
 	shown.close()
 	app.ask(asked)
 }
@@ -698,6 +705,7 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 		app.addTelling(shown.body, told, &shown.inside)
 	}
 	shown.addUses(made, one)
+	shown.addSessions(one)
 	shown.addActions(made, one)
 	shown.addInside(made, one)
 	for _, way := range prompt.ComponentWays {

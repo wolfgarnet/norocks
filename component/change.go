@@ -43,6 +43,7 @@ func (made *Map) Shape() func() {
 // Put has others in a component, or for nil as the large ones. own says the user made them
 // so, which Claude then only suggests to change.
 func (made *Map) Put(holder *Component, all []*Component, own bool) {
+	made.number(all)
 	if holder == nil {
 		made.Components, made.Own = all, own
 		return
