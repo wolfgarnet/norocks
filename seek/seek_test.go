@@ -40,3 +40,8 @@ func TestALineIsCutAroundTheWord(t *testing.T) {
 	assert.Contains(t, For("end").Around(strings.Repeat("x ", 50)+"end", 20), "end")
 	assert.True(t, strings.HasPrefix(For("none").Around(line, 20), "before"))
 }
+
+func TestTheWordsAreShown(t *testing.T) {
+	assert.Equal(t, []int{0, 1, 2, 5, 6, 7}, For("æbl abl").Places("ÆBLE ABLE"))
+	assert.Empty(t, For("").Places("a"))
+}

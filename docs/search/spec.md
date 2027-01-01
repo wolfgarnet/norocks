@@ -1,6 +1,6 @@
 # Search
 
-Status: approved on 2026-12-31. Phase 1 is built.
+Status: approved on 2026-12-31. Phases 1 and 2 are built.
 
 ## Goal
 A project gathers much: hundreds of documents, sessions, ideas, cards and answers. One should find
@@ -70,7 +70,7 @@ it is kept.
 
 ## Phases
 - [x] **Phase 1: The list of specs.** A field that narrows it, by name and by text.
-- [ ] **Phase 2: One search.** Ctrl+P, over all there is in the project.
+- [x] **Phase 2: One search.** Ctrl+P, over all there is in the project.
 - [ ] **Phase 3: Within what is long.** Finding in a session, an explained spec and a text over the window.
 
 ### Phase 1, as built
@@ -88,6 +88,22 @@ In `choosing.go`, which the list of specs moved to, and `seek/`, which the later
   Those beyond that are found by name, and it says how many. Nothing is read while one types.
 - **Measured** on the 224 documents of pixelmaster: 0.1 s to read, and up to 0.07 s for a search.
 
+### Phase 2, as built
+In `searching.go`, in pixframe's command line box.
+- **Ctrl+P** opens it while one writes too, and what was written stays. It doesn't open over a question, a form
+  or a conversation.
+- **Before anything is written** it offers the latest sessions and ideas, and what can be done.
+- **Words, not letters strewn about:** the same matching as in the list of specs, also for names. So "invoice pdf"
+  finds them in any order.
+- **In sessions** it looks in what was asked and answered, in what was said about a part of an answer, in plans, and in
+  what was said during the work; not in the commands that were run.
+- **Found in a text,** a line shows it after the name.
+- **A document** opens as text on the Code page, at the line found. Having it explained asks Claude, so that is the
+  user's to press for. Specs that were explained are a kind of their own, and open at the card.
+- **Up to eight of each kind,** and "… more" for the rest.
+- **All is gathered when it opens,** the documents in the background, and let go of when it closes. Reading them anew is
+  fast enough that nothing is kept for the next time.
+
 ## Open questions
 - Should the one search look in the text of code files too, or is their name enough? Proposed: their name, as
   the code's text would drown the rest, and Claude is better at finding things there.
@@ -95,3 +111,4 @@ In `choosing.go`, which the list of specs moved to, and `seek/`, which the later
 ## Revision history
 - 2026-12-31: first draft, approved.
 - 2027-01-01: phase 1 built, and sorting added to it.
+- 2027-01-01: phase 2 built.

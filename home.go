@@ -481,7 +481,7 @@ func (app *app) moreItems() []menu.Item {
 	if len(app.board.In("").Parts) > 0 {
 		spec, run = "The spec", func() { app.openSpec("") }
 	}
-	items := []menu.Item{{Name: spec, Run: run}}
+	items := []menu.Item{{Name: searchName, Key: "Ctrl+P", Run: app.search.open}, menu.Separator, {Name: spec, Run: run}}
 	if len(app.board.In("").Parts) > 0 {
 		items = append(items, menu.Item{Name: "What to build", Run: func() { app.openSpec(part.Listed) }})
 	}

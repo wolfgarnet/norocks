@@ -3,6 +3,7 @@
 package seek
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -110,4 +111,27 @@ func (query Query) Around(line string, letters int) string {
 		cut += "…"
 	}
 	return cut
+}
+
+// Places are where the words are in a text, by its letters, to show them.
+func (query Query) Places(text string) []int {
+	low := []rune(lower(text))
+	lit := make([]bool, len(low))
+	for _, word := range query {
+		letters := []rune(word)
+		for at := 0; at+len(letters) <= len(low); at++ {
+			if slices.Equal(low[at:at+len(letters)], letters) {
+				for index := range letters {
+					lit[at+index] = true
+				}
+			}
+		}
+	}
+	var places []int
+	for at, shown := range lit {
+		if shown {
+			places = append(places, at)
+		}
+	}
+	return places
 }

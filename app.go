@@ -117,6 +117,7 @@ type app struct {
 	changesShown *changesWindow
 	// guides takes the user through a spec.
 	guides *guideWindow
+	search *searchBox
 	ready  *readyPage
 	works  *buildPage
 	setup  *settingsPage
@@ -325,6 +326,8 @@ func newApp(given options) (*app, error) {
 	result.reader.register(result.window) // opened from what changed too
 	result.popup.Register(result.window)  // opened from the box too
 	result.picker.Register(result.window) // opened from the box too
+	result.search = newSearchBox(result)
+	result.search.register(result.window) // over all the others
 	result.window.AddKeyTaker(func() bool { return result.focused() != nil })
 	result.window.AddEscape(result.escape)
 	result.window.AddOpener(result.keys)
@@ -536,6 +539,7 @@ func (app *app) switchTheme() {
 	app.specify.document.Restyle()
 	app.browser.restyle()
 	app.guides.restyle()
+	app.search.make()
 	app.changesShown.browser.Files.Restyle()
 	app.editing.collect()
 	app.editing.rebuild()
@@ -649,6 +653,7 @@ func (app *app) sendDemo(scope string) {
 // pressed outside gives them back.
 func (app *app) poll() {
 	app.pollZoom()
+	app.search.poll()
 	app.pollAgent()
 	if app.hidden > 0 {
 		if app.wait++; app.wait >= revealTicks {

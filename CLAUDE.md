@@ -70,6 +70,7 @@ explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
 guides.go    a spec, explained: the page over the window with a card for each thing in it
 choosing.go  the list of specs to have explained: in groups, and searched
+searching.go the one search for all there is in the project (Ctrl+P)
 steps.go     a step of a spec as a piece of work, and its box ticked off
 snippet.go   code beside what is said: from its file, suggested, or an example; asked for
 findings.go  what the review says of places in it, as notes under its lines
