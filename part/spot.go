@@ -3,6 +3,8 @@ package part
 import (
 	"path/filepath"
 	"strings"
+
+	"github.com/wolfgarnet/norocks/picture"
 )
 
 // The most code something said can name, to be read one after another.
@@ -27,6 +29,28 @@ type Spot struct {
 	// Example says the lines are in no file: File is then what one with them
 	// could be called.
 	Example bool `json:"example,omitempty"`
+	// Shows is for a file that is an image, which has no lines: the animation or the frame
+	// in it, by its name, and "" for all of it.
+	Shows string `json:"shows,omitempty"`
+}
+
+// IsImage says it is an image that is shown, and not code.
+func (spot Spot) IsImage() bool { return picture.Is(spot.File) }
+
+// Imaged are those of some that are images, and Coded those that are code.
+func Imaged(spots []Spot) []Spot { return ofKind(spots, true) }
+
+// Coded are those of some that are code.
+func Coded(spots []Spot) []Spot { return ofKind(spots, false) }
+
+func ofKind(spots []Spot, images bool) []Spot {
+	var made []Spot
+	for _, each := range spots {
+		if each.IsImage() == images {
+			made = append(made, each)
+		}
+	}
+	return made
 }
 
 // Lines is how many there are.
@@ -35,6 +59,9 @@ func (spot Spot) Lines() int { return strings.Count(spot.Text, "\n") + 1 }
 // Fits says a spot can be looked for: a file inside the folder, lines short
 // enough to read, and something said of them.
 func (spot Spot) Fits() bool {
+	if spot.IsImage() {
+		return filepath.IsLocal(filepath.FromSlash(spot.File)) && spot.Note != ""
+	}
 	return filepath.IsLocal(filepath.FromSlash(spot.File)) && !strings.HasSuffix(spot.File, "/") && (spot.Example || spot.First > 0) &&
 		strings.TrimSpace(spot.Text) != "" && spot.Lines() <= spotLinesMost && spot.Note != "" &&
 		(spot.Instead == nil || !spot.Example && strings.Count(*spot.Instead, "\n") < spotLinesMost)

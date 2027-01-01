@@ -22,6 +22,7 @@ A step, decision, risk, note or section, and an answer in a conversation, can ha
 - "first_line" and "text" are the lines just as the file has them, from having read it: 1 to 30 whole lines, as few as show it, without the line numbers. They are how the place is found again: one that isn't there word for word can't be shown. Never write them from memory.
 - "instead" is what those lines would become, whole. Give it only where a few lines say a change better than words do. It is shown as a suggestion, and nothing is changed by it.
 - "example" is true for lines that are in no file: how something new would be made, or how a thing is used. "file" is then the path it would have, "first_line" is 0, and there is no "instead". Never give as an example what is in the code already, nor as a place what isn't. At most 2, 3 to 15 lines each, made to fit how this application is written.
+- An image is shown in the same way, for something that is seen in the application: "file" is an image of the project, .png, .jpg or .gif, "first_line" is 0 and "text" is "". The window shows the image itself beside your words, and an animation plays. "shows" is then an animation or a frame in it, by its name just as the JSON file beside the image has it, the one with the image's own name ("frameTags", or "frames"), or "" for all of the image. Look the name up there: one that isn't there can't be shown. Give images when they ask what something looks like or how it moves, or when seeing it says more than words, each with a "note" on what to see in it: at most 6, as each way a creature walks. Look at an image yourself only when what it looks like matters to what you say.
 - Never put lines of code in the text itself when they can be here: only here is it told whether they are real.`
 
 // spotSchema is its shape in a reply.
@@ -31,7 +32,8 @@ const spotSchema = `"code": {"type": "array", "items": {"type": "object", "addit
       "text": {"type": "string", "description": "The lines, as the file has them"},
       "note": {"type": "string"},
       "instead": {"type": "string", "description": "The lines as they would be, \"\" when they would go. Left out for no suggestion"},
-      "example": {"type": "boolean", "description": "The lines are in no file"}}}}`
+      "example": {"type": "boolean", "description": "The lines are in no file"},
+      "shows": {"type": "string", "description": "For an image only: the animation or the frame in it, by its name"}}}}`
 
 // workSpotRules are the same for work that is checked.
 const workSpotRules = `
@@ -63,6 +65,11 @@ func readSpots(written json.RawMessage) []part.Spot {
 			continue
 		}
 		each.File = path.Clean(each.File)
+		if each.Shows = strings.TrimSpace(each.Shows); each.IsImage() {
+			each.First, each.Text, each.Instead, each.Example = 0, "", nil, false
+		} else {
+			each.Shows = ""
+		}
 		each.Text, each.Note = plain(each.Text), strings.Join(strings.Fields(each.Note), " ")
 		if letters := []rune(each.Note); len(letters) > spotNote {
 			each.Note = strings.TrimSpace(string(letters[:spotNote-1])) + "…"
@@ -99,6 +106,24 @@ func ShowCode(said Drawable, folder string) agent.Request {
 		panic(fmt.Errorf("writing what to show for the agent: %w", err))
 	}
 	return reading(agent.Request{System: showSystem, Schema: showSchema, Prompt: "<said>\n" + string(data) + "\n</said>\n\nShow this in the code.\n"}, folder)
+}
+
+// imagesNamed is how many images are named to the agent.
+const imagesNamed = 600
+
+// ShowImages asks for images of the project that show what is said. images are those there
+// are in folder.
+func ShowImages(said Drawable, images []string, folder string) agent.Request {
+	request := ShowCode(said, folder)
+	var out strings.Builder
+	for _, each := range images[:min(len(images), imagesNamed)] {
+		out.WriteString(each + "\n")
+	}
+	if over := len(images) - imagesNamed; over > 0 {
+		fmt.Fprintf(&out, "and %d more, to be found in the same folders\n", over)
+	}
+	request.Prompt = strings.Replace(request.Prompt, "\nShow this in the code.\n", "\n<images>\n"+out.String()+"</images>\n\nThey don't ask for code, but to see it in the project's own images, which are named above. Give in \"code\" the 1 to 6 images, animations or frames that show it best, and no lines. Find out from the files which are used for it, not from their names alone. Look at one yourself when that is how to tell. If none shows it, give none and say why in \"why_not\".\n", 1)
+	return request
 }
 
 // ShowIdea asks for an idea as code: what is there it would build on, and examples of

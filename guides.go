@@ -347,11 +347,15 @@ func (shown *guideWindow) level(made *guide.Guide, card *guide.Card, to guide.Le
 var drawnHow = map[guide.Way]string{
 	guide.Steps: "drawing it step by step", guide.Compared: "finding what to put side by side", guide.Screen: "sketching a screen of it",
 	guide.Everyday: "finding an everyday example", guide.InCode: "looking for it in the code",
+	guide.Imaged: "looking for images of it",
 }
 
 func (shown *guideWindow) show(made *guide.Guide, card *guide.Card, way guide.Way) {
 	app := shown.app
 	request := prompt.ShowCard(made, card, way, app.describe.editor.GetText(), app.project.Folder)
+	if way == guide.Imaged {
+		request = prompt.ShowImages(prompt.CardSaid(made, card), app.imagesThere(), app.project.Folder)
+	}
 	shown.askOn(made, card, wayOf(way), drawnHow[way], request, func(last agent.Event) error {
 		picture, whyNot, err := prompt.ReadCard(last, way)
 		if err != nil {
@@ -370,7 +374,7 @@ func (shown *guideWindow) show(made *guide.Guide, card *guide.Card, way guide.Wa
 // wayItems are the ways a card can be shown in.
 func (shown *guideWindow) wayItems(made *guide.Guide, card *guide.Card) []menu.Item {
 	return wayItems(&card.Explained, guide.Ways, func(way guide.Way) bool {
-		return way == guide.InCode && shown.app.project.Folder == "" || shown.runs[cardRun(made, card, wayOf(way))] != nil
+		return way == guide.InCode && shown.app.project.Folder == "" || way == guide.Imaged && len(shown.app.imagesThere()) == 0 || shown.runs[cardRun(made, card, wayOf(way))] != nil
 	}, func(way guide.Way) { shown.show(made, card, way) })
 }
 
@@ -401,7 +405,9 @@ func (shown *guideWindow) check(made *guide.Guide, card *guide.Card) {
 		if err != nil {
 			return err
 		}
-		found.Prove(func(spot part.Spot) bool { return spot.File != made.Path && !app.excerpt("", spot).gone })
+		found.Prove(func(spot part.Spot) bool {
+			return spot.File != made.Path && !spot.IsImage() && !app.excerpt("", spot).gone
+		})
 		found.When = app.now()
 		card.Check = found
 		return nil

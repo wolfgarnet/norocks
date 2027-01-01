@@ -82,6 +82,21 @@ func (sheet *Sheet) Of(frame int) (move int, step int) {
 	return -1, -1
 }
 
+// Named is a move, or a frame by itself, by its name; nil for none.
+func (sheet *Sheet) Named(name string) *Move {
+	for index := range sheet.Moves {
+		if strings.EqualFold(sheet.Moves[index].Name, name) {
+			return &sheet.Moves[index]
+		}
+	}
+	for index, each := range sheet.Frames {
+		if strings.EqualFold(each.Name, name) {
+			return &Move{Name: each.Name, Steps: []Step{{Frames: []int{index}, For: usualTime}}}
+		}
+	}
+	return nil
+}
+
 // Whole is how much room a move takes: what its largest frame does.
 func (sheet *Sheet) Whole(move Move) image.Point {
 	var whole image.Point

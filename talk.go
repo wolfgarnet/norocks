@@ -290,6 +290,9 @@ func (app *app) starters(key string, kind part.Kind) []menu.Item {
 	if app.canShowCode(key) {
 		items = append(items, menu.Item{Name: "Show me in the code", Run: func() { app.showCode(key) }})
 	}
+	if app.canShowImages(key) {
+		items = append(items, menu.Item{Name: "Show me its images", Run: func() { app.showImages(key) }})
+	}
 	var own []menu.Item
 	for _, each := range app.questions.For(kind) {
 		if each.Input == "" {

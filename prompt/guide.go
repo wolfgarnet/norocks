@@ -9,6 +9,7 @@ import (
 
 	"github.com/wolfgarnet/norocks/agent"
 	"github.com/wolfgarnet/norocks/guide"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // ErrNoCards is a reply about a spec with no card that has its place in it.
@@ -234,10 +235,15 @@ func ReadTelling(done agent.Event) (*guide.Telling, error) {
 
 const everyday = "Tell of it as an example from everyday life, away from software, in at most 120 words: something anyone has done or seen, that works the same way. Then say in one or two sentences what in it stands for what, and where the example no longer holds. No headings."
 
+// CardSaid is a card as it is to be shown.
+func CardSaid(whole *guide.Guide, card *guide.Card) Drawable {
+	return Drawable{Title: card.Title, Body: strings.TrimSpace(card.Short + "\n\n" + card.Words()), Why: "It is part of: " + whole.Title + ". " + whole.About}
+}
+
 // ShowCard asks for a card in one of the ways. application says what it is in, and the
 // agent may read in folder, "" for nowhere.
 func ShowCard(whole *guide.Guide, card *guide.Card, way guide.Way, application string, folder string) agent.Request {
-	said := Drawable{Title: card.Title, Body: strings.TrimSpace(card.Short + "\n\n" + card.Words()), Why: "It is part of: " + whole.Title + ". " + whole.About}
+	said := CardSaid(whole, card)
 	switch way {
 	case guide.Everyday:
 		told := cardOf(whole, card)
@@ -279,6 +285,10 @@ func ReadCard(done agent.Event, way guide.Way) (*guide.Picture, string, error) {
 		made.Text = told.Text
 	case guide.InCode:
 		made.Code, whyNot, err = ReadShown(done)
+		made.Code = part.Coded(made.Code)
+	case guide.Imaged:
+		made.Code, whyNot, err = ReadShown(done)
+		made.Code = part.Imaged(made.Code)
 	default:
 		figures, why, failure := ReadDrawn(done, []Drawable{{}})
 		made.Figure, whyNot, err = figures[0], why, failure

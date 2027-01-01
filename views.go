@@ -263,6 +263,9 @@ func (app *app) showItems(key string) []menu.Item {
 	if app.canShowCode(key) {
 		items = append(items, menu.Item{Name: "In the code", Run: func() { app.showCode(key) }})
 	}
+	if app.canShowImages(key) {
+		items = append(items, menu.Item{Name: "With its images", Run: func() { app.showImages(key) }})
+	}
 	return items
 }
 

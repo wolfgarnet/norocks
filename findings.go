@@ -57,7 +57,7 @@ func (app *app) findings(made *build.Build) []finding {
 		case each.Kind == part.Risk:
 			tone = code.ToneWarning
 		}
-		found = append(found, findingsOf(each.Title, each.Kind.String(), tone, each.Code)...)
+		found = append(found, findingsOf(each.Title, each.Kind.String(), tone, part.Coded(each.Code))...)
 	}
 	return found
 }

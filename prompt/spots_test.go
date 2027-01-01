@@ -71,3 +71,9 @@ func TestReadingWhatIsShownInTheCode(t *testing.T) {
 	_, _, err = ReadShown(agent.Event{})
 	assert.ErrorIs(t, err, ErrNoAnswer)
 }
+
+func TestImagesAreReadAmongTheCode(t *testing.T) {
+	spots := readSpots([]byte(`[{"file":"art/cow.png","first_line":4,"text":"x","shows":" walk ","note":"It walks.","example":true},
+		{"file":"a.go","first_line":1,"text":"a","shows":"walk","note":"Code."},{"file":"../cow.png","first_line":0,"text":"","note":"Outside."},{"file":"art/pig.gif","first_line":0,"text":"","note":""}]`))
+	assert.Equal(t, []part.Spot{{File: "art/cow.png", Shows: "walk", Note: "It walks."}, {File: "a.go", First: 1, Text: "a", Note: "Code."}}, spots)
+}

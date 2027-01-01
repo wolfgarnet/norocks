@@ -28,6 +28,8 @@ type player struct {
 	sheet *picture.Sheet
 	// cuts are the frames, parts of the image or for a GIF each its own.
 	cuts []*ebiten.Image
+	// only is a move by itself, whatever else the sheet has; nil for those of the sheet.
+	only *picture.Move
 	// move is the one on show, -1 for the whole image, and step where it is.
 	move    int
 	step    int
@@ -42,6 +44,9 @@ type player struct {
 
 // now is the move on show; nil for the whole image.
 func (player *player) now() *picture.Move {
+	if player.only != nil {
+		return player.only
+	}
 	if player.sheet == nil || player.move < 0 || player.move >= len(player.sheet.Moves) {
 		return nil
 	}

@@ -77,6 +77,22 @@ type Opened struct {
 	Wrong error
 }
 
+// Told is what is known of the frames of an image, without its pixels; nil with ErrNoSheet
+// when nothing is.
+func Told(name string, data []byte, beside []byte, about About) (*Sheet, error) {
+	if beside != nil {
+		if sheet, err := ReadSheet(beside, name, about); sheet != nil || !errors.Is(err, ErrNoSheet) {
+			return sheet, err
+		}
+	}
+	if about.Kind == "gif" {
+		if _, sheet := framesOf(data, about); sheet != nil {
+			return sheet, nil
+		}
+	}
+	return nil, ErrNoSheet
+}
+
 // Open reads an image, and what a file beside it tells of its frames, nil for none.
 func Open(name string, data []byte, beside []byte) (Opened, error) {
 	pixels, about, err := Pixels(data)

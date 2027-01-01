@@ -327,7 +327,7 @@ func ReadJoins(done agent.Event, among []*component.Component, files func(one *c
 		}
 		spots := readSpots(each.Code)
 		at := slices.IndexFunc(spots, func(spot part.Spot) bool {
-			return !spot.Example && slices.ContainsFunc(files(from), func(file component.File) bool { return file.Path == spot.File }) && real(spot)
+			return !spot.Example && !spot.IsImage() && slices.ContainsFunc(files(from), func(file component.File) bool { return file.Path == spot.File }) && real(spot)
 		})
 		if at < 0 {
 			made.Unshown++
@@ -352,7 +352,7 @@ const tellComponentSystem = `A person has to understand how an application is ma
 
 const tellComponentFirst = `Explain this component. They see it for the first time, so give too:
 - "figure": a flow chart of what happens in it, from what sets it off to what comes of it, as when one presses Save. It is the first they see, before the words: take what happens most, in 3 to 8 steps, with the ways it can part where that matters, as a flowchart, or a flow when nothing depends on anything. Its words are plain whatever the level, with no names from the code.
-- "code": the 2 to 5 places one should begin to read it at, in the order it happens. No examples, and nothing "instead".`
+- "code": the 2 to 5 places one should begin to read it at, in the order it happens. No examples, and nothing "instead". If what it does is seen on the screen and the project has images of that, up to 4 of them besides.`
 
 const tellComponentAgain = `Explain this component. Its flow chart and its code are shown already: leave "figure" and "code" out. If it was told before, tell the same anew for the reader named, not a shorter or longer copy of it.`
 
@@ -475,7 +475,16 @@ func ReadComponent(done agent.Event) (*guide.Telling, []part.Spot, error) {
 }
 
 // ComponentWays are those a component can be shown in. Its code is shown by itself.
-var ComponentWays = []guide.Way{guide.Steps, guide.Compared, guide.Screen, guide.Everyday}
+var ComponentWays = []guide.Way{guide.Steps, guide.Compared, guide.Screen, guide.Everyday, guide.Imaged}
+
+// ComponentSaid is a component as it is to be shown.
+func ComponentSaid(one *component.Component) Drawable {
+	body := one.Short
+	if told := one.Known(one.Level); told != nil {
+		body += "\n\n" + told.Text
+	}
+	return Drawable{Title: one.Name, Body: body, Why: "Its files are: " + strings.Join(one.Places, ", ")}
+}
 
 // ShowComponent asks for a component in one of the ways, to be read with ReadCard.
 func ShowComponent(whole *component.Map, one *component.Component, way guide.Way, application string, files []component.File) agent.Request {

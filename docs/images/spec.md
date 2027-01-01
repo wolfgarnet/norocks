@@ -1,6 +1,6 @@
 # Images
 
-Status: approved on 2027-01-01. Phases 1 and 2 are built.
+Status: approved on 2027-01-01. Phases 1 to 3 are built.
 
 ## Goal
 One should see what a project's images are, and how they are used, without opening another program: the picture itself,
@@ -90,7 +90,7 @@ Counted in pixelmaster, the first project this is for:
 ## Phases
 - [x] **Phase 1: One image.** Opened on the Code page and from the search, enlarged, with its size. PNG, JPEG and GIF, of a GIF the first frame.
 - [x] **Phase 2: Sheets and animations.** The frames of a sheet, its animations by name, played, paused and stepped through. GIFs played too.
-- [ ] **Phase 3: In what Claude says.** Images, frames and animations beside answers and explanations, and "With its images".
+- [x] **Phase 3: In what Claude says.** Images, frames and animations beside answers and explanations, and "With its images".
 - [ ] **Phase 4: As an overview.** The images of a component, and a page with all of the project's.
 - [ ] **Tried** on pixelmaster and on one project without sheets.
 
@@ -120,6 +120,19 @@ In `picture/sheet.go`, `picture/gif.go` and `playing.go`.
 - **GIFs** play as browsers play them, of up to 32 million pixels for all the frames together. Above that only the first is shown.
 - **Not read:** frames lying on their side, and how many times an animation is to repeat: it goes round.
 
+### Phase 3, as built
+In `showing.go`, and in `part.Spot`, `prompt/spots.go`.
+- **An image is a place,** as lines of code are, with the name of the animation or frame in it. So Claude can name one wherever it names code: in
+  answers, conversations, ideas, cards and steps, in components and in explained specs. It isn't asked for images in the review of a build.
+- **Found by the app:** the file, and the name in its sheet. When either isn't there it says so, with what was said of it.
+- **One image** has the width of the words, and several are in a row. An animation plays while the mouse is over it, and stands at its first frame
+  otherwise. Pressing its name opens it on the Code page, at that animation or frame.
+- **"With its images"** is under "Show it ▼" for components and explained cards, and for sections and cards where "In the code" is. Only then
+  is Claude given the names of the project's images, at most 600. Otherwise it finds them itself, as it does code: naming them each time would cost
+  something in every question, also in those that aren't about images.
+- **An image is no proof** of what a spec says, nor of one component using another: those need code.
+- **Kept in memory:** up to 48 million pixels of those not on show. The project's file has their names only, and is version 46.
+
 ## Settled
 1. **The project's own files,** as `zombie.json` with its "walking" and "melee", aren't read by the app. Claude reads them and names the
    animation that is used, so it works for any project.
@@ -132,3 +145,4 @@ In `picture/sheet.go`, `picture/gif.go` and `playing.go`.
 - 2027-01-01: first draft., approved with what it proposed.
 - 2027-01-01: phase 1 built.
 - 2027-01-01: phase 2 built.
+- 2027-01-01: phase 3 built.

@@ -350,6 +350,9 @@ func (shown *componentsWindow) level(made *component.Map, one *component.Compone
 func (shown *componentsWindow) show(made *component.Map, one *component.Component, way guide.Way) {
 	name := componentRun(one, wayOf(way))
 	request := prompt.ShowComponent(made, one, way, shown.app.describe.editor.GetText(), shown.filesOf(made, one))
+	if way == guide.Imaged {
+		request = prompt.ShowImages(prompt.ComponentSaid(one), shown.app.imagesThere(), made.Folder)
+	}
 	shown.ask(name, drawnHow[way], request, func(last agent.Event) error {
 		picture, whyNot, err := prompt.ReadCard(last, way)
 		if err != nil {
@@ -367,7 +370,9 @@ func (shown *componentsWindow) show(made *component.Map, one *component.Componen
 
 func (shown *componentsWindow) wayItems(made *component.Map, one *component.Component) []menu.Item {
 	return wayItems(&one.Explained, prompt.ComponentWays,
-		func(way guide.Way) bool { return shown.runs[componentRun(one, wayOf(way))] != nil },
+		func(way guide.Way) bool {
+			return way == guide.Imaged && len(shown.app.imagesThere()) == 0 || shown.runs[componentRun(one, wayOf(way))] != nil
+		},
 		func(way guide.Way) { shown.show(made, one, way) })
 }
 
@@ -704,6 +709,7 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 	if told != nil {
 		app.addTelling(shown.body, told, &shown.inside)
 	}
+	app.addShown(shown.body, "", part.Imaged(one.Code), &shown.inside)
 	shown.addUses(made, one)
 	shown.addSessions(one)
 	shown.addActions(made, one)
@@ -722,9 +728,9 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 	for _, add := range adds {
 		add()
 	}
-	if len(one.Code) > 0 {
+	if code := part.Coded(one.Code); len(code) > 0 {
 		shown.body.AddChild(app.wrapped(app.strong, "Where to begin reading it", theme.Strong, &shown.inside))
-		app.addCode(shown.body, "", one.Name, one.Code, &shown.inside)
+		app.addCode(shown.body, "", one.Name, code, &shown.inside)
 	}
 	if files := shown.filesOf(made, one); len(files) > 0 {
 		shown.addFiles("Its files · "+fmt.Sprint(len(files)), "Press one to open it, or to move it to another component", made, one, files)

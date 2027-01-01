@@ -72,6 +72,7 @@ func TestACardIsShownInEachWay(t *testing.T) {
 		guide.Screen:   `{"title":"T","screens":[{"name":"List","wide":false,"items":[{"kind":"title","text":"Milk"}]}]}`,
 		guide.Everyday: `{"text":"Like a letter."}`,
 		guide.InCode:   `{"code":[{"file":"send.go","first_line":3,"text":"send()","note":"Here"}]}`,
+		guide.Imaged:   `{"code":[{"file":"send.png","first_line":0,"text":"","note":"Here"},{"file":"send.go","first_line":3,"text":"send()","note":"Here"}]}`,
 	}
 	for _, way := range guide.Ways {
 		assert.Contains(t, ShowCard(whole, card, way, "", "/farm").Prompt, "By post.", way)

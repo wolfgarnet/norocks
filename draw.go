@@ -28,6 +28,8 @@ type drawing struct {
 	idea string
 	// label says how it goes, where it was last shown.
 	label *widget.Text
+	// images says it is the project's images that are looked for, as code is.
+	images bool
 }
 
 // answerDrawn is what the drawing of a whole answer is called.

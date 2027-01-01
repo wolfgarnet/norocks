@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -58,10 +59,10 @@ type imageView struct {
 	// dragged is where the mouse was, while it is.
 	dragged *stdimage.Point
 	// pressed is where the mouse went down; nil once it was dragged from there.
-	pressed  *stdimage.Point
-	turned   float64
-	squares  *ebiten.Image
-	squareOf color.Color
+	pressed *stdimage.Point
+	turned  float64
+	// sought is what to show of it once it is read, "" for nothing in particular.
+	sought string
 }
 
 // loadedImage is what came of reading an image.
@@ -78,13 +79,13 @@ func newImageView(app *app, over func() stdimage.Rectangle) *imageView {
 func (view *imageView) open(folder string, path string) {
 	stamp := ""
 	if path != "" {
-		stamp = codebase.Stamp(folder, path) + " " + codebase.Stamp(folder, picture.SheetOf(path))
+		stamp = stampOf(folder, path)
 	}
 	if path == view.path && stamp == view.stamp {
 		return
 	}
 	if path != view.path {
-		view.player.move = -1
+		view.sought, view.player.move = "", -1
 		view.fit()
 	}
 	view.drop()
@@ -145,14 +146,26 @@ func (view *imageView) cut(opened picture.Opened) {
 		player.pick(-1)
 		return
 	}
-	for index, each := range opened.Sheet.Frames {
-		if opened.Frames != nil {
-			player.cuts = append(player.cuts, ebiten.NewImageFromImage(opened.Frames[index]))
-			continue
-		}
-		player.cuts = append(player.cuts, view.image.SubImage(each.At).(*ebiten.Image))
-	}
+	player.cuts = cutsOf(view.image, opened)
 	player.pick(slices.IndexFunc(opened.Sheet.Moves, func(each picture.Move) bool { return len(each.Steps) > 1 }))
+	view.seek(view.sought)
+}
+
+// seek shows an animation or a frame by its name, at once or when the image is read.
+func (view *imageView) seek(name string) {
+	view.sought = name
+	sheet := view.player.sheet
+	if name == "" || sheet == nil {
+		return
+	}
+	view.sought = ""
+	if move := slices.IndexFunc(sheet.Moves, func(each picture.Move) bool { return strings.EqualFold(each.Name, name) }); move >= 0 {
+		view.pick(move)
+		return
+	}
+	if frame := slices.IndexFunc(sheet.Frames, func(each picture.Frame) bool { return strings.EqualFold(each.Name, name) }); frame >= 0 {
+		view.pickFrame(frame)
+	}
 }
 
 // pick shows a move of it, or for -1 the whole image.
@@ -316,9 +329,11 @@ func (view *imageView) frameAt(point stdimage.Point) int {
 // press shows the animation a frame of the sheet is in, standing still at that frame.
 func (view *imageView) press(point stdimage.Point) bool {
 	frame := view.frameAt(point)
-	if frame < 0 {
-		return false
-	}
+	return frame >= 0 && view.pickFrame(frame)
+}
+
+// pickFrame shows the animation a frame is in, at that frame; false when it is in none.
+func (view *imageView) pickFrame(frame int) bool {
 	move, step := view.player.sheet.Of(frame)
 	if move < 0 {
 		return false
@@ -362,7 +377,7 @@ func (view *imageView) Render(screen *ebiten.Image) {
 		return
 	}
 	on, place := screen.SubImage(area).(*ebiten.Image), view.place()
-	view.drawSquares(on, place.Intersect(area), place.Min)
+	view.app.squares.draw(view.app, on, place.Intersect(area), place.Min)
 	if move := view.player.now(); move != nil {
 		view.player.draw(on, move.Steps[view.player.step], float64(place.Min.X), float64(place.Min.Y), view.size())
 		view.player.drawStrip(whole, view.player.strip(view.over()))
@@ -394,14 +409,22 @@ func (view *imageView) says() string {
 	return says + ". Drag it to move it"
 }
 
-func (view *imageView) drawSquares(screen *ebiten.Image, within stdimage.Rectangle, corner stdimage.Point) {
+// squares are what is drawn behind what is see-through.
+type squares struct {
+	image *ebiten.Image
+	// ink is what they were made with.
+	ink color.Color
+}
+
+// draw draws them within a place, from a corner.
+func (squares *squares) draw(app *app, screen *ebiten.Image, within stdimage.Rectangle, corner stdimage.Point) {
 	if within.Empty() {
 		return
 	}
-	theme, side := view.app.palette, max(1, int(squareSize*view.app.kit.Factor()))
+	theme, side := app.palette, max(1, int(squareSize*app.kit.Factor()))
 	whole := side * squaresSide
-	if view.squares == nil || view.squares.Bounds().Dx() != whole || view.squareOf != theme.Raised {
-		view.squareOf = theme.Raised
+	if squares.image == nil || squares.image.Bounds().Dx() != whole || squares.ink != theme.Raised {
+		squares.ink = theme.Raised
 		pixels := stdimage.NewRGBA(stdimage.Rect(0, 0, whole, whole))
 		inks := [2]color.Color{theme.Raised, mix(theme.Text, theme.Raised, 0.12)}
 		for down := range whole {
@@ -409,7 +432,7 @@ func (view *imageView) drawSquares(screen *ebiten.Image, within stdimage.Rectang
 				pixels.Set(across, down, inks[(across/side+down/side)%2])
 			}
 		}
-		view.squares = ebiten.NewImageFromImage(pixels)
+		squares.image = ebiten.NewImageFromImage(pixels)
 	}
 	onto := screen.SubImage(within).(*ebiten.Image)
 	// Only those in sight: an image can be many times as large as the window.
@@ -418,7 +441,7 @@ func (view *imageView) drawSquares(screen *ebiten.Image, within stdimage.Rectang
 		for across := first.X; across < within.Max.X; across += whole {
 			options := &ebiten.DrawImageOptions{}
 			options.GeoM.Translate(float64(across), float64(down))
-			onto.DrawImage(view.squares, options)
+			onto.DrawImage(squares.image, options)
 		}
 	}
 }

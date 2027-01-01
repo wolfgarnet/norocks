@@ -67,6 +67,7 @@ templates.go the page where the questions are changed
 browse.go    the Code page: pixframe's code browser, asking about what is
              picked
 imageview.go an image on that page, in the place of the code: enlarged, dragged, sized
+showing.go   the project's images beside what is said: found, drawn small, opened
 playing.go   the animations in a sheet: played, stepped through, its frames under it
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
@@ -183,6 +184,7 @@ docs/        living specs
   show other lines in its place. What is in no file is an `Example`, and said to be one.
   What is found in a review is looked for in the build's folder (`app.inReview`),
   and once the copy is gone in git, up to the commit it ended at (`Build.Last`).
+- An image a reply names is a `part.Spot` too (`IsImage`): `app.addShown` shows those, and gives the code that is left.
 - Outside a build, the agent reads files only in the application's folder,
   connected by the user, and only through `--restricted`. Every request goes
   with it.

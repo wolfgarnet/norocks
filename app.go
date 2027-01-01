@@ -223,7 +223,13 @@ type app struct {
 	// excerpts are the places in the code worked out to be shown, and unfolded
 	// those the user wanted to see all of.
 	excerpts map[string]excerpt
-	unfolded map[string]bool
+	// sightings are the images found to be shown beside words, images those that are
+	// drawn, imageFiles all there are, and squares what is behind them.
+	sightings  map[string]sighted
+	images     map[string]*heldImage
+	imageFiles imageList
+	squares    squares
+	unfolded   map[string]bool
 	// asksStill are the questions left by work that was stopped, as shown.
 	asksStill map[*build.Open]*waiting
 
@@ -259,6 +265,7 @@ func newApp(given options) (*app, error) {
 	result.asksStill = map[*build.Open]*waiting{}
 	result.draws, result.undrawn = map[string]*drawing{}, map[string]string{}
 	result.excerpts, result.unfolded = map[string]excerpt{}, map[string]bool{}
+	result.sightings, result.images = map[string]sighted{}, map[string]*heldImage{}
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
 	result.selection = &selection{app: result}
 	result.unseen, result.models = map[string]bool{}, map[string]string{}
@@ -378,6 +385,7 @@ func (app *app) show(page page) {
 		app.browser.leave()
 	}
 	app.page, app.returning = page, false
+	app.imagesThere() // so that it is known when something is to be shown with them
 	app.root.RemoveChildren()
 	if app.calm() {
 		// Nothing in place of the menus and the strip: the third row is the

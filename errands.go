@@ -217,7 +217,7 @@ func (app *app) addPictures(onto *widget.Container, said *guide.Explained, withi
 		}
 		app.addFigure(onto, each.Figure, nil, within)
 		app.addSketch(onto, each.Sketch, within, nil)
-		for _, spot := range each.Code {
+		for _, spot := range app.addShown(onto, "", each.Code, within) {
 			app.addSpot(onto, "", spot, within)
 		}
 		onto.AddChild(app.flow(within, app.kit.FlatButton("Remove it", "It can be made again", func() {
@@ -248,7 +248,7 @@ func (app *app) addThread(onto *widget.Container, said *guide.Explained, within 
 	for _, each := range slices.Backward(said.Thread) {
 		onto.AddChild(app.readable(app.strong, "You asked: "+each.Asked, app.palette.Strong, within))
 		app.addTelling(onto, &each.Telling, within)
-		for _, spot := range each.Code {
+		for _, spot := range app.addShown(onto, "", each.Code, within) {
 			app.addSpot(onto, "", spot, within)
 		}
 	}

@@ -60,15 +60,17 @@ const (
 	Screen   Way = "screen"
 	Everyday Way = "everyday"
 	InCode   Way = "code"
+	// Imaged is with the project's own images.
+	Imaged Way = "images"
 )
 
 // Ways are all of them, as they are offered.
-var Ways = []Way{Steps, Compared, Screen, Everyday, InCode}
+var Ways = []Way{Steps, Compared, Screen, Everyday, InCode, Imaged}
 
 // String is what a way is called, as in a menu.
 func (way Way) String() string {
 	return map[Way]string{
-		Steps: "Step by step", Compared: "Side by side, or in numbers", Screen: "As a sketch of a screen", Everyday: "As an everyday example", InCode: "In the code",
+		Steps: "Step by step", Compared: "Side by side, or in numbers", Screen: "As a sketch of a screen", Everyday: "As an everyday example", InCode: "In the code", Imaged: "With its images",
 	}[way]
 }
 

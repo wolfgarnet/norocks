@@ -87,13 +87,16 @@ func spotKey(spot part.Spot) string {
 	if spot.Instead != nil {
 		instead = fmt.Sprintf("%q", *spot.Instead)
 	}
-	return fmt.Sprintf("%q %d %q %s %t", spot.File, spot.First, spot.Text, instead, spot.Example)
+	return fmt.Sprintf("%q %d %q %s %t %q", spot.File, spot.First, spot.Text, instead, spot.Example, spot.Shows)
 }
 
 // excerpt is what is shown of a place. The file is read again only when it
 // has changed: a page is made often. scope is where what is said belongs.
 func (app *app) excerpt(scope string, spot part.Spot) excerpt {
 	folder, stamp, made := app.codeFolder(scope), "", app.inReview(scope)
+	if spot.IsImage() {
+		return excerpt{gone: folder == "" || app.sight(folder, spot).gone != ""} // it has no lines
+	}
 	switch {
 	case spot.Example:
 	case made != nil && made.Past():
@@ -147,7 +150,7 @@ func (app *app) addCode(onto *widget.Container, scope string, title string, spot
 	if app.codeFolder(scope) == "" {
 		spots = slices.DeleteFunc(slices.Clone(spots), func(spot part.Spot) bool { return !spot.Example })
 	}
-	if len(spots) == 0 {
+	if spots = app.addShown(onto, scope, spots, within); len(spots) == 0 {
 		return
 	}
 	var keys []string
@@ -225,46 +228,65 @@ func (app *app) addSpot(onto *widget.Container, scope string, spot part.Spot, wi
 // codeOf is what looking for the code of a topic is called.
 func codeOf(key string) string { return "code " + key }
 
-// inCode is a topic as it is to be shown in the code; false for one that
+// inCode is a topic as it is to be shown in the code, or with images of the project; false for one that
 // isn't, or that is already.
-func (topic topic) inCode() (prompt.Drawable, bool) {
+func (topic topic) inCode(images bool) (prompt.Drawable, bool) {
+	has := func(spots []part.Spot) bool {
+		return slices.ContainsFunc(spots, func(each part.Spot) bool { return each.IsImage() == images })
+	}
 	switch {
 	case topic.said != nil:
 		return prompt.Drawable{}, false
 	case topic.section != nil:
-		return prompt.Drawable{Title: topic.section.Title, Body: topic.section.Body}, len(topic.section.Code) == 0
+		return prompt.Drawable{Title: topic.section.Title, Body: topic.section.Body}, !has(topic.section.Code)
 	}
 	shown := topic.part
-	if shown == nil || shown.Proposal != nil || !shown.Stands() || len(shown.Code) > 0 || !slices.Contains([]part.Kind{part.Step, part.Decision, part.Risk, part.Note}, shown.Kind) {
+	if shown == nil || shown.Proposal != nil || !shown.Stands() || has(shown.Code) || !slices.Contains([]part.Kind{part.Step, part.Decision, part.Risk, part.Note}, shown.Kind) {
 		return prompt.Drawable{}, false
 	}
 	return prompt.Drawable{Title: shown.Title, Body: shown.Body, Why: shown.Why}, true
 }
 
 // canShowCode says something can be asked to be shown in the code.
-func (app *app) canShowCode(key string) bool {
+func (app *app) canShowCode(key string) bool { return app.canShow(key, false) }
+
+// canShowImages says the same of the project's images.
+func (app *app) canShowImages(key string) bool {
+	return app.canShow(key, true) && len(app.imagesThere()) > 0
+}
+
+func (app *app) canShow(key string, images bool) bool {
 	about, ok := app.topic(key)
 	if !ok || app.demo || app.codeFolder(about.scope()) == "" || app.draws[codeOf(key)] != nil {
 		return false
 	}
-	_, ok = about.inCode()
+	_, ok = about.inCode(images)
 	return ok
 }
 
 // showCode asks for the code something is about.
-func (app *app) showCode(key string) {
-	if !app.canShowCode(key) || app.busy() {
+func (app *app) showCode(key string) { app.showPlaces(key, false) }
+
+// showImages asks for images of the project that show it.
+func (app *app) showImages(key string) { app.showPlaces(key, true) }
+
+func (app *app) showPlaces(key string, images bool) {
+	if !app.canShow(key, images) || app.busy() {
 		return
 	}
 	about, _ := app.topic(key)
-	said, _ := about.inCode()
+	said, _ := about.inCode(images)
 	name := codeOf(key)
 	delete(app.undrawn, name)
-	run, err := app.start(prompt.ShowCode(said, app.codeFolder(about.scope())), nil)
+	request := prompt.ShowCode(said, app.codeFolder(about.scope()))
+	if images {
+		request = prompt.ShowImages(said, app.imagesThere(), app.codeFolder(about.scope()))
+	}
+	run, err := app.start(request, nil)
 	if err != nil {
 		app.undrawn[name] = sentence(err.Error())
 	} else {
-		app.draws[name] = &drawing{run: run, keys: []string{key}, said: []prompt.Drawable{said}, code: true}
+		app.draws[name] = &drawing{run: run, keys: []string{key}, said: []prompt.Drawable{said}, code: true, images: images}
 	}
 	app.refresh()
 }
@@ -276,12 +298,18 @@ func (app *app) finishCode(name string, drawn *drawing, last agent.Event) {
 	if err == nil {
 		spots, whyNot, err = prompt.ReadShown(last)
 	}
+	sort := "code"
+	if drawn.images {
+		sort, spots = "images", part.Imaged(spots)
+	} else {
+		spots = part.Coded(spots)
+	}
 	if err != nil {
 		app.undrawn[name] = app.explain(err)
 		return
 	}
 	if len(spots) == 0 {
-		app.undrawn[name] = "Claude found no code that shows it. " + whyNot
+		app.undrawn[name] = "Claude found no " + sort + " that shows it. " + whyNot
 		return
 	}
 	about, ok := app.topic(drawn.keys[0])
@@ -289,16 +317,17 @@ func (app *app) finishCode(name string, drawn *drawing, last agent.Event) {
 		return
 	}
 	// What was changed meanwhile isn't what was looked for.
-	now, ok := about.inCode()
+	now, ok := about.inCode(drawn.images)
 	if !ok || now.Title != drawn.said[0].Title || now.Body != drawn.said[0].Body {
-		app.undrawn[name] = "It was changed while the code was looked for. Ask for it again."
+		app.undrawn[name] = "It was changed while that was looked for. Ask for it again."
 		return
 	}
 	if about.section != nil {
-		about.section.Code = spots
+		about.section.Code = append(slices.Clone(about.section.Code), spots...)
 		return
 	}
-	if err := app.change("Show it in the code", func() error { return app.board.ShowCode(about.part.ID, spots) }); err != nil {
+	spots = append(slices.Clone(about.part.Code), spots...) // beside what there was of the other
+	if err := app.change("Show it with "+sort, func() error { return app.board.ShowCode(about.part.ID, spots) }); err != nil {
 		app.undrawn[name] = sentence(err.Error())
 	}
 }
