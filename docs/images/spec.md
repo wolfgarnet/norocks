@@ -1,0 +1,106 @@
+# Images
+
+Status: approved on 2027-01-01. Nothing is built yet.
+
+## Goal
+One should see what a project's images are, and how they are used, without opening another program: the picture itself,
+the frames of a sheet, an animation as it plays. When Claude explains something that is seen on the screen, the project's
+own images are shown beside the words.
+
+## Non-goals
+- No drawing or editing, and nothing is written in the application's folder.
+- No running of the application. What its code moves, lights or mixes isn't in a file, and is told with its frames, a
+  flow chart or code.
+- No images made by Claude.
+- No sound, no video and no 3D models.
+
+## What there is today
+- **A file that isn't text is refused** (`codebase.ErrBinary`), on the Code page and in the search.
+- **Code that is named** (`part.Spot`) is found by the app in the file, and said to be gone when it is.
+- **Figures** beside what is said are charts and pictograms (`figure.go`), and have no images in them.
+- **pixframe's `code/browser`** shows a file as text or as what changed in it, and has no place for an image.
+
+## What projects have
+Counted in pixelmaster, the first project this is for:
+- **234 PNG files.** 108 are at most 64 pixels on their longest side, one is over 2048, and none is over 2 MB. So most must be enlarged to be seen.
+- **35 sheets** with a JSON file beside them that says where each frame is: from Aseprite, free-tex-packer and a packer of its
+  own. They are in the two forms of the same format, frames as a list or by name. All name an image that is there.
+- **23 of them** say how long each frame shows, and 11 name their animations (`frameTags`), as "walk east".
+- **55 Aseprite files,** 44 of them with a PNG of the same name beside them.
+- **Its own files** say which animation is used when, as `zombie.json` does. These are the project's own format.
+
+## How it works
+
+### One image
+```
+ assets/spritesheets/zombie.png           432 x 256 · 12 kB
+
+   ┌────────────────────────────────┐
+   │                                │
+   │       [ the image, x2 ]        │
+   │                                │
+   └────────────────────────────────┘
+ −   x2   +   Fit       Ask about it…
+```
+- **Opened as any file is:** on the Code page and from the one search.
+- **Sharp pixels:** a small image is enlarged by whole numbers and not smoothed. A large one is made smaller to fit.
+- **What is see-through** is told by squares behind it, in both themes.
+
+### A sheet and its animations
+```
+ zombie                                   34 frames
+
+ Animations   [idle east]  idle west  walk east  walk west …
+
+   ┌──────────┐    1     2     3     4
+   │ (playing)│   [ ]   [ ]   [ ]   [ ]
+   └──────────┘   100   100   100   100 ms
+
+ Pause   ‹   ›   Half speed        The whole sheet
+```
+- **The app finds the sheet** by the JSON file beside an image, and cuts out the frames itself. Claude isn't asked.
+- **Each frame shows as long as the file says,** and the way it is played (forward, backward, back and forth) is the file's too.
+- **Without names** all the frames are one animation if they have times, and else single pictures with their names.
+- **A file that doesn't hold,** as a frame outside its image, is said to be wrong. The image is shown still.
+
+### In what Claude says
+- **Claude names an image,** a frame in it or an animation, and what it shows. The app finds it and shows it beside the words.
+- **What isn't there isn't shown in another's place:** it says that it is gone, as with code.
+- **Several together** are a row, as each way a zombie walks, or what a tower is before and after.
+- **In answers, in explained components and in explained specs,** where code can be named today.
+- **"Show it ▼"** has one more way: "With its images". There only when the project has any.
+
+### As an overview
+- **A component has its images** among its files: shown small in a row, with their names, and as many more as there are. Pressing one opens it.
+- **All the project's images** are a page of their own, by folder, and searched by name.
+
+## Design notes
+- **A package without UI,** `picture/`: reads an image's size and its sheet, and gives the frames with their times and names. It is tested with files made in the test.
+- **Something to name an image with,** beside `part.Spot`: the file, and a frame or an animation by its name. Kept in the project's file as
+  names and never as pixels.
+- **Only the application's folder** is read, through the same `os.Root` as code. Files in `agent.Unread` are kept away here too.
+- **Limits before an image is opened:** its size is read first, and one over 8192 pixels on a side or 32 MB isn't. Images are read in the background
+  and let go of when they are no longer shown.
+- **Movement only while it is seen:** an animation stands still when it is out of sight, and `app.still` stops it in tests. A setting stops all of them from starting by themselves.
+- **What Claude is told:** the names of images, sheets and animations, which the app has read. It can look at an image itself, as its reading tool takes
+  them, but is asked to do so only when what it looks like matters, as that costs more.
+- **pixframe:** a view of an image with zoom is something any app could use, so it belongs there. So does a place for it in `code/browser`. Until it has them
+  the image is shown in norocks, over the window.
+
+## Phases
+- [ ] **Phase 1: One image.** Opened on the Code page and from the search, enlarged, with its size. PNG, JPEG and GIF, of a GIF the first frame.
+- [ ] **Phase 2: Sheets and animations.** The frames of a sheet, its animations by name, played, paused and stepped through. GIFs played too.
+- [ ] **Phase 3: In what Claude says.** Images, frames and animations beside answers and explanations, and "With its images".
+- [ ] **Phase 4: As an overview.** The images of a component, and a page with all of the project's.
+- [ ] **Tried** on pixelmaster and on one project without sheets.
+
+## Settled
+1. **The project's own files,** as `zombie.json` with its "walking" and "melee", aren't read by the app. Claude reads them and names the
+   animation that is used, so it works for any project.
+2. **Playing by itself:** the animation that is opened does, and one in an explanation only while the mouse is over it, so that the page is calm.
+3. **`.aseprite` files** aren't read for now. 11 of pixelmaster's 55 have no PNG of the same name; those are named, and said not to be shown.
+4. **What a build changed,** before and after as images, is a phase of its own later, when these four are tried.
+5. **The view of an image** is made in norocks first, and moved to pixframe once it is known what it needs.
+
+## Revision history
+- 2027-01-01: first draft., approved with what it proposed.
