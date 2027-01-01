@@ -229,7 +229,12 @@ type app struct {
 	images     map[string]*heldImage
 	imageFiles imageList
 	squares    squares
-	unfolded   map[string]bool
+	// reading holds back how many images are read at a time.
+	reading chan struct{}
+	// shelf is what is known of all the project's images, and gallery shows them.
+	shelf    shelf
+	gallery  *gallery
+	unfolded map[string]bool
 	// asksStill are the questions left by work that was stopped, as shown.
 	asksStill map[*build.Open]*waiting
 
@@ -266,6 +271,7 @@ func newApp(given options) (*app, error) {
 	result.draws, result.undrawn = map[string]*drawing{}, map[string]string{}
 	result.excerpts, result.unfolded = map[string]excerpt{}, map[string]bool{}
 	result.sightings, result.images = map[string]sighted{}, map[string]*heldImage{}
+	result.reading = make(chan struct{}, lookedAtOnce)
 	result.answering, result.unanswered = map[string]*asking{}, map[string]string{}
 	result.selection = &selection{app: result}
 	result.unseen, result.models = map[string]bool{}, map[string]string{}
@@ -322,7 +328,7 @@ func newApp(given options) (*app, error) {
 	result.keeping = newKeepPage(result)
 	result.box, result.reader = &askBox{app: result}, newReader(result)
 	result.changesShown, result.guides = newChangesWindow(result), newGuideWindow(result)
-	result.components = newComponentsWindow(result)
+	result.components, result.gallery = newComponentsWindow(result), newGallery(result)
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.dialogs.kit)
 	result.specify = newSpecifyPage(result)
@@ -332,6 +338,7 @@ func newApp(given options) (*app, error) {
 	result.help.Register(result.window)
 	result.guides.register(result.window) // what is asked and read from it goes over it
 	result.components.register(result.window)
+	result.gallery.register(result.window)
 	result.forms.Register(result.window)
 	result.talk.register(result.window)
 	result.box.register(result.window)
@@ -496,6 +503,7 @@ func (app *app) refresh() {
 	app.talk.rebuild()
 	app.guides.rebuild()
 	app.components.rebuild()
+	app.gallery.rebuild()
 	app.setMenus()
 	app.window.SetTitle(app.project.Name() + " — No Rocks")
 	within := app.board.In(app.scope())
@@ -555,6 +563,7 @@ func (app *app) switchTheme() {
 	app.specify.document.Restyle()
 	app.browser.restyle()
 	app.guides.restyle()
+	app.gallery.restyle()
 	app.search.make()
 	app.session.finds.restyle()
 	app.changesShown.browser.Files.Restyle()

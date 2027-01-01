@@ -489,6 +489,9 @@ func (app *app) moreItems() []menu.Item {
 	if app.project.Folder != "" {
 		items = append(items, menu.Item{Name: "The code", Run: func() { app.show(onCode) }}, menu.Item{Name: componentsName + "…", Run: app.components.open})
 	}
+	if len(app.imagesThere()) > 0 {
+		items = append(items, menu.Item{Name: galleryName + "…", Run: app.gallery.open})
+	}
 	items = append(items, menu.Item{Name: "Guard rails", Run: func() { app.show(onRails) }})
 	if len(app.project.Answers) > 0 {
 		items = append(items, menu.Item{Name: "Every answer", Run: func() { app.show(onQuestions) }})

@@ -82,7 +82,7 @@ func (app *app) inDialog(make func()) {
 
 // dialogOpen says something to read or write in lies over the window.
 func (app *app) dialogOpen() bool {
-	return app.talk.isOpen() || app.box.isOpen() || app.reader.isOpen() || app.changesShown.isOpen() || app.guides.isOpen() || app.components.isOpen() || app.search.isOpen() ||
+	return app.talk.isOpen() || app.box.isOpen() || app.reader.isOpen() || app.changesShown.isOpen() || app.guides.isOpen() || app.components.isOpen() || app.gallery.isOpen() || app.search.isOpen() ||
 		app.forms.IsOpen() || app.picker.IsOpen() || app.help.IsOpen()
 }
 
@@ -143,6 +143,8 @@ func (app *app) afterZoom(dialogs bool) {
 	}
 	app.guides.rebuild()
 	app.components.rebuild()
+	app.gallery.restyle() // its field has a fixed size
+	app.gallery.rebuild()
 }
 
 // loadSizes takes the sizes the user last had.

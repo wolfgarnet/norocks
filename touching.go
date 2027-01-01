@@ -80,7 +80,7 @@ func (app *app) addTouched(onto *widget.Container, changes []build.Change, withi
 func (shown *componentsWindow) openAt(one *component.Component) {
 	if made := shown.theMap(); made != nil {
 		made.Show(one)
-		shown.files, shown.asked = false, false
+		shown.files, shown.images, shown.asked = false, false, false
 		shown.open()
 	}
 }

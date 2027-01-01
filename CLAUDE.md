@@ -68,6 +68,7 @@ browse.go    the Code page: pixframe's code browser, asking about what is
              picked
 imageview.go an image on that page, in the place of the code: enlarged, dragged, sized
 showing.go   the project's images beside what is said: found, drawn small, opened
+gallery.go   all of the project's images by folder, over the window, and a component's in a row
 playing.go   the animations in a sheet: played, stepped through, its frames under it
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines

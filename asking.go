@@ -300,6 +300,7 @@ func (app *app) pollAgent() {
 	app.pollDrawings()
 	app.guides.poll()
 	app.components.poll()
+	app.pollImages()
 	app.pollSuggesting()
 	if app.naming != nil {
 		if last, ended := app.naming.poll(); ended {

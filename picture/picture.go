@@ -116,6 +116,36 @@ func Open(name string, data []byte, beside []byte) (Opened, error) {
 	return made, nil
 }
 
+// Small is an image with no side longer than most, each pixel the mean of those it stands for.
+// One that is small enough is given as it is.
+func Small(whole *image.RGBA, most int) *image.RGBA {
+	width, height := whole.Rect.Dx(), whole.Rect.Dy()
+	longest := max(width, height)
+	if longest <= most || most <= 0 {
+		return whole
+	}
+	made := image.NewRGBA(image.Rect(0, 0, max(1, width*most/longest), max(1, height*most/longest)))
+	across, down := made.Rect.Dx(), made.Rect.Dy()
+	for row := range down {
+		top, bottom := row*height/down, (row+1)*height/down
+		for column := range across {
+			left, right := column*width/across, (column+1)*width/across
+			var sums [4]int
+			for line := top; line < bottom; line++ {
+				at := line*whole.Stride + left*4
+				for index, value := range whole.Pix[at : at+(right-left)*4] {
+					sums[index%4] += int(value)
+				}
+			}
+			count := (bottom - top) * (right - left)
+			for index, sum := range sums {
+				made.Pix[row*made.Stride+column*4+index] = uint8(sum / count)
+			}
+		}
+	}
+	return made
+}
+
 // Pixels are an image's, of one that moves those of its first frame.
 func Pixels(data []byte) (*image.RGBA, About, error) {
 	about, err := Look(data)

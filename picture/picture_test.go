@@ -78,3 +78,23 @@ func TestImagesAreKnownByTheirNames(t *testing.T) {
 	assert.True(t, IsAseprite("zombie.aseprite"))
 	assert.False(t, Is("zombie.aseprite"))
 }
+
+func TestALargeImageIsMadeSmall(t *testing.T) {
+	whole := image.NewRGBA(image.Rect(0, 0, 100, 40))
+	for column := range 100 {
+		for row := range 40 {
+			if column < 50 {
+				whole.Set(column, row, color.RGBA{200, 0, 0, 255})
+			} else if row%2 == 0 {
+				whole.Set(column, row, color.RGBA{0, 100, 0, 255})
+			}
+		}
+	}
+	small := Small(whole, 10)
+	assert.Equal(t, image.Rect(0, 0, 10, 4), small.Rect)
+	assert.Equal(t, color.RGBA{200, 0, 0, 255}, small.RGBAAt(4, 3))
+	assert.Equal(t, color.RGBA{0, 50, 0, 127}, small.RGBAAt(5, 0), "the mean, also of what is see-through")
+	assert.Same(t, whole, Small(whole, 100))
+	assert.Same(t, whole, Small(whole, 0))
+	assert.Equal(t, image.Rect(0, 0, 10, 1), Small(image.NewRGBA(image.Rect(0, 0, 3000, 2)), 10).Rect)
+}

@@ -58,6 +58,8 @@ type componentsWindow struct {
 	loading chan *listedFiles
 	// files says they are listed for what is on show.
 	files bool
+	// images says all images of what is on show are shown, and not only some.
+	images bool
 	// worked are the files of each component while the window is made: it asks for them often.
 	worked map[*component.Component][]component.File
 	// linger counts how long the user has been at a component, and asked says the last that
@@ -112,6 +114,7 @@ func (shown *componentsWindow) open() {
 	app.leaveEditors()
 	shown.shows, shown.opening, shown.at, shown.linger = true, true, "", 0
 	shown.load()
+	app.lookAtImages()
 	shown.build()
 }
 
@@ -429,7 +432,7 @@ func (shown *componentsWindow) goTo(at int) {
 // goOn shows a component, or for nil the whole.
 func (shown *componentsWindow) goOn(made *component.Map, one *component.Component) {
 	made.Show(one)
-	shown.linger, shown.asked, shown.files = 0, false, false
+	shown.linger, shown.asked, shown.files, shown.images = 0, false, false, false
 	shown.build()
 }
 
@@ -728,6 +731,7 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 	for _, add := range adds {
 		add()
 	}
+	shown.addImages(made, one)
 	if code := part.Coded(one.Code); len(code) > 0 {
 		shown.body.AddChild(app.wrapped(app.strong, "Where to begin reading it", theme.Strong, &shown.inside))
 		app.addCode(shown.body, "", one.Name, code, &shown.inside)
@@ -735,6 +739,35 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 	if files := shown.filesOf(made, one); len(files) > 0 {
 		shown.addFiles("Its files · "+fmt.Sprint(len(files)), "Press one to open it, or to move it to another component", made, one, files)
 	}
+}
+
+// addImages has the images among the files of a component, the first of them.
+func (shown *componentsWindow) addImages(made *component.Map, one *component.Component) {
+	app, files := shown.app, map[string]bool{}
+	for _, each := range shown.filesOf(made, one) {
+		files[each.Path] = true
+	}
+	images := app.imagesOf(files)
+	if len(images) == 0 {
+		return
+	}
+	most := min(len(images), componentShown)
+	if shown.images {
+		most = min(len(images), filesMost)
+	}
+	var row []widget.PreferredSizeLocateableWidget
+	for _, each := range images[:most] {
+		row = append(row, app.tile(each, nil))
+	}
+	shown.body.AddChild(app.wrapped(app.strong, fmt.Sprintf("Its images · %d", len(images)), app.palette.Strong, &shown.inside), app.flow(&shown.inside, row...))
+	var ways []widget.PreferredSizeLocateableWidget
+	if more := len(images) - most; more > 0 && !shown.images {
+		ways = append(ways, app.kit.FlatButton(fmt.Sprintf("Show the other %d", more), "All images of this component", func() {
+			shown.images = true
+			shown.build()
+		}))
+	}
+	shown.body.AddChild(app.flow(&shown.inside, append(ways, app.kit.FlatButton("All the project's images…", "By folder, and searched by name", app.gallery.open))...))
 }
 
 // addActions are what can be done with a component.

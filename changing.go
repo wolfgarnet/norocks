@@ -32,7 +32,7 @@ func (shown *componentsWindow) change(name string, run func(made *component.Map)
 	}
 	made.LeaveOut(before, shown.known())
 	shown.canUndo(name, made, back)
-	shown.linger, shown.files = 0, false
+	shown.linger, shown.files, shown.images = 0, false, false
 	shown.rebuild()
 }
 

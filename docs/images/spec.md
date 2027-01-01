@@ -1,6 +1,6 @@
 # Images
 
-Status: approved on 2027-01-01. Phases 1 to 3 are built.
+Status: approved on 2027-01-01. All four phases are built, and it is still to be tried.
 
 ## Goal
 One should see what a project's images are, and how they are used, without opening another program: the picture itself,
@@ -91,7 +91,7 @@ Counted in pixelmaster, the first project this is for:
 - [x] **Phase 1: One image.** Opened on the Code page and from the search, enlarged, with its size. PNG, JPEG and GIF, of a GIF the first frame.
 - [x] **Phase 2: Sheets and animations.** The frames of a sheet, its animations by name, played, paused and stepped through. GIFs played too.
 - [x] **Phase 3: In what Claude says.** Images, frames and animations beside answers and explanations, and "With its images".
-- [ ] **Phase 4: As an overview.** The images of a component, and a page with all of the project's.
+- [x] **Phase 4: As an overview.** The images of a component, and a page with all of the project's.
 - [ ] **Tried** on pixelmaster and on one project without sheets.
 
 ### Phase 1, as built
@@ -133,6 +133,18 @@ In `showing.go`, and in `part.Spot`, `prompt/spots.go`.
 - **An image is no proof** of what a spec says, nor of one component using another: those need code.
 - **Kept in memory:** up to 48 million pixels of those not on show. The project's file has their names only, and is version 46.
 
+### Phase 4, as built
+In `gallery.go`.
+- **"Its images"** is a page over the window, opened under More, on the Code page before a file is picked, and from a component. Only when
+  the project has images. Each folder has its images in rows, the first 24 until the rest are asked for.
+- **Searched** by the name of an image, its folder or an animation. An animation that is found is the one shown, and opened.
+- **An animation** plays while the mouse is over it, as beside what Claude says. A sheet shows its first animation that moves.
+- **Going back:** pressing an image opens it on the Code page. The page with all of them is then as it was left when it is opened again.
+- **A component** has its images over its code: the first 6, and up to 200 when asked for. They go by the files it has, without Claude.
+- **What can't be shown** is there too and says why, as an Aseprite file with no image exported from it.
+- **Looked at in the background,** at most 2000, four at a time, and only those that changed when it is opened again.
+- **Large images** are kept small there, at most 400 pixels on a side, except for sheets.
+
 ## Settled
 1. **The project's own files,** as `zombie.json` with its "walking" and "melee", aren't read by the app. Claude reads them and names the
    animation that is used, so it works for any project.
@@ -146,3 +158,4 @@ In `showing.go`, and in `part.Spot`, `prompt/spots.go`.
 - 2027-01-01: phase 1 built.
 - 2027-01-01: phase 2 built.
 - 2027-01-01: phase 3 built.
+- 2027-01-02: phase 4 built.

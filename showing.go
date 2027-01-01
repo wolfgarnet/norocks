@@ -43,8 +43,13 @@ type sighted struct {
 	sheet *picture.Sheet
 	move  *picture.Move
 	// gone is why it can't be shown, "" when it can.
-	gone  string
+	gone string
+	// why is the same without the name of the file, where that is beside it.
+	why   string
 	stamp string
+	// most is how many pixels a side of it needs at most, when it is one of many; 0 for all.
+	// One with frames is kept whole, as they are cut from it.
+	most int
 }
 
 // extent is how large what is shown of it is.
@@ -80,11 +85,14 @@ func sightOf(folder string, spot part.Spot) sighted {
 	seen := sighted{folder: folder, path: spot.File}
 	data, err := codebase.Bytes(folder, spot.File, picture.FileMost)
 	if err != nil {
-		seen.gone = spot.File + " isn't there, or can't be read"
+		seen.gone, seen.why = spot.File+" isn't there, or can't be read", "It isn't there, or can't be read"
 		return seen
 	}
 	if seen.about, err = picture.Look(data); err != nil {
-		seen.gone = sentence(codebase.Unshown(spot.File, err).Error())
+		if picture.IsAseprite(spot.File) {
+			err = picture.ErrAseprite
+		}
+		seen.gone, seen.why = codebase.Unshown(spot.File, err).Error(), sentence(err.Error())
 		return seen
 	}
 	beside, err := codebase.Bytes(folder, picture.SheetOf(spot.File), picture.SheetMost)
@@ -126,16 +134,24 @@ type heldImage struct {
 // held is an image with its frames; nil until they are read. It is asked for each time it is
 // drawn, so those no one sees can be let go of.
 func (app *app) held(seen sighted) *heldImage {
-	key := seen.folder + "\n" + seen.path + "\n" + seen.stamp
+	if seen.sheet != nil {
+		seen.most = 0
+	}
+	key := fmt.Sprint(seen.folder, "\n", seen.path, "\n", seen.stamp, "\n", seen.most)
 	one := app.images[key]
 	if one == nil {
 		one = &heldImage{loading: make(chan picture.Opened, 1), pixels: seen.about.Width * seen.about.Height}
 		if seen.about.Kind == "gif" && seen.sheet != nil {
 			one.pixels *= 1 + len(seen.sheet.Frames)
 		}
+		if longest := max(seen.about.Width, seen.about.Height); seen.most > 0 && longest > seen.most {
+			one.pixels = one.pixels / longest * seen.most / longest * seen.most
+		}
 		app.makeRoom(one.pixels)
 		app.images[key] = one
 		go func(loading chan picture.Opened) {
+			app.reading <- struct{}{} // a large one takes much memory while it is read
+			defer func() { <-app.reading }()
 			data, err := codebase.Bytes(seen.folder, seen.path, picture.FileMost)
 			if err != nil {
 				loading <- picture.Opened{}
@@ -146,6 +162,9 @@ func (app *app) held(seen sighted) *heldImage {
 				beside = nil
 			}
 			opened, _ := picture.Open(seen.path, data, beside) // nothing is drawn of one that fails
+			if seen.most > 0 && opened.Pixels != nil {
+				opened.Pixels, opened.Sheet = picture.Small(opened.Pixels, seen.most), nil
+			}
 			loading <- opened
 		}(one.loading)
 	}
@@ -249,7 +268,8 @@ func (shown *shownImage) Render(screen *ebiten.Image) {
 	}
 	if shown.seen.move == nil {
 		options := &ebiten.DrawImageOptions{}
-		options.GeoM.Scale(size, size)
+		drawn := held.image.Bounds() // it may be kept smaller than it is
+		options.GeoM.Scale(float64(wide)/float64(drawn.Dx()), float64(high)/float64(drawn.Dy()))
 		options.GeoM.Translate(float64(corner.X), float64(corner.Y))
 		if size < 1 {
 			options.Filter = ebiten.FilterLinear
@@ -342,6 +362,7 @@ func (app *app) openImage(spot part.Spot) {
 	}
 	app.guides.close()
 	app.components.close()
+	app.gallery.close()
 	app.lookInto(func() {
 		app.browser.open(question.Place{File: spot.File})
 		app.browser.image.seek(spot.Shows)

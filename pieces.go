@@ -167,6 +167,9 @@ func (app *app) relayout() {
 	if app.components != nil && app.components.isOpen() && app.components.ui != nil {
 		widgets.RelayoutUI(app.components.ui)
 	}
+	if app.gallery != nil && app.gallery.isOpen() && app.gallery.ui != nil {
+		widgets.RelayoutUI(app.gallery.ui)
+	}
 }
 
 // wrapped is text that wraps to the width of what holds it.
