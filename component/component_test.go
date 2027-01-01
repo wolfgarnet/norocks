@@ -80,8 +80,8 @@ func TestOneGoesDownAndUp(t *testing.T) {
 	all := files("a/b/c.go", "a/b/e.go", "a/d.go", "a/f.go", "main.go")
 	assert.Equal(t, files("a/b/c.go", "a/b/e.go"), made.Files(inner, all))
 	assert.Equal(t, files("a/b/c.go"), made.Files(deep, all))
-	assert.Equal(t, files("a/b/e.go"), made.Left(inner, all))
-	assert.Equal(t, files("a/f.go"), made.Left(outer, all))
+	assert.Equal(t, files("a/b/e.go"), made.Outside(inner, all))
+	assert.Equal(t, files("a/f.go"), made.Outside(outer, all))
 }
 
 func TestALargeFileIsSharedByItsParts(t *testing.T) {

@@ -1,6 +1,6 @@
 # Components
 
-Status: approved on 2027-01-01. Phases 1 to 4 are built, and are to be tried on real projects.
+Status: approved on 2027-01-01. Phases 1 to 5 are built, and are to be tried on real projects.
 
 ## Goal
 One should understand how an application is made without reading its code: what it consists of, what each
@@ -94,7 +94,7 @@ Each component begins with a picture, before the words. There are two kinds:
 - [x] **Phase 2: Going down.** Look inside, as far as there are parts, with the way down on top.
 - [x] **Phase 3: The map.** What uses what, backed by code, drawn at each step down and pressed to go there.
 - [x] **Phase 4: Yours to change.** Rename, join, split off, remove and move, kept when Claude looks again.
-- [ ] **Phase 5: As the code changes.** What changed since, looked at again by itself, and files that are new.
+- [x] **Phase 5: As the code changes.** What changed since, looked at again by itself, and files that are new.
 - [ ] **Phase 6: Used elsewhere.** In the one search, as the subject of a session, and which components a build touched.
 
 ### Phase 1, as built
@@ -154,6 +154,19 @@ In `changing.go` and `component/change.go`.
   moved is gone.
 - The project's file is version 43.
 
+### Phase 5, as built
+In `following.go` and `component/follow.go`.
+- **Looked for when the window opens,** in the background: each file of a component that was told is compared with what it was, by its text.
+  Writing it again with the same text, or changing branches and back, is no change. Claude is asked nothing for it.
+- **A component says** which files changed, are new or are gone, and the list marks it. "Look at it again" tells this one anew, with its flow chart
+  and its code. What was told stays until that has come, and what was asked stays after. "What is here still fits" takes it as it is.
+- **The whole says** how many were explained before the code changed, and lists files that are new and in no component, to be placed
+  or left out. A new file in a folder that belongs to a component counts as new in that.
+- **Arrows** whose line is gone are counted, and can be looked at again.
+- **A part of a large file** is told of a change anywhere in that file, also when it is in another part.
+- **What was told before this phase** isn't followed until it is told anew: "Explain it anew", under Change.
+- The project's file is version 44.
+
 ## Settled
 As proposed, on 2027-01-01: it is opened from the Code page and under More; a file has one home; and a flow chart is made when its
 component is opened.
@@ -167,3 +180,4 @@ component is opened.
 - 2027-01-01: phase 2 built, before the trial.
 - 2027-01-01: phase 3 built, before the trial.
 - 2027-01-01: the map seen by the user, and stays where it is. Phase 4 built.
+- 2027-01-01: phase 5 built.

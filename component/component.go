@@ -31,6 +31,9 @@ type Component struct {
 	Flow *part.Figure `json:"flow,omitempty"`
 	Code []part.Spot  `json:"code,omitempty"`
 	guide.Explained
+	// Seen are its files as they were when it was told, each with what tells its text from
+	// others; nil when that isn't known.
+	Seen map[string]string `json:"seen,omitempty"`
 	// Parts are what was found inside it, and At the one the user is at, as in a Map. Whole
 	// says why there are none worth telling apart; "" while it wasn't looked inside.
 	Parts []*Component `json:"parts,omitempty"`
@@ -58,6 +61,8 @@ type Map struct {
 	// Own says they are divided as the user wants them, and Suggested is how Claude would.
 	Own       bool         `json:"own,omitempty"`
 	Suggested []*Component `json:"suggested,omitempty"`
+	// Left are the files that are in none, as known to the user; nil when that wasn't kept.
+	Left []string `json:"left"`
 	// At is the one the user is at: 1 is the first, and 0 the whole.
 	At   int       `json:"at,omitempty"`
 	When time.Time `json:"when"`
@@ -125,8 +130,8 @@ func (made *Map) Files(one *Component, files []File) []File {
 	return files
 }
 
-// Left are the files of a component that are in none of its parts.
-func (made *Map) Left(one *Component, files []File) []File {
+// Outside are the files of a component that are in none of its parts.
+func (made *Map) Outside(one *Component, files []File) []File {
 	_, left := divide(one.Parts, made.Files(one, files))
 	return left
 }

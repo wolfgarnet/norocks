@@ -25,10 +25,12 @@ func (shown *componentsWindow) change(name string, run func(made *component.Map)
 		return
 	}
 	back := made.Shape()
+	_, before := made.Divide(shown.known())
 	if err := run(made); err != nil {
 		shown.app.window.Notices.Notify(sentence(err.Error()))
 		return
 	}
+	made.LeaveOut(before, shown.known())
 	shown.canUndo(name, made, back)
 	shown.linger, shown.files = 0, false
 	shown.rebuild()
@@ -136,6 +138,9 @@ func (shown *componentsWindow) changeItems(made *component.Map, one *component.C
 	}
 	if holder != nil {
 		items = append(items, menu.Item{Name: "Take it out of " + brief(holder.Name, 40), Run: func() { shown.takeOut(one) }})
+	}
+	if one.Telling() != nil {
+		items = append(items, menu.Separator, menu.Item{Name: "Explain it anew", Run: func() { shown.tellNow(made, one) }})
 	}
 	return append(items, menu.Separator, menu.Item{Name: "Remove it", Run: func() { shown.remove(one) }})
 }

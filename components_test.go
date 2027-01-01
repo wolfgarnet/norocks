@@ -433,3 +433,90 @@ func TestClaudeSuggestsWhereTheUserDivided(t *testing.T) {
 	assert.Len(t, made.Components, 1)
 	assert.NotEmpty(t, made.Suggested)
 }
+
+func TestAComponentSaysItsCodeHasChanged(t *testing.T) {
+	app, made := atComponents(t)
+	window, web, pay := app.components, made.Components[0], made.Components[1]
+	web.Tell(guide.Plain, &guide.Telling{Text: "It is told."})
+	next(t, app, payTold)
+	window.goTo(2)
+	until(t, app, "it is told", func() bool { return pay.Telling() != nil })
+	pay.Thread = []guide.Exchange{{Asked: "How?", Telling: guide.Telling{Text: "So."}}}
+	again := func() {
+		window.close()
+		window.open()
+		until(t, app, "the files", foundAll(app))
+		tick(t, app, 1280, 820)
+	}
+	write := func(path string, text string) {
+		require.NoError(t, os.WriteFile(filepath.Join(app.project.Folder, filepath.FromSlash(path)), []byte(text), 0o600))
+	}
+	again()
+	assert.False(t, shows(window.body, "The code has changed"), "it is as it was")
+	write("pay.go", "package shop\n\nfunc pay() {}\n\nfunc lend() {}\n")
+	write("new.go", "package shop\n")
+	again()
+	assert.True(t, shows(window.body, "The code has changed since this was explained"))
+	assert.True(t, shows(window.body, "1 file changed: pay.go"))
+	assert.Empty(t, window.runs, "nothing is asked by itself")
+
+	window.goTo(0)
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "Since then: 1 component explained before the code changed, 1 new file in no component"))
+	assert.True(t, shows(window.body, "new.go"))
+	assert.False(t, shows(window.body, "README.md"), "it was left out before")
+	press(t, app, window.body, "They belong in none")
+	assert.False(t, shows(window.body, "1 new file"))
+
+	window.goTo(2)
+	folder := next(t, app, `{"text":""}`)
+	press(t, app, window.body, "Look at it again")
+	until(t, app, "it failed", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.Contains(t, contents(t, folder, "prompt"), "changed_since")
+	assert.Contains(t, pay.Telling().Text, "It takes the", "what was told stays until there is something else")
+	next(t, app, `{"text":"It lends too.","figure":{"shape":"flow","rows":[{"name":"Lend"},{"name":"Wait"}]}}`)
+	press(t, app, window.body, "Try again")
+	until(t, app, "it is told anew", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.Equal(t, "It lends too.", pay.Telling().Text)
+	assert.Equal(t, "Lend", pay.Flow.Rows[0].Name)
+	assert.Len(t, pay.Thread, 1)
+	assert.False(t, shows(window.body, "The code has changed"))
+
+	write("pay.go", "package shop\n")
+	again()
+	press(t, app, window.body, "What is here still fits")
+	assert.False(t, shows(window.body, "The code has changed"))
+	again()
+	assert.False(t, shows(window.body, "The code has changed"))
+}
+
+func TestArrowsSayTheirCodeHasChanged(t *testing.T) {
+	app, made := atComponents(t)
+	window := app.components
+	made.Joins = &component.Joins{Uses: []component.Use{{From: "Paying", To: "Choosing a tractor", Says: "x", Code: part.Spot{File: "pay.go", First: 3, Text: "func pay() {}", Note: "x"}}}}
+	window.goTo(0)
+	tick(t, app, 1280, 820)
+	assert.False(t, shows(window.body, "The code behind"))
+	require.NoError(t, os.WriteFile(filepath.Join(app.project.Folder, "pay.go"), []byte("package shop\n"), 0o600))
+	window.build()
+	assert.True(t, shows(window.body, "The code behind 1 arrow has changed since."))
+	next(t, app, `{"uses":[]}`)
+	press(t, app, window.body, "Look at the arrows again")
+	until(t, app, "the arrows", foundAll(app))
+	assert.Empty(t, made.Joins.Uses)
+}
+
+func TestAComponentIsExplainedAnew(t *testing.T) {
+	app, made := atComponents(t)
+	window, pay := app.components, made.Components[1]
+	assert.NotContains(t, named(window.changeItems(made, pay)), "Explain it anew", "it wasn't explained")
+	pay.Tell(guide.Plain, &guide.Telling{Text: "From before its files were followed."})
+	window.goTo(2)
+	next(t, app, payTold)
+	pickItem(t, window.changeItems(made, pay), "Explain it anew")
+	until(t, app, "it is told", foundAll(app))
+	assert.Contains(t, pay.Telling().Text, "It takes the")
+	assert.Contains(t, pay.Seen, "pay.go", "it is followed now")
+}

@@ -87,6 +87,16 @@ func (shown *componentsWindow) addJoins(made *component.Map, holder *component.C
 	if joins.Unshown > 0 {
 		say(counted(joins.Unshown, "more use") + " named by Claude, but not drawn: the code for it wasn't found.")
 	}
+	stale := 0
+	for _, each := range joins.Uses {
+		if app.excerpt("", each.Code).gone {
+			stale++
+		}
+	}
+	if stale > 0 && !shown.isOn(joinsRun(holder)) {
+		shown.body.AddChild(app.wrapped(app.kit, "The code behind "+counted(stale, "arrow")+" has changed since.", theme.Waits, &shown.inside),
+			app.flow(&shown.inside, app.button("Look at the arrows again", "These stay until then", theme.Button, theme.Text, func() { shown.join(made, holder) })))
+	}
 	var places []part.Spot
 	for _, each := range joins.Uses {
 		place := each.Code

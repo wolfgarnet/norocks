@@ -382,9 +382,11 @@ type componentTold struct {
 	Left   int      `json:"files_not_named_here,omitempty"`
 	Only   []string `json:"only_these,omitempty"`
 	Told   string   `json:"told_before,omitempty"`
-	How    string   `json:"how_to_tell_it,omitempty"`
-	Asked  []string `json:"asked_and_answered_before,omitempty"`
-	Now    string   `json:"they_ask_now,omitempty"`
+	// Changed are the files that are otherwise since.
+	Changed []string `json:"changed_since,omitempty"`
+	How     string   `json:"how_to_tell_it,omitempty"`
+	Asked   []string `json:"asked_and_answered_before,omitempty"`
+	Now     string   `json:"they_ask_now,omitempty"`
 }
 
 func toldOf(whole *component.Map, one *component.Component, files []component.File) componentTold {
@@ -419,12 +421,24 @@ func (told componentTold) prompt(ask string) string {
 	return "<component>\n" + string(data) + "\n</component>\n\n" + ask + "\n"
 }
 
+const tellComponentChanged = tellComponentFirst + `
+
+It was told before, as "told_before" says, but its code has changed since, in the files "changed_since". So they don't see it for the first time: look at the code as it is now, and tell it as it is now. Keep what still holds as it was told, so that they find their way in it. Don't go by what was told before for anything else, and don't tell of the change itself.`
+
 // TellComponent asks for a component at a level, and the first time for its flow chart and
-// where to begin reading it. files are its own.
-func TellComponent(whole *component.Map, one *component.Component, level guide.Level, files []component.File) agent.Request {
+// where to begin reading it. files are its own. anew asks for all of it as if it were the
+// first time, with changed the files that are otherwise since it was told.
+func TellComponent(whole *component.Map, one *component.Component, level guide.Level, files []component.File, anew bool, changed []string) agent.Request {
 	said, ask := toldOf(whole, one, files), tellComponentFirst
 	said.How = componentLevel(level)
-	if known := one.Known(level); known != nil {
+	known := one.Known(level)
+	switch {
+	case anew && len(changed) > 0:
+		ask, said.Changed = tellComponentChanged, changed[:min(len(changed), filesTold)]
+		if known != nil {
+			said.Told = known.Text
+		}
+	case !anew && known != nil:
 		said.Told, ask = known.Text, tellComponentAgain
 	}
 	return reading(agent.Request{System: tellComponentSystem, Schema: tellComponentSchema, Prompt: said.prompt(ask)}, whole.Folder)

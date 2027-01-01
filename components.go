@@ -58,6 +58,8 @@ type componentsWindow struct {
 	loading chan *listedFiles
 	// files says they are listed for what is on show.
 	files bool
+	// worked are the files of each component while the window is made: it asks for them often.
+	worked map[*component.Component][]component.File
 	// linger counts how long the user has been at a component, and asked says the last that
 	// came was the answer to a question.
 	linger int
@@ -74,6 +76,8 @@ type listedFiles struct {
 	files []component.File
 	more  bool
 	err   error
+	// sums tell the files of what was told from what they were.
+	sums map[string]string
 }
 
 func newComponentsWindow(app *app) *componentsWindow {
@@ -116,6 +120,10 @@ func (shown *componentsWindow) close() { shown.shows = false }
 func (shown *componentsWindow) load() {
 	folder, loading := shown.app.project.Folder, make(chan *listedFiles, 1)
 	shown.loading = loading
+	var seen []string
+	if made := shown.theMap(); made != nil {
+		seen = made.SeenPaths()
+	}
 	go func() {
 		paths, more, err := codebase.Files(folder)
 		made := &listedFiles{more: more, err: err}
@@ -123,6 +131,7 @@ func (shown *componentsWindow) load() {
 		for index, each := range paths {
 			made.files = append(made.files, component.File{Path: each, Size: sizes[index]})
 		}
+		made.sums = codebase.Sums(folder, seen)
 		loading <- made
 	}()
 }
@@ -161,9 +170,13 @@ func (shown *componentsWindow) find() {
 		delete(shown.failures, joinsRun(nil))
 		if now := app.project.Components; now == nil || now.Folder != folder {
 			shown.steps.Clear()
+			made.Settled(files)
 			app.project.Components = made
 		} else {
-			if back := now.Shape(); shown.took(now, nil, made.Components) == component.Replaced {
+			back := now.Shape()
+			outcome := shown.took(now, nil, made.Components)
+			now.Settled(files) // Claude has seen them all
+			if outcome == component.Replaced {
 				now.About, now.Figure = made.About, made.Figure
 				shown.canUndo("Look again", now, back)
 			}
@@ -187,6 +200,9 @@ func (shown *componentsWindow) poll() {
 	select {
 	case shown.listed = <-shown.loading:
 		shown.loading = nil
+		if made := shown.theMap(); made != nil && made.Left == nil && shown.listed.err == nil {
+			made.Settled(shown.known())
+		}
 		shown.rebuild()
 	default:
 	}
@@ -211,7 +227,23 @@ func (shown *componentsWindow) poll() {
 }
 
 func (shown *componentsWindow) filesOf(made *component.Map, one *component.Component) []component.File {
-	return made.Files(one, shown.known())
+	if shown.worked == nil {
+		return made.Files(one, shown.known())
+	}
+	files, known := shown.worked[one]
+	if !known {
+		holder, beside := made.Beside(one)
+		within := shown.known()
+		if holder != nil {
+			within = shown.filesOf(made, holder)
+		}
+		of := component.Among(beside, within)
+		for _, each := range beside {
+			shown.worked[each] = of[each]
+		}
+		files = of[one]
+	}
+	return files
 }
 
 // insideOf is what looking inside a component is called.
@@ -256,14 +288,36 @@ func (shown *componentsWindow) real(spots []part.Spot) []part.Spot {
 
 // tell has a component told at its level. Its flow chart and its code come the first time.
 func (shown *componentsWindow) tell(made *component.Map, one *component.Component) {
+	shown.tellOf(made, one, false, nil)
+}
+
+// tellOf is tell, or has all told anew, with the files that changed since. What was told
+// before stays until there is something in its place.
+func (shown *componentsWindow) tellOf(made *component.Map, one *component.Component, anew bool, changed []string) {
+	files := shown.filesOf(made, one)
 	level, does := one.Level, "looking at its code to explain it"
 	if one.Known(level) != nil {
 		does = "telling it anew: " + strings.ToLower(level.String())
 	}
-	shown.ask(componentRun(one, tellingOf(level)), does, prompt.TellComponent(made, one, level, shown.filesOf(made, one)), func(last agent.Event) error {
+	if anew {
+		does = "looking at its code as it is now"
+	}
+	// As they are before Claude reads them: what is changed meanwhile is then seen.
+	var seen chan map[string]string
+	if folder := made.Folder; len(one.Told) == 0 || anew {
+		seen = make(chan map[string]string, 1)
+		go func() { seen <- codebase.Sums(folder, listPaths(files)) }()
+	}
+	shown.ask(componentRun(one, tellingOf(level)), does, prompt.TellComponent(made, one, level, files, anew, changed), func(last agent.Event) error {
 		told, code, err := prompt.ReadComponent(last)
 		if err != nil {
 			return err
+		}
+		if anew {
+			one.Anew()
+		}
+		if seen != nil {
+			shown.saw(one, <-seen)
 		}
 		if one.Flow == nil {
 			one.Flow = told.Figure
@@ -386,6 +440,8 @@ func (shown *componentsWindow) make() {
 	app, theme, made := shown.app, shown.app.palette, shown.theMap()
 	factor := app.kit.Factor()
 	shown.unlabel()
+	shown.worked = map[*component.Component][]component.File{}
+	defer func() { shown.worked = nil }()
 	shown.bounds = app.window.Bounds()
 	width := 0
 	shown.panel, width = app.overPanel(shown.bounds)
@@ -488,6 +544,9 @@ func (shown *componentsWindow) makeList(made *component.Map) widget.PreferredSiz
 		if one == now {
 			ink = theme.Accent
 		}
+		if one != nil && shown.since(made, one).Count() > 0 {
+			icon, ink = markChanged, theme.Waits
+		}
 		in := float64(min(deep, listedDeep) * listedStep)
 		names := &slot{width: int((guideList - 12 - 16 - markSize - 12 - in) * factor)}
 		onto := app.column(0, app.kit.Insets(in, 0, 0, 0))
@@ -516,11 +575,12 @@ func (shown *componentsWindow) makeList(made *component.Map) widget.PreferredSiz
 
 func (shown *componentsWindow) makeWhole(made *component.Map) {
 	app := shown.app
+	of, left := made.Divide(shown.known())
 	shown.addSuggested(made, nil)
+	shown.addNews(made, made.News(left))
 	app.addFigure(shown.body, made.Figure, nil, &shown.inside)
 	shown.body.AddChild(app.markdown(made.About, &shown.inside)...)
 	shown.addJoins(made, nil)
-	of, left := made.Divide(shown.known())
 	shown.addLines(made, made.Components, func(one *component.Component) int { return len(of[one]) })
 	if len(left) > 0 {
 		shown.addFiles("In no component: "+counted(len(left), "file"), "As documents and settings, or what was missed", made, nil, left)
@@ -543,6 +603,9 @@ func (shown *componentsWindow) addLines(made *component.Map, all []*component.Co
 				says += " · " + counted(len(each.Parts), "part") + " inside"
 			}
 			line.AddChild(app.wrapped(app.small, says, theme.Dim, inside))
+			if shown.since(made, each).Count() > 0 {
+				line.AddChild(app.wrapped(app.small, "The code has changed since this was explained", theme.Waits, inside))
+			}
 		}
 		app.pressed(line, func() { shown.goOn(made, each) })
 		shown.body.AddChild(line)
@@ -571,8 +634,8 @@ func (shown *componentsWindow) addInside(made *component.Map, one *component.Com
 		shown.addSuggested(made, one)
 		shown.addJoins(made, one)
 		shown.addLines(made, one.Parts, func(part *component.Component) int { return len(shown.filesOf(made, part)) })
-		if left := made.Left(one, shown.known()); len(left) > 0 {
-			shown.body.AddChild(app.wrapped(app.small, counted(len(left), "file")+" of it in none of these: "+brief(pathsOf(left), 200), theme.Dim, &shown.inside))
+		if left := made.Outside(one, shown.known()); len(left) > 0 {
+			shown.body.AddChild(app.wrapped(app.small, counted(len(left), "file")+" of it in none of these: "+brief(strings.Join(listPaths(left), ", "), 200), theme.Dim, &shown.inside))
 		}
 		if !shown.isOn(name) {
 			shown.body.AddChild(app.flow(&shown.inside, app.kit.FlatButton("Look inside again", "Its parts are found anew. Those that come back the same are kept", func() { shown.lookInside(made, one) })))
@@ -582,12 +645,12 @@ func (shown *componentsWindow) addInside(made *component.Map, one *component.Com
 	}
 }
 
-func pathsOf(files []component.File) string {
+func listPaths(files []component.File) []string {
 	var paths []string
 	for _, each := range files {
 		paths = append(paths, each.Path)
 	}
-	return strings.Join(paths, ", ")
+	return paths
 }
 
 // addFiles is a button that lists files, each to be opened.
@@ -601,16 +664,22 @@ func (shown *componentsWindow) addFiles(label string, tip string, made *componen
 		return
 	}
 	rows := app.column(0, app.kit.InsetsSimple(0))
-	inside := &slot{width: shown.inside.width - int(24*app.kit.Factor())}
-	for _, each := range files[:min(len(files), filesMost)] {
-		line := app.column(0, app.kit.Insets(12, 12, 4, 4))
-		line.AddChild(app.wrapped(app.kit, each.Path, theme.Text, inside))
-		app.pressed(line, func() { shown.openFileMenu(made, one, each) })
-		rows.AddChild(line)
-	}
+	shown.addFileLines(rows, made, one, files[:min(len(files), filesMost)])
 	shown.body.AddChild(rows)
 	if over := len(files) - filesMost; over > 0 {
 		shown.body.AddChild(app.wrapped(app.small, "and "+counted(over, "file")+" more, on the Code page", theme.Dim, &shown.inside))
+	}
+}
+
+// addFileLines has files that can be pressed, of a component or for nil in none.
+func (shown *componentsWindow) addFileLines(onto *widget.Container, made *component.Map, one *component.Component, files []component.File) {
+	app := shown.app
+	inside := &slot{width: shown.inside.width - int(24*app.kit.Factor())}
+	for _, each := range files {
+		line := app.column(0, app.kit.Insets(12, 12, 4, 4))
+		line.AddChild(app.wrapped(app.kit, each.Path, app.palette.Text, inside))
+		app.pressed(line, func() { shown.openFileMenu(made, one, each) })
+		onto.AddChild(line)
 	}
 }
 
@@ -618,10 +687,11 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 	app, theme := shown.app, shown.app.palette
 	shown.addWay(made, one)
 	shown.body.AddChild(app.readable(app.large, one.Name, theme.Strong, &shown.inside), app.readable(app.strong, one.Short, theme.Text, &shown.inside))
+	shown.addChanged(made, one)
+	shown.addRun(shown.body, &shown.inside, componentRun(one, tellingOf(one.Level)), func() { shown.tellNow(made, one) })
 	app.addFigure(shown.body, one.Flow, nil, &shown.inside)
 	told := one.Telling()
 	if told == nil {
-		shown.addRun(shown.body, &shown.inside, componentRun(one, tellingOf(one.Level)), func() { shown.tell(made, one) })
 		told = one.Known(one.Level)
 	}
 	if told != nil {

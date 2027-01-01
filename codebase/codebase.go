@@ -190,3 +190,30 @@ func Sizes(folder string, files []string) []int64 {
 	}
 	return sizes
 }
+
+// Sums tell the texts of files from others, by their path. One that can't be read has none,
+// and a very large one goes by when it was written to.
+func Sums(folder string, files []string) map[string]string {
+	made := map[string]string{}
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return made
+	}
+	defer root.Close()
+	for _, each := range files {
+		if agent.Unread(each) {
+			continue
+		}
+		if info, err := root.Lstat(filepath.FromSlash(each)); err == nil && info.Size() > sizeLimit {
+			made[each] = Stamp(folder, each)
+			continue
+		}
+		if sum, err := sumIn(root, each); err == nil && sum != "" {
+			made[each] = sum[:sumLetters]
+		}
+	}
+	return made
+}
+
+// sumLetters is how much of a sum is enough to tell a file from what it was.
+const sumLetters = 16

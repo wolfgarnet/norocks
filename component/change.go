@@ -31,7 +31,7 @@ func (made *Map) Shape() func() {
 	add(made.Components)
 	was := *made
 	return func() {
-		made.Components, made.Joins, made.Own, made.Suggested, made.At = was.Components, was.Joins, was.Own, was.Suggested, was.At
+		made.Components, made.Joins, made.Own, made.Suggested, made.Left, made.At = was.Components, was.Joins, was.Own, was.Suggested, was.Left, was.At
 		for _, each := range all {
 			one := each.one
 			one.Name, one.Short, one.Renamed, one.Places = each.was.Name, each.was.Short, each.was.Renamed, each.was.Places
@@ -277,6 +277,12 @@ func (made *Map) Split(holder *Component, among []*Component, files []File) map[
 		files = made.Files(holder, files)
 	}
 	of, _ := divide(among, files)
+	return of
+}
+
+// Among is which of some files each of the components beside each other has.
+func Among(beside []*Component, files []File) map[*Component][]File {
+	of, _ := divide(beside, files)
 	return of
 }
 

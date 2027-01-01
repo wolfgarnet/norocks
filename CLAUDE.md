@@ -74,6 +74,7 @@ components.go what the application is made of: its components over the window, e
 joins.go     which of them uses which, drawn, and the code that shows it
 changing.go  the components named, joined, taken apart and given files by the user, and what
              Claude would rather have
+following.go what changed in the code since a component was told, and files that are new
 errands.go   what Claude does for those two windows, and what they both show
 choosing.go  the list of specs to have explained: in groups, and searched
 searching.go the one search for all there is in the project (Ctrl+P)

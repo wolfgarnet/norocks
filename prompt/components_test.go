@@ -56,14 +56,19 @@ func TestTheFlowChartIsAskedForOnce(t *testing.T) {
 	for range filesTold + 2 {
 		files = append(files, component.File{Path: "a.go"})
 	}
-	request := TellComponent(whole, one, guide.Plain, files)
+	request := TellComponent(whole, one, guide.Plain, files, false, nil)
 	assert.Contains(t, request.Prompt, "a flow chart of what happens in it")
 	assert.Contains(t, request.Prompt, `"files_not_named_here": 2`)
 	assert.Contains(t, request.Prompt, "Sending: It goes.")
 	one.Tell(guide.Plain, &guide.Telling{Text: "It takes money."})
-	request = TellComponent(whole, one, guide.Technical, files)
+	request = TellComponent(whole, one, guide.Technical, files, false, nil)
 	assert.Contains(t, request.Prompt, "are shown already")
 	assert.NotContains(t, request.Prompt, "the spec gives")
+	request = TellComponent(whole, one, guide.Plain, files, true, []string{"a.go"})
+	assert.Contains(t, request.Prompt, "changed_since")
+	assert.NotContains(t, TellComponent(whole, one, guide.Plain, files, true, nil).Prompt, "told_before", "as if it were the first time")
+	assert.Contains(t, request.Prompt, "It takes money.")
+	assert.Contains(t, request.Prompt, "a flow chart of what happens in it")
 }
 
 func TestAComponentIsLookedInside(t *testing.T) {
@@ -83,7 +88,7 @@ func TestAComponentIsLookedInside(t *testing.T) {
 	require.Len(t, parts, 2)
 	assert.Equal(t, guide.Detailed, parts[0].Level, "a little closer")
 	one.Parts = parts
-	request := TellComponent(whole, parts[0], guide.Plain, files)
+	request := TellComponent(whole, parts[0], guide.Plain, files, false, nil)
 	assert.Contains(t, request.Prompt, "Paying: Money.")
 	assert.Contains(t, request.Prompt, "Giving back: It gives")
 	assert.Contains(t, request.Prompt, `"pay.go#Take"`)
