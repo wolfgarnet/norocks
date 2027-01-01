@@ -1773,6 +1773,8 @@ In `guide/boxes.go` and `guides.go`.
 In `steps.go`, `guide/boxes.go` and `codebase.Tick`.
 - **Continue with this** is on every card that isn't done, on one that is called done where something wasn't found, and at "Pick up here". Its
   session begins with the spec's own words on that step, what was found in the code and what the spec leaves open.
+- **Start a conversation about this** is there instead on a card that is done: the spec says so and nothing was found missing, or all of it
+  was found in the code. Nothing is planned unless the user asks for it, and it doesn't count as work on the card.
 - **Not twice:** a card with work on it leads to that. Once the work is kept and something is left, one can continue again.
 - **Not for the spec made here,** which has its iterations.
 - **From the session** the list at the right leads back to the card.

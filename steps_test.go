@@ -53,6 +53,46 @@ func TestACardBecomesAPieceOfWork(t *testing.T) {
 	assert.Nil(t, app.workOn(made, card))
 }
 
+func TestACardThatIsDoneIsTalkedAbout(t *testing.T) {
+	app, made, _ := atGuide(t)
+	window, card := app.guides, made.Cards[0]
+	for _, each := range made.Cards {
+		each.Tell(guide.Plain, &guide.Telling{Text: "It is told."})
+	}
+	window.goTo(2)
+	tick(t, app, 1280, 820)
+	assert.NotNil(t, buttons(window.body)[talkAboutIt], "all was found, though the spec has it open")
+	assert.Nil(t, buttons(window.body)["Continue with this"])
+	window.goTo(1)
+	tick(t, app, 1280, 820)
+	next(t, app, `{"text":"It drives. What do you want to talk about?"}`)
+	press(t, app, window.body, talkAboutIt)
+	assert.False(t, window.isOpen())
+	answer := app.answer(app.session.current)
+	until(t, app, "the reply", answered(app))
+	assert.Nil(t, answer.Step)
+	assert.Nil(t, app.workOn(made, card), "it isn't work on it")
+	assert.Contains(t, answer.Turns[0].Asked, "I want to talk about this part")
+	assert.Contains(t, answer.Turns[0].Asked, "The tractor drives.")
+	assert.NotContains(t, answer.Turns[0].Asked, "Do this step")
+}
+
+func TestWhetherACardIsDone(t *testing.T) {
+	found := func(all ...guide.Found) *guide.Check {
+		check := &guide.Check{}
+		for _, each := range all {
+			check.Claims = append(check.Claims, guide.Claim{Found: each})
+		}
+		return check
+	}
+	assert.True(t, cardDone(&guide.Card{Status: guide.Done}))
+	assert.False(t, cardDone(&guide.Card{}))
+	assert.True(t, cardDone(&guide.Card{Check: found(guide.There)}), "the spec doesn't say, and the code does")
+	assert.False(t, cardDone(&guide.Card{Check: found(guide.There, guide.Unsure)}))
+	assert.True(t, cardDone(&guide.Card{Status: guide.Done, Check: found(guide.There, guide.Unsure)}))
+	assert.False(t, cardDone(&guide.Card{Status: guide.Done, Check: found(guide.There, guide.Partly)}))
+}
+
 // stepDone is accepted work on a step of a spec, in a copy of its own.
 func stepDone(t *testing.T, spec string) (*app, *build.Build, string) {
 	t.Helper()

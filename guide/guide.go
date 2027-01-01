@@ -258,7 +258,7 @@ func (guide *Guide) Progress() *part.Figure {
 		return nil
 	}
 	if left := len(guide.Cards) - told; left > 0 {
-		made.Rows = append(made.Rows, part.FigureRow{Name: "It doesn't say", Value: float64(left)})
+		made.Rows = append(made.Rows, part.FigureRow{Name: "No status in the spec", Value: float64(left)})
 	}
 	return made
 }

@@ -38,7 +38,7 @@ func TestProgressIsCounted(t *testing.T) {
 	made := &Guide{Cards: []*Card{{Status: Done}, {Status: Done}, {Status: NotBegun}, {}}}
 	figure := made.Progress()
 	assert.True(t, figure.Fits(0))
-	assert.Equal(t, []part.FigureRow{{Name: "Done", Value: 2}, {Name: "Under way"}, {Name: "Not begun", Value: 1}, {Name: "It doesn't say", Value: 1}}, figure.Rows)
+	assert.Equal(t, []part.FigureRow{{Name: "Done", Value: 2}, {Name: "Under way"}, {Name: "Not begun", Value: 1}, {Name: "No status in the spec", Value: 1}}, figure.Rows)
 	assert.Nil(t, (&Guide{Cards: []*Card{{}}}).Progress(), "nothing is said of it")
 }
 

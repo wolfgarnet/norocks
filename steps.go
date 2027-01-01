@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/ebitenui/ebitenui/widget"
+
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/norocks/build"
@@ -18,20 +20,7 @@ func goesOnWith(made *guide.Guide, card *guide.Card) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "Go on with this step of the spec in %s: %s\n\n", made.Path, card.Title)
 	out.WriteString("Do this step, and not the rest of the spec. What there is of it already stays, and isn't built again. Leave the boxes in the spec as they are: they are ticked once I have accepted the work.\n")
-	fmt.Fprintf(&out, "\nWhat the spec says of it:\n\n%s\n", card.Words())
-	if check := card.Check; check != nil {
-		fmt.Fprintf(&out, "\nWhat was found when it was looked for in the code, on %s:\n\n", check.When.Local().Format("2 Jan 2006"))
-		for _, each := range check.Claims {
-			fmt.Fprintf(&out, "- %s: %s", each.Found, each.Says)
-			if each.Note != "" {
-				out.WriteString(". " + each.Note)
-			}
-			for _, spot := range each.Code {
-				fmt.Fprintf(&out, " (%s, line %d)", spot.File, spot.First)
-			}
-			out.WriteString("\n")
-		}
-	}
+	addKnown(&out, card)
 	if len(made.Undecided) > 0 {
 		out.WriteString("\nThe spec leaves these open. Ask me about those that matter to this step:\n\n")
 		for _, each := range made.Undecided {
@@ -39,6 +28,35 @@ func goesOnWith(made *guide.Guide, card *guide.Card) string {
 		}
 	}
 	return strings.TrimSpace(out.String())
+}
+
+// talksAbout is what the agent is asked for a card that is done.
+func talksAbout(made *guide.Guide, card *guide.Card) string {
+	var out strings.Builder
+	fmt.Fprintf(&out, "I want to talk about this part of the spec in %s: %s\n\n", made.Path, card.Title)
+	out.WriteString("It seems to be done, so don't plan or change anything unless I ask for it. Say in short what it does and how it stands now, and then ask me what I want to talk about.\n")
+	addKnown(&out, card)
+	return strings.TrimSpace(out.String())
+}
+
+// addKnown adds what the spec says of a card, and what was found of it in the code.
+func addKnown(out *strings.Builder, card *guide.Card) {
+	fmt.Fprintf(out, "\nWhat the spec says of it:\n\n%s\n", card.Words())
+	check := card.Check
+	if check == nil {
+		return
+	}
+	fmt.Fprintf(out, "\nWhat was found when it was looked for in the code, on %s:\n\n", check.When.Local().Format("2 Jan 2006"))
+	for _, each := range check.Claims {
+		fmt.Fprintf(out, "- %s: %s", each.Found, each.Says)
+		if each.Note != "" {
+			out.WriteString(". " + each.Note)
+		}
+		for _, spot := range each.Code {
+			fmt.Fprintf(out, " (%s, line %d)", spot.File, spot.First)
+		}
+		out.WriteString("\n")
+	}
 }
 
 // workOn is the session that goes on with a card, the latest; nil for none.
@@ -51,13 +69,23 @@ func (app *app) workOn(made *guide.Guide, card *guide.Card) *question.Answer {
 	return nil
 }
 
-// canGoOn says a card can be made a piece of work: one that isn't done, or that isn't all
-// there. The spec made here has its own way of being built.
-func (app *app) canGoOn(made *guide.Guide, card *guide.Card) bool {
-	if app.demo || made.Path == "" || app.project.Folder == "" || card.Gone() {
-		return false
+// canBegin says a session can begin from a card. The spec made here has its own way of
+// being built.
+func (app *app) canBegin(made *guide.Guide, card *guide.Card) bool {
+	return !app.demo && made.Path != "" && app.project.Folder != "" && !card.Gone()
+}
+
+// cardDone says nothing is known to be left of a card. What was found in the code counts
+// before what the spec says, which may only not be ticked off.
+func cardDone(card *guide.Card) bool {
+	check := card.Check
+	if check == nil || len(check.Claims) == 0 {
+		return card.Status == guide.Done
 	}
-	return card.Status != guide.Done || card.Check != nil && card.Check.Count(guide.Missing)+card.Check.Count(guide.Partly) > 0
+	if card.Status == guide.Done {
+		return check.Count(guide.Missing)+check.Count(guide.Partly) == 0
+	}
+	return check.Count(guide.There) == len(check.Claims)
 }
 
 // goOnWith makes a card a piece of work. Claude says first what it takes it to be, and
@@ -69,7 +97,17 @@ func (app *app) goOnWith(made *guide.Guide, card *guide.Card) {
 	app.ask(asked)
 }
 
-// addGoOn is the way from a card to work on it, or to the work there is.
+// talkAbout begins a conversation about a card that is done. It is no step: it isn't work
+// on the card, and has no box to tick.
+func (app *app) talkAbout(made *guide.Guide, card *guide.Card) {
+	asked := question.Ask(app.project.Answers, &question.Template{Title: card.Title}, talksAbout(made, card), app.now())
+	asked.Free = true
+	app.guides.close()
+	app.ask(asked)
+}
+
+// addGoOn is the way from a card to work on it, or to the work there is, and to talk about
+// it when it is done.
 func (shown *guideWindow) addGoOn(made *guide.Guide, card *guide.Card) {
 	app, theme := shown.app, shown.app.palette
 	if work := app.workOn(made, card); work != nil {
@@ -79,17 +117,30 @@ func (shown *guideWindow) addGoOn(made *guide.Guide, card *guide.Card) {
 			shown.close()
 			app.openSession(work.ID)
 		})
-		if app.stage(work) != keptIt || !app.canGoOn(made, card) {
-			shown.body.AddChild(app.flow(&shown.inside, going))
-			return
+		ways := []widget.PreferredSizeLocateableWidget{going}
+		switch {
+		case app.stage(work) != keptIt || !app.canBegin(made, card):
+		case cardDone(card):
+			ways = append(ways, app.kit.FlatButton(talkAboutIt, talkAboutSays, func() { app.talkAbout(made, card) }))
+		default:
+			ways = append(ways, app.kit.FlatButton("Continue with what is left", continueSays, func() { app.goOnWith(made, card) }))
 		}
-		shown.body.AddChild(app.flow(&shown.inside, going, app.kit.FlatButton("Continue with what is left", continueSays, func() { app.goOnWith(made, card) })))
+		shown.body.AddChild(app.flow(&shown.inside, ways...))
 		return
 	}
-	if app.canGoOn(made, card) {
+	switch {
+	case !app.canBegin(made, card):
+	case cardDone(card):
+		shown.body.AddChild(app.flow(&shown.inside, app.button(talkAboutIt, talkAboutSays, theme.Button, theme.Text, func() { app.talkAbout(made, card) })))
+	default:
 		shown.body.AddChild(app.flow(&shown.inside, app.button("Continue with this", continueSays, theme.Accent, theme.OnKind, func() { app.goOnWith(made, card) })))
 	}
 }
+
+const (
+	talkAboutIt   = "Start a conversation about this"
+	talkAboutSays = "It seems to be done. Claude says how it stands, and you say what you want to talk about"
+)
 
 const continueSays = "Claude says what it understands first, then there is a plan. Nothing is built before you say so"
 
