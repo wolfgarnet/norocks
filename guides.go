@@ -17,6 +17,7 @@ import (
 	"github.com/wolfgarnet/pixframe/code"
 	"github.com/wolfgarnet/pixframe/diff"
 	"github.com/wolfgarnet/pixframe/form"
+	"github.com/wolfgarnet/pixframe/keys"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
@@ -27,6 +28,7 @@ import (
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/prompt"
 	"github.com/wolfgarnet/norocks/sample"
+	"github.com/wolfgarnet/norocks/seek"
 )
 
 // The sizes of the page, before scaling.
@@ -72,6 +74,10 @@ type guideWindow struct {
 	first  string
 	finds  bool
 	count  *widget.Text
+	// sift is the field that narrows the list of cards, of the spec siftsIn.
+	sift    *editor.Editor
+	siftsIn string
+	sifted  string
 	// all shows every document of a sorted list, which is cut otherwise.
 	all bool
 	// runs is what Claude does for it, and failures why something came to nothing, by name.
@@ -111,7 +117,13 @@ func (shown *guideWindow) register(window *pixframe.Window) {
 		Open: shown.isOpen, Update: shown.update,
 		Draw: func(screen *ebiten.Image) { shown.ui.Draw(screen) },
 		TextBox: func(point stdimage.Point) bool {
-			return !shown.picked && shown.find != nil && point.In(shown.find.GetWidget().Rect)
+			field := shown.find
+			if shown.picked {
+				if field = shown.sift; shown.list == nil {
+					return false
+				}
+			}
+			return field != nil && point.In(field.GetWidget().Rect)
 		},
 	})
 }
@@ -710,9 +722,83 @@ func (app *app) statusMark(status guide.Status) (glyph, color.Color) {
 
 // makeList is every card by its group, with how far it is.
 func (shown *guideWindow) makeList(made *guide.Guide) widget.PreferredSizeLocateableWidget {
-	app, theme := shown.app, shown.app.palette
+	app := shown.app
 	factor := app.kit.Factor()
 	shown.list = app.column(4, app.kit.Insets(0, 12, 4, 4))
+	if shown.sift == nil || shown.siftsIn != made.Path {
+		shown.makeSift("")
+		shown.siftsIn = made.Path
+	}
+	shown.fillList(made)
+	holder := widget.NewContainer(
+		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 8, widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true}))),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(int(guideList*factor), 1)),
+	)
+	holder.AddChild(shown.sift, app.kit.Scroll(shown.list))
+	return holder
+}
+
+// makeSift makes the field that narrows the list of cards.
+func (shown *guideWindow) makeSift(text string) {
+	app := shown.app
+	app.inDialog(func() {
+		options := app.editorOptions("Find a card")
+		options.MaxLines = 1
+		options.Submit = func(string) { shown.goToFirst() }
+		shown.sift = app.editor(options)
+	})
+	shown.sift.SetText(text)
+	shown.sifted = text
+}
+
+// pollSift narrows the list as the user writes.
+func (shown *guideWindow) pollSift() {
+	made := shown.guide()
+	if !shown.picked || made == nil || shown.list == nil || shown.sift == nil || shown.sift.GetText() == shown.sifted {
+		return
+	}
+	shown.sifted = shown.sift.GetText()
+	shown.list.RemoveChildren()
+	shown.app.inDialog(func() { shown.fillList(made) })
+	shown.app.relayout()
+}
+
+// stopSifting empties the field and lets go of it; false when there was nothing to.
+func (shown *guideWindow) stopSifting() bool {
+	if !shown.picked || shown.sift == nil || shown.sift.GetText() == "" && !shown.sift.IsFocused() {
+		return false
+	}
+	shown.sift.SetText("")
+	shown.sift.Focus(false)
+	return true
+}
+
+// goToFirst goes to the first card of those left.
+func (shown *guideWindow) goToFirst() {
+	shown.pollSift()
+	made, query := shown.guide(), seek.For(shown.sifted)
+	if made == nil || len(query) == 0 {
+		return
+	}
+	if at := slices.IndexFunc(made.Cards, func(card *guide.Card) bool { return sifts(query, card) }); at >= 0 {
+		shown.sift.Focus(false) // the arrows go from card to card again
+		shown.goTo(at + 1)
+	}
+}
+
+// sifts says a card has all the words, in its name or in what the spec says on it.
+func sifts(query seek.Query, card *guide.Card) bool {
+	texts := []string{card.Title, card.Group, card.Short}
+	for _, each := range card.Passages {
+		texts = append(texts, each.Text)
+	}
+	return query.In(texts...)
+}
+
+// fillList puts the cards in it that are not narrowed away.
+func (shown *guideWindow) fillList(made *guide.Guide) {
+	app, theme := shown.app, shown.app.palette
+	factor, query := app.kit.Factor(), seek.For(shown.sifted)
 	names := &slot{width: int((guideList - 12 - 16 - markSize - 12) * factor)}
 	add := func(at int, title string, icon widget.PreferredSizeLocateableWidget) {
 		ink := color.Color(theme.Text)
@@ -738,9 +824,15 @@ func (shown *guideWindow) makeList(made *guide.Guide) widget.PreferredSizeLocate
 		}
 		shown.list.AddChild(line)
 	}
-	add(0, "The whole", app.icon(markSpec, theme.Dim))
-	group := ""
+	if len(query) == 0 {
+		add(0, "The whole", app.icon(markSpec, theme.Dim))
+	}
+	group, some := "", false
 	for index, each := range made.Cards {
+		if !sifts(query, each) {
+			continue
+		}
+		some = true
 		if each.Group != group {
 			group = each.Group
 			shown.list.AddChild(app.wrapped(app.small, group, theme.Dim, &slot{width: names.width}))
@@ -748,12 +840,9 @@ func (shown *guideWindow) makeList(made *guide.Guide) widget.PreferredSizeLocate
 		mark, ink := app.cardMark(each)
 		add(index+1, each.Title, app.icon(mark, ink))
 	}
-	holder := widget.NewContainer(
-		widget.ContainerOpts.Layout(widget.NewGridLayout(widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}))),
-		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(int(guideList*factor), 1)),
-	)
-	holder.AddChild(app.kit.Scroll(shown.list))
-	return holder
+	if !some {
+		shown.list.AddChild(app.wrapped(app.kit, "No card has all of these words.", theme.Dim, names))
+	}
 }
 
 func (shown *guideWindow) makeWhole(made *guide.Guide) {
@@ -1089,10 +1178,14 @@ func (shown *guideWindow) update() {
 	made := shown.guide()
 	switch {
 	case !opening && inpututil.IsKeyJustPressed(ebiten.KeyEscape):
-		if !shown.stopFinding() {
+		if !shown.stopFinding() && !shown.stopSifting() {
 			shown.close()
 			return
 		}
+	case shown.picked && shown.sift != nil && shown.list != nil && keys.ControlPressed(ebiten.KeyF):
+		shown.app.focusSoon(shown.sift)
+	case shown.sift != nil && shown.sift.IsFocused():
+		// the arrows are for what is written
 	case shown.picked && made != nil && inpututil.IsKeyJustPressed(ebiten.KeyArrowRight):
 		shown.goTo(made.At + 1)
 	case shown.picked && made != nil && inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft):
@@ -1102,6 +1195,7 @@ func (shown *guideWindow) update() {
 		shown.build()
 	}
 	shown.pollFind()
+	shown.pollSift()
 	shown.ui.Update()
 	shown.app.selection.update()
 }

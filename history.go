@@ -274,7 +274,9 @@ func (page *sessionPage) addYou(text string, when time.Time) {
 func (page *sessionPage) putYou(onto *widget.Container, text string, when time.Time) {
 	app, theme := page.app, page.app.palette
 	whole := text
-	text = shorten(text)
+	if !page.finds.isOpen() {
+		text = shorten(text) // all of it is looked in otherwise
+	}
 	fill, ink := app.yours(text)
 	bubble := app.bubble(page.room(), text, fill, ink, true)
 	app.copies(bubble, func() string { return whole })

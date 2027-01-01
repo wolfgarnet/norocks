@@ -48,6 +48,7 @@ var keySections = []help.Section{
 	}},
 	{Name: "A spec, explained", Keys: []help.Key{
 		{Key: "← →", Does: "the card before or after"},
+		{Key: "Ctrl+F", Does: "find a card"},
 		{Key: "Escape", Does: "back to where you were"},
 	}},
 	{Name: "Writing", Keys: []help.Key{
@@ -56,6 +57,7 @@ var keySections = []help.Section{
 		{Key: "Escape", Does: "cancel, then back to where you came from"},
 	}},
 	{Name: "Window", Keys: []help.Key{
+		{Key: "Ctrl+F", Does: "find in a session, or in what is read over the window"},
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
 		{Key: "Ctrl+P", Does: "search in all of the project, and what can be done"},
 		{Key: "Ctrl+H", Does: "home: ask something, or go on with something"},

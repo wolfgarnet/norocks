@@ -209,7 +209,9 @@ type app struct {
 	// why it wasn't.
 	drawnPlans, posters bool
 	// sorted is how documents are sorted, by the key of a sorting.
-	sorted        string
+	sorted string
+	// reversed has them the other way round.
+	reversed      bool
 	naming        *asking
 	namingFailure string
 	// draws are the charts being made, by what they are of, and undrawn why
@@ -309,7 +311,7 @@ func newApp(given options) (*app, error) {
 	result.setup = newSettingsPage(result)
 	result.rails = newRailsPage(result)
 	result.keeping = newKeepPage(result)
-	result.box, result.reader = &askBox{app: result}, &reader{app: result}
+	result.box, result.reader = &askBox{app: result}, newReader(result)
 	result.changesShown, result.guides = newChangesWindow(result), newGuideWindow(result)
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.dialogs.kit)
@@ -540,6 +542,7 @@ func (app *app) switchTheme() {
 	app.browser.restyle()
 	app.guides.restyle()
 	app.search.make()
+	app.session.finds.restyle()
 	app.changesShown.browser.Files.Restyle()
 	app.editing.collect()
 	app.editing.rebuild()
@@ -727,8 +730,10 @@ func (app *app) focused() *editor.Editor {
 	if app.box.editor != nil && app.box.editor.IsFocused() {
 		return app.box.editor
 	}
-	if app.guides.find != nil && app.guides.find.IsFocused() {
-		return app.guides.find
+	for _, each := range []*editor.Editor{app.guides.find, app.guides.sift, app.session.finds.field, app.reader.finds.field} {
+		if each != nil && each.IsFocused() {
+			return each
+		}
 	}
 	if app.browser.find.IsFocused() {
 		return app.browser.find
@@ -759,6 +764,9 @@ func (app *app) leaveEditors() {
 // escape closes one thing: what is being written on a part, else the
 // describe editor's hold on the keys.
 func (app *app) escape() bool {
+	if app.page == onSession && app.session.finds.close() {
+		return true
+	}
 	if app.selection.some() {
 		app.selection.clear()
 		return true

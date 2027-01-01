@@ -134,7 +134,7 @@ func (shown *guideWindow) makeChoice() {
 		if len(files) == 0 {
 			return
 		}
-		slices.SortStableFunc(files, func(first specFile, second specFile) int { return second.when.Compare(first.when) })
+		slices.SortStableFunc(files, app.inOrder)
 		folded, touched := shown.folds[name]
 		if !touched {
 			folded = len(files) > foldedOver
@@ -168,6 +168,9 @@ func (shown *guideWindow) makeChoice() {
 		shown.addSpec(app.project.SpecTitle(), specName(""), "", "")
 	}
 	before := slices.DeleteFunc(slices.Clone(app.project.Guides), func(each *guide.Guide) bool { return listed[each.Path] })
+	if app.reversed {
+		slices.Reverse(before)
+	}
 	if len(before) > 0 {
 		heading("Explained before")
 		for _, each := range slices.Backward(before) {
@@ -268,12 +271,18 @@ func (shown *guideWindow) restyle() {
 	if shown.find != nil {
 		shown.makeFind(shown.find.GetText())
 	}
+	if shown.sift != nil {
+		shown.makeSift(shown.sift.GetText())
+	}
 }
 
 // leaveChoice lets go of the field and of the texts that were read to look in.
 func (shown *guideWindow) leaveChoice() {
 	if shown.find != nil {
 		shown.find.Focus(false)
+	}
+	if shown.sift != nil {
+		shown.sift.Focus(false)
 	}
 	shown.files, shown.loading = nil, nil
 }
@@ -287,7 +296,7 @@ func (shown *guideWindow) addFind(header *widget.Container) {
 	shown.count = widget.NewText(widget.TextOpts.Text("", app.kit.TextFace(), app.palette.Dim))
 	header.AddChild(shown.find)
 	if app.project.Folder != "" {
-		header.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), shown.count, app.smallMenu("Sort: "+app.sorting().name+" ▼", "How the documents are sorted, also those found", shown.sortItems)))
+		header.AddChild(app.ends(app.column(0, app.kit.InsetsSimple(0)), shown.count, app.smallMenu("Sort: "+app.sortSays()+" ▼", "How the documents are sorted, also those found", shown.sortItems)))
 	} else {
 		header.AddChild(shown.count)
 	}
@@ -380,13 +389,12 @@ func (shown *guideWindow) makeFound(query seek.Query) {
 	if len(query) > 0 {
 		shown.count.Label = fmt.Sprintf("%d of %d", len(named)+len(within), len(all))
 	}
-	compare := app.sorting().compare
 	list := func(group []found) {
 		slices.SortStableFunc(group, func(first found, second found) int {
-			if compare == nil {
-				return cmp.Or(first.rank-second.rank, second.file.when.Compare(first.file.when))
+			if app.sorted == inGroups {
+				return cmp.Or(first.rank-second.rank, app.inOrder(first.file, second.file))
 			}
-			return cmp.Or(compare(first.file, second.file), second.file.when.Compare(first.file.when), cmp.Compare(first.file.path, second.file.path))
+			return app.inOrder(first.file, second.file)
 		})
 		most := foundShown
 		if shown.all && len(query) == 0 {
@@ -428,31 +436,55 @@ func (shown *guideWindow) makeFound(query seek.Query) {
 
 // sorting is a way to sort the documents.
 type sorting struct {
-	key  string
-	name string
-	// compare is nil for the groups, and for what is found the best first.
+	key     string
+	name    string
 	compare func(first specFile, second specFile) int
+	// left says it goes by what is left: those with nothing left, or of which it can't be
+	// told, are last whichever way round.
+	left bool
 }
 
 // inGroups is the key of the groups, which the list comes with.
 const inGroups = ""
 
+func byChange(first specFile, second specFile) int { return second.when.Compare(first.when) }
+
 var sortings = []sorting{
-	{key: inGroups, name: "In groups"},
-	{key: "changed", name: "Last changed", compare: func(first specFile, second specFile) int { return second.when.Compare(first.when) }},
-	{key: "left", name: "Most left to do", compare: func(first specFile, second specFile) int { return second.boxes.Open - first.boxes.Open }},
-	{key: "nearly", name: "Nearly done", compare: func(first specFile, second specFile) int {
-		if none := first.boxes.Open == 0; none != (second.boxes.Open == 0) {
-			if none {
-				return 1 // nothing is left, or it can't be told
-			}
-			return -1
-		}
+	{key: inGroups, name: "In groups", compare: byChange},
+	{key: "changed", name: "Last changed", compare: byChange},
+	{key: "left", name: "Most left to do", left: true, compare: func(first specFile, second specFile) int { return second.boxes.Open - first.boxes.Open }},
+	{key: "nearly", name: "Nearly done", left: true, compare: func(first specFile, second specFile) int {
 		return cmp.Or(first.boxes.Open-second.boxes.Open, second.boxes.Done-first.boxes.Done)
 	}},
 	{key: "name", name: "Name", compare: func(first specFile, second specFile) int {
 		return strings.Compare(strings.ToLower(specTitle(first.path)), strings.ToLower(specTitle(second.path)))
 	}},
+}
+
+// inOrder compares two documents as the user wants them sorted.
+func (app *app) inOrder(first specFile, second specFile) int {
+	sorted := app.sorting()
+	order := sorted.compare(first, second)
+	if none, others := first.boxes.Open == 0, second.boxes.Open == 0; sorted.left && (none || others) {
+		switch {
+		case !others:
+			return 1
+		case !none:
+			return -1
+		}
+		order = 0 // the last changed first
+	}
+	if app.reversed {
+		order = -order
+	}
+	return cmp.Or(order, byChange(first, second), cmp.Compare(first.path, second.path))
+}
+
+func (app *app) sortSays() string {
+	if app.reversed {
+		return app.sorting().name + ", reversed"
+	}
+	return app.sorting().name
 }
 
 // sorting is the one chosen.
@@ -463,18 +495,25 @@ func (app *app) sorting() sorting {
 // sortItems are the ways to sort, the one chosen ticked. It is remembered.
 func (shown *guideWindow) sortItems() []menu.Item {
 	app := shown.app
-	var items []menu.Item
-	for _, each := range sortings {
+	item := func(name string, ticked bool, choose func()) menu.Item {
 		mark := "    "
-		if each.key == app.sorted {
+		if ticked {
 			mark = "✓ "
 		}
-		items = append(items, menu.Item{Name: mark + each.name, Run: func() {
-			app.sorted = each.key
+		return menu.Item{Name: mark + name, Run: func() {
+			choose()
 			app.saveSizes()
 			shown.at = "" // from the top
 			shown.build()
-		}})
+		}}
 	}
-	return items
+	var items []menu.Item
+	for _, each := range sortings {
+		items = append(items, item(each.name, each.key == app.sorted, func() {
+			if app.sorted != each.key {
+				app.sorted, app.reversed = each.key, false
+			}
+		}))
+	}
+	return append(items, menu.Separator, item("The other way round", app.reversed, func() { app.reversed = !app.reversed }))
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"github.com/wolfgarnet/pixframe/form"
+	"github.com/wolfgarnet/pixframe/keys"
 	"github.com/wolfgarnet/pixframe/menu"
 	"github.com/wolfgarnet/pixframe/textedit/editor"
 	"github.com/wolfgarnet/pixframe/widgets"
@@ -97,6 +98,8 @@ type sessionPage struct {
 	// look as the rest again.
 	news    news
 	plainAt time.Time
+	// finds looks for words in all that was said.
+	finds *textFind
 }
 
 func newSessionPage(app *app) *sessionPage {
@@ -104,12 +107,38 @@ func newSessionPage(app *app) *sessionPage {
 	page.calm = newCalm(app, page.goesBy)
 	page.beside.looked = page.looked
 	page.editor = app.editor(app.editorOptions(""))
-	app.selects(page.content, page.scroll)
+	region := app.selects(page.content, page.scroll)
+	page.finds = &textFind{app: app, region: func() *readable { return region }, again: app.refresh}
 	app.copies(page.content, page.saysNow)
 	return page
 }
 
+// pollFind opens the field by its keys, also while something is written.
+func (page *sessionPage) pollFind() {
+	app := page.app
+	if keys.ControlPressed(ebiten.KeyF) && !app.dialogOpen() && !app.popup.IsOpen() && app.window.Asking() == nil {
+		page.find()
+	}
+	page.finds.poll()
+}
+
+// find looks in all that was said, from the first of it.
+func (page *sessionPage) find() {
+	if page.spec || page.looksBack || page.app.answer(page.current) == nil {
+		return // there is nothing said on it
+	}
+	if page.historyOf != page.current || page.historyFrom > 0 {
+		page.historyOf, page.historyFrom = page.current, 0
+		page.news.forget() // what was said before is not new
+		if page.finds.isOpen() {
+			page.app.refresh()
+		}
+	}
+	page.finds.open()
+}
+
 func (page *sessionPage) reset() {
+	page.finds.drop()
 	page.current, page.onWork, page.inFolder, page.writing, page.shown = "", false, false, "", ""
 	page.spec, page.scope, page.later = false, "", nil
 	page.looksBack, page.stop = false, ""
@@ -134,6 +163,7 @@ func (page *sessionPage) poll() {
 			page.toNow()
 		}
 	}
+	page.pollFind()
 	page.pollSeek()
 	if inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft) {
 		page.released()
@@ -236,6 +266,9 @@ func (page *sessionPage) write(about string, hint string, buttons ...widget.Pref
 
 func (page *sessionPage) rebuild() {
 	app, theme := page.app, page.app.palette
+	if app.page != onSession || page.spec || page.looksBack {
+		page.finds.drop()
+	}
 	if app.page != onSession {
 		page.news.forget()
 		return
@@ -277,6 +310,7 @@ func (page *sessionPage) rebuild() {
 	page.head.AddChild(app.ends(back, app.wrapped(app.kit, brief(answer.Title, 80), theme.Dim, &slot{}),
 		app.menuButton("More ▼", "Everything else that can be done here", func() []menu.Item { return page.items(answer) })))
 
+	page.finds.add(page.head)
 	page.addAim(answer)
 	page.addPath(answer)
 	if page.looksBack {
@@ -1351,6 +1385,9 @@ func (page *sessionPage) items(answer *question.Answer) []menu.Item {
 	add := func(name string, run func()) { items = append(items, menu.Item{Name: name, Run: run}) }
 	if shown := page.deciding(answer); shown != nil {
 		items = append(page.cardItems(shown), menu.Separator)
+	}
+	if !page.looksBack {
+		items = append(items, menu.Item{Name: "Find in what was said…", Key: "Ctrl+F", Run: page.find})
 	}
 	if last := app.lastStint(answer); last.some() {
 		items = append(items, app.deedItems(last)...)

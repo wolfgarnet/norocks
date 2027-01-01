@@ -42,13 +42,14 @@ type selection struct {
 }
 
 // selects lets what is read in a scroll be selected.
-func (app *app) selects(within *widget.Container, scroll *widgets.Scroll) {
+func (app *app) selects(within *widget.Container, scroll *widgets.Scroll) *readable {
 	region := &readable{within: within, scroll: scroll}
 	within.GetWidget().MouseButtonPressedEvent.AddHandler(func(event any) {
 		if press, ok := event.(*widget.WidgetMouseButtonPressedEventArgs); ok && press.Button == ebiten.MouseButtonLeft {
 			app.selection.begin(region, within.GetWidget().Rect.Min.Add(stdimage.Pt(press.OffsetX, press.OffsetY)))
 		}
 	})
+	return region
 }
 
 // texts are those that can be selected, in the order they are read.

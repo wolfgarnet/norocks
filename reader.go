@@ -11,6 +11,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"github.com/wolfgarnet/pixframe"
+	"github.com/wolfgarnet/pixframe/keys"
 	"github.com/wolfgarnet/pixframe/widgets"
 
 	"github.com/wolfgarnet/norocks/part"
@@ -62,12 +63,23 @@ type reader struct {
 	bounds  stdimage.Rectangle
 	opening bool
 	width   slot
+	region  *readable
+	finds   *textFind
+}
+
+func newReader(app *app) *reader {
+	reader := &reader{app: app}
+	reader.finds = &textFind{app: app, region: func() *readable { return reader.region }, again: func() { reader.build() }}
+	return reader
 }
 
 func (reader *reader) register(window *pixframe.Window) {
 	window.AddOverlay(pixframe.Overlay{
 		Open: reader.isOpen, Update: reader.update,
 		Draw: func(screen *ebiten.Image) { reader.ui.Draw(screen) },
+		TextBox: func(point stdimage.Point) bool {
+			return reader.finds.isOpen() && point.In(reader.finds.field.GetWidget().Rect)
+		},
 	})
 }
 
@@ -75,12 +87,14 @@ func (reader *reader) isOpen() bool { return reader.shown != nil }
 
 func (reader *reader) open(shown read) {
 	reader.app.leaveEditors()
+	reader.finds.drop()
 	reader.shown, reader.opening = &shown, true
 	reader.build()
 }
 
 // close goes back to what this was opened from, where there is that.
 func (reader *reader) close() {
+	reader.finds.drop()
 	back := reader.shown.back
 	if reader.shown = nil; back != nil {
 		reader.open(*back)
@@ -88,7 +102,10 @@ func (reader *reader) close() {
 }
 
 // leave closes it, whatever it was opened from.
-func (reader *reader) leave() { reader.shown = nil }
+func (reader *reader) leave() {
+	reader.finds.drop()
+	reader.shown = nil
+}
 
 // addLines lists what can be read more of.
 func (reader *reader) addLines(onto *widget.Container, inside *slot) {
@@ -142,6 +159,7 @@ func (reader *reader) make() {
 	if shown.lead != "" {
 		header.AddChild(app.wrapped(app.kit, shown.lead, theme.Dim, &reader.width))
 	}
+	reader.finds.add(header)
 	body := app.column(8, app.kit.Insets(0, 12, 4, 4))
 	reader.body = body
 	inside := &slot{width: reader.width.width - int(12*factor)}
@@ -178,7 +196,7 @@ func (reader *reader) make() {
 		app.button(closes, "Escape", theme.Button, theme.Text, reader.close),
 	)
 	scroll := app.kit.Scroll(body)
-	app.selects(body, scroll)
+	reader.region = app.selects(body, scroll)
 	reader.panel.AddChild(header, scroll, app.flow(&reader.width, buttons...))
 	reader.ui = app.kit.WindowModal(reader.panel)
 }
@@ -187,12 +205,18 @@ func (reader *reader) update() {
 	opening := reader.opening
 	reader.opening = false
 	if !opening && inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		reader.close()
-		return
+		if !reader.finds.close() {
+			reader.close()
+			return
+		}
+	}
+	if keys.ControlPressed(ebiten.KeyF) && len(reader.shown.lines) == 0 {
+		reader.app.inDialog(reader.finds.open)
 	}
 	if reader.app.window.Bounds() != reader.bounds {
 		reader.build()
 	}
+	reader.finds.poll()
 	reader.ui.Update()
 	reader.app.selection.update()
 }

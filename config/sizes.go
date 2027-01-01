@@ -22,6 +22,8 @@ type Sizes struct {
 	Poster bool `json:"poster,omitempty"`
 	// Sort is how documents are sorted, "" in groups.
 	Sort string `json:"sort,omitempty"`
+	// Reversed has them the other way round.
+	Reversed bool `json:"reversed,omitempty"`
 	// Dark is the dark theme.
 	Dark bool `json:"dark,omitempty"`
 }

@@ -355,6 +355,7 @@ func (app *app) openSession(id string) {
 		app.session.onWork = app.workLast(answer)
 	}
 	if app.session.current != id {
+		app.session.finds.drop()
 		app.session.current, app.session.inFolder = id, false
 		app.session.asksFirst, app.session.sought = "", ""
 	}

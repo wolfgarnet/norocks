@@ -135,3 +135,26 @@ func (query Query) Places(text string) []int {
 	}
 	return places
 }
+
+// Phrase is where some words stand together in a text as they were typed, whatever their
+// case: from and up to a byte of it, for each.
+func Phrase(typed string, text string) [][2]int {
+	wanted := []rune(lower(strings.TrimSpace(typed)))
+	if len(wanted) == 0 {
+		return nil
+	}
+	var letters []rune
+	var begins []int
+	for at, letter := range text {
+		letters, begins = append(letters, unicode.ToLower(letter)), append(begins, at)
+	}
+	begins = append(begins, len(text))
+	var found [][2]int
+	for at := 0; at+len(wanted) <= len(letters); at++ {
+		if slices.Equal(letters[at:at+len(wanted)], wanted) {
+			found = append(found, [2]int{begins[at], begins[at+len(wanted)]})
+			at += len(wanted) - 1
+		}
+	}
+	return found
+}

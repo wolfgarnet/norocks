@@ -45,3 +45,15 @@ func TestTheWordsAreShown(t *testing.T) {
 	assert.Equal(t, []int{0, 1, 2, 5, 6, 7}, For("æbl abl").Places("ÆBLE ABLE"))
 	assert.Empty(t, For("").Places("a"))
 }
+
+func TestAPhraseIsFound(t *testing.T) {
+	text := "Æble, æBLE og able"
+	var found []string
+	for _, each := range Phrase(" æble ", text) {
+		found = append(found, text[each[0]:each[1]])
+	}
+	assert.Equal(t, []string{"Æble", "æBLE"}, found)
+	assert.Len(t, Phrase("aa", "aaaa"), 2)
+	assert.Empty(t, Phrase("og  able", text), "as it was typed")
+	assert.Empty(t, Phrase(" ", text))
+}

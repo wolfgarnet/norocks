@@ -1,6 +1,6 @@
 # Search
 
-Status: approved on 2026-12-31. Phases 1 and 2 are built.
+Status: approved on 2026-12-31. All three phases are built.
 
 ## Goal
 A project gathers much: hundreds of documents, sessions, ideas, cards and answers. One should find
@@ -71,7 +71,7 @@ it is kept.
 ## Phases
 - [x] **Phase 1: The list of specs.** A field that narrows it, by name and by text.
 - [x] **Phase 2: One search.** Ctrl+P, over all there is in the project.
-- [ ] **Phase 3: Within what is long.** Finding in a session, an explained spec and a text over the window.
+- [x] **Phase 3: Within what is long.** Finding in a session, an explained spec and a text over the window.
 
 ### Phase 1, as built
 In `choosing.go`, which the list of specs moved to, and `seek/`, which the later phases are to use too.
@@ -82,7 +82,8 @@ In `choosing.go`, which the list of specs moved to, and `seek/`, which the later
   found nearly anywhere.
 - **Also found:** the spec made here, and one that was explained and whose document is gone since.
 - **Sorted** in groups as it comes, or by what was last changed, by how much is left to do, by what is nearly done,
-  or by name. What is found is sorted the same. The choice is remembered, for every project.
+  or by name, and each of them the other way round. What has nothing left stays last when it goes by what is left. What is
+  found is sorted the same. The choice is remembered, for every project.
 - **40 of each** are shown, and then how many more there are.
 - **What is read:** up to 1000 documents and 32 MB of text, when the page opens, and let go of when it closes.
   Those beyond that are found by name, and it says how many. Nothing is read while one types.
@@ -104,6 +105,18 @@ In `searching.go`, in pixframe's command line box.
 - **All is gathered when it opens,** the documents in the background, and let go of when it closes. Reading them anew is
   fast enough that nothing is kept for the next time.
 
+### Phase 3, as built
+In `finding.go`, and for the cards in `guides.go`.
+- **Ctrl+F in a session** puts a field over what is read, also while one writes. All that was said is then shown, and long
+  messages in full. Also under More.
+- **Enter and Shift+Enter** go on and back, round at the ends, and it says "2 of 7". The place it is at is selected, so
+  Ctrl+C copies it. Escape takes the field away.
+- **As it was typed:** here the words must stand together, as one looks for a place and not for a thing. Small labels and
+  what is drawn aren't looked in.
+- **In a text over the window** it is the same.
+- **In a spec that is explained** a field over the list of cards narrows it, by their names and the spec's words; Ctrl+F goes
+  to it, and Enter opens the first. Where the window is too narrow for the list there is none.
+
 ## Open questions
 - Should the one search look in the text of code files too, or is their name enough? Proposed: their name, as
   the code's text would drown the rest, and Claude is better at finding things there.
@@ -112,3 +125,4 @@ In `searching.go`, in pixframe's command line box.
 - 2026-12-31: first draft, approved.
 - 2027-01-01: phase 1 built, and sorting added to it.
 - 2027-01-01: phase 2 built.
+- 2027-01-01: phase 3 built, and the other way round added to the sorting.
