@@ -1,0 +1,207 @@
+package main
+
+import (
+	"fmt"
+	stdimage "image"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/ebitenui/ebitenui/widget"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/wolfgarnet/norocks/component"
+	"github.com/wolfgarnet/norocks/guide"
+	"github.com/wolfgarnet/norocks/part"
+	"github.com/wolfgarnet/norocks/project"
+)
+
+const (
+	shopMade = `{"about":"A shop for tractors.","figure":{"shape":"flow","rows":[{"name":"Choose"},{"name":"Pay"}]},"components":[
+		{"name":"Choosing a tractor","short":"One looks around.","places":["web/"]},
+		{"name":"Paying","short":"The money comes in.","places":["pay.go","gone.go"]},
+		{"name":"Made up","short":"It isn't there.","places":["nowhere/"]}]}`
+	payTold = `{"text":"It takes the **money**.","figure":{"shape":"flowchart","title":"When one pays","rows":[{"name":"Is the card good?","next":[{"to":2,"when":"Yes"},{"to":3,"when":"No"}]},{"name":"It is paid"},{"name":"It says so"}]},
+		"code":[{"file":"pay.go","first_line":3,"text":"func pay() {}","note":"It begins here."},{"file":"pay.go","first_line":9,"text":"func steal() {}","note":"Not there."}]}`
+)
+
+func foundAll(app *app) func() bool {
+	return func() bool { return len(app.components.runs) == 0 && app.components.loading == nil }
+}
+
+// atComponents has the components of a small shop found.
+func atComponents(t *testing.T) (*app, *component.Map) {
+	t.Helper()
+	app, folder := atHome(t, shopMade)
+	connected := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(connected, "web"), 0o700))
+	for path, text := range map[string]string{"README.md": "# Shop", "pay.go": "package shop\n\nfunc pay() {}\n", "web/page.go": "package web\n", ".env": "KEY=secret"} {
+		require.NoError(t, os.WriteFile(filepath.Join(connected, filepath.FromSlash(path)), []byte(text), 0o600))
+	}
+	app.useFolder(connected)
+	window := app.components
+	window.open()
+	until(t, app, "the files", foundAll(app))
+	assert.Empty(t, window.runs, "nothing is asked before the user presses for it")
+	press(t, app, window.body, "Find the components")
+	until(t, app, "the components", foundAll(app))
+	made := window.theMap()
+	require.NotNil(t, made, window.failures)
+	asked := contents(t, folder, "prompt")
+	assert.Contains(t, asked, "web/page.go (12 bytes)")
+	assert.NotContains(t, asked, ".env", "what is kept from the agent isn't named to it")
+	tick(t, app, 1280, 820)
+	return app, made
+}
+
+func TestTheComponentsAreFound(t *testing.T) {
+	app, made := atComponents(t)
+	window := app.components
+	require.Len(t, made.Components, 2, "one with no files that are there is left out")
+	for _, words := range []string{"A shop for tractors.", "Choosing a tractor", "The money comes in"} {
+		assert.True(t, shows(window.body, words), words)
+	}
+	require.NotNil(t, window.list)
+	press(t, app, window.body, "In no component: 1 file")
+	assert.True(t, shows(window.body, "README.md"))
+	assert.Empty(t, window.runs, "none is told before one goes to it")
+}
+
+func TestAComponentIsTold(t *testing.T) {
+	app, made := atComponents(t)
+	window, one := app.components, made.Components[1]
+	folder := next(t, app, payTold)
+	window.goTo(2)
+	assert.True(t, shows(window.body, "The money comes in"), "in short until it is told")
+	until(t, app, "it is told", func() bool { return one.Telling() != nil })
+	tick(t, app, 1280, 820)
+	assert.Contains(t, contents(t, folder, "prompt"), `"pay.go"`)
+	assert.NotContains(t, contents(t, folder, "arguments"), "Paying")
+	for _, words := range []string{"When one pays", "It takes the", "Where to begin reading it"} {
+		assert.True(t, shows(window.body, words), words)
+	}
+	require.NotNil(t, one.Flow)
+	assert.Equal(t, part.Chart, one.Flow.Shape)
+	assert.Nil(t, one.Telling().Figure, "it is shown once")
+	require.Len(t, one.Code, 1, "only code that is there")
+	assert.Nil(t, made.Components[0].Telling(), "only what one gets to is told")
+
+	folder = next(t, app, `{"text":"Like a till."}`)
+	press(t, app, window.body, "Simpler")
+	until(t, app, "it is simpler", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "Like a till."))
+	assert.True(t, shows(window.body, "When one pays"), "the flow chart stays")
+	assert.Contains(t, contents(t, folder, "prompt"), "takes the **money**", "the same told anew")
+
+	press(t, app, window.body, "Show it in the code")
+	assert.False(t, window.isOpen())
+	assert.Equal(t, onCode, app.page)
+	assert.True(t, app.browser.stopExplaining())
+	assert.True(t, window.isOpen(), "back to the component")
+	assert.Equal(t, 2, made.At)
+	tick(t, app, 1280, 820)
+	press(t, app, window.body, "Its files · 1")
+	assert.True(t, shows(window.body, "pay.go"))
+}
+
+func TestAComponentIsAskedAboutAndShown(t *testing.T) {
+	app, made := atComponents(t)
+	window, one := app.components, made.Components[1]
+	one.Tell(guide.Plain, &guide.Telling{Text: "It takes money."})
+	window.goTo(2)
+	next(t, app, `{"text":"By card only.","code":[{"file":"pay.go","first_line":3,"text":"func pay() {}","note":"Here."}]}`)
+	window.askAbout(made, one, "How?")
+	until(t, app, "the answer", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "You asked: How?"))
+	assert.True(t, shows(window.body, "By card only."))
+	assert.Len(t, snippets(window.body), 1)
+
+	assert.Equal(t, []string{"Step by step", "Side by side, or in numbers", "As a sketch of a screen", "As an everyday example"}, named(window.wayItems(made, one)))
+	next(t, app, `{"text":"Like a market stall."}`)
+	window.show(made, one, guide.Everyday)
+	until(t, app, "the example", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "Like a market stall."))
+
+	next(t, app, `{"text":"It takes money. What do you want to talk about?"}`)
+	press(t, app, window.body, talkAboutIt)
+	assert.False(t, window.isOpen())
+	assert.Equal(t, onSession, app.page)
+	until(t, app, "the reply", answered(app))
+	asked := app.answer(app.session.current).Turns[0].Asked
+	assert.Contains(t, asked, "- pay.go")
+	assert.Contains(t, asked, "Don't plan or change anything")
+}
+
+func TestLookingAgainKeepsWhatIsTheSame(t *testing.T) {
+	app, made := atComponents(t)
+	window := app.components
+	made.Components[1].Tell(guide.Plain, &guide.Telling{Text: "It takes money."})
+	next(t, app, `{"about":"A shop.","components":[{"name":"Paying","short":"Money.","places":["pay.go"]},{"name":"Everything else","short":"The rest.","places":["web","README.md"]}]}`)
+	press(t, app, window.panel, "Look again")
+	until(t, app, "the components", foundAll(app))
+	now := window.theMap()
+	require.Len(t, now.Components, 2)
+	assert.Equal(t, "It takes money.", now.Components[0].Telling().Text)
+	require.NoError(t, app.finish())
+	loaded, err := project.Store{Folder: app.store.Folder}.Load(app.project.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "It takes money.", loaded.Components.Components[0].Telling().Text)
+	assert.Equal(t, app.project.Folder, loaded.Components.Folder)
+}
+
+func TestAFailureKeepsTheComponentsThereAre(t *testing.T) {
+	app, made := atComponents(t)
+	window := app.components
+	next(t, app, `{"about":"A shop.","components":[{"name":"Gone","short":"x","places":["gone.go"]}]}`)
+	window.find()
+	until(t, app, "it failed", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.Same(t, made, window.theMap())
+	assert.True(t, shows(window.panel, "It couldn't be looked at again"))
+
+	app.useFolder(t.TempDir())
+	window.open()
+	until(t, app, "the files", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.Nil(t, window.theMap(), "they are of another application")
+	assert.True(t, shows(window.body, "There are no files yet."))
+	app.useFolder("")
+	window.close()
+	window.open()
+	assert.False(t, window.isOpen(), "there is no code to look at")
+}
+
+func TestTheComponentsFitWhereTheyAre(t *testing.T) {
+	app, made := atComponents(t)
+	window := app.components
+	for _, each := range made.Components {
+		each.Tell(guide.Plain, &guide.Telling{Text: "It takes money, and gives back what is too much of it."})
+		each.Flow = &part.Figure{Shape: part.Flow, Rows: []part.FigureRow{{Name: "It is chosen"}, {Name: "It is paid"}, {Name: "It is sent"}}}
+	}
+	made.Components[0].Name = "A name that goes on for longer than there is room for in the list"
+	for _, width := range []int{560, 900, 1500} {
+		for at := range len(made.Components) + 1 {
+			window.goTo(at)
+			window.files = true
+			window.build()
+			for range 3 {
+				tick(t, app, width, 800)
+			}
+			where := fmt.Sprintf("%d at %d", width, at)
+			panel, scroll := window.panel.GetWidget().Rect, window.scroll.GetWidget().Rect
+			assert.True(t, panel.In(stdimage.Rect(0, 0, width, 800)), where)
+			assert.Greater(t, scroll.Dx(), 380, where)
+			for label, each := range buttons(window.panel) {
+				assert.LessOrEqual(t, each.GetWidget().Rect.Max.X, panel.Max.X, "%s: %s", where, label)
+			}
+			walk(window.body, func(each widget.PreferredSizeLocateableWidget, _ stdimage.Rectangle) {
+				assert.LessOrEqual(t, each.GetWidget().Rect.Max.X, scroll.Max.X, where)
+			})
+			assert.Equal(t, width > 900, window.list != nil, where)
+		}
+	}
+}

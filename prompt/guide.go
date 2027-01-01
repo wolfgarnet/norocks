@@ -98,7 +98,7 @@ func ReadOutline(done agent.Event, text string) (*guide.Guide, error) {
 		}
 	}
 	for index, each := range read.Cards {
-		card := &guide.Card{Title: brief(each.Title, cardTitle), Group: brief(each.Group, cardTitle), Short: brief(each.Short, cardShort), Level: guide.Plain}
+		card := &guide.Card{Title: brief(each.Title, cardTitle), Group: brief(each.Group, cardTitle), Short: brief(each.Short, cardShort), Explained: guide.Explained{Level: guide.Plain}}
 		for _, place := range each.Passages {
 			place.From, place.To = max(1, place.From), min(len(lines), place.To)
 			if place.From > place.To {
@@ -239,8 +239,6 @@ const everyday = "Tell of it as an example from everyday life, away from softwar
 func ShowCard(whole *guide.Guide, card *guide.Card, way guide.Way, application string, folder string) agent.Request {
 	said := Drawable{Title: card.Title, Body: strings.TrimSpace(card.Short + "\n\n" + card.Words()), Why: "It is part of: " + whole.Title + ". " + whole.About}
 	switch way {
-	case guide.Screen:
-		return Sketch(said, application, folder)
 	case guide.Everyday:
 		told := cardOf(whole, card)
 		told.How = everyday
@@ -249,6 +247,14 @@ func ShowCard(whole *guide.Guide, card *guide.Card, way guide.Way, application s
 		request := ShowCode(said, folder)
 		request.Prompt += "\nIt is what a spec says, and it may not be built. Show the code that does it. If there is none, give no code and say so in \"why_not\".\n"
 		return request
+	}
+	return shownAs(said, way, application, folder)
+}
+
+// shownAs asks for something as a sketch of a screen, step by step, or side by side.
+func shownAs(said Drawable, way guide.Way, application string, folder string) agent.Request {
+	if way == guide.Screen {
+		return Sketch(said, application, folder)
 	}
 	request := Draw([]Drawable{said}, "")
 	if way == guide.Steps {

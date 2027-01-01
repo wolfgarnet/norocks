@@ -166,6 +166,7 @@ func (box *searchBox) goTo(found thing, at seek.Found) {
 	if app.guides.isOpen() {
 		app.guides.close()
 	}
+	app.components.close()
 	if app.changesShown.isOpen() {
 		app.changesShown.talk = "" // not back to where it was opened from
 		app.changesShown.close()

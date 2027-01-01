@@ -69,6 +69,9 @@ browse.go    the Code page: pixframe's code browser, asking about what is
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
 guides.go    a spec, explained: the page over the window with a card for each thing in it
+components.go what the application is made of: its components over the window, each told,
+             with a flow chart, its code and its files
+errands.go   what Claude does for those two windows, and what they both show
 choosing.go  the list of specs to have explained: in groups, and searched
 searching.go the one search for all there is in the project (Ctrl+P)
 finding.go   finding words in a session, or in a text over the window (Ctrl+F)
@@ -111,6 +114,7 @@ build/       a build's record, its copy in git, what changed, and keeping
              it: commit, merge, push; no UI
 codebase/    lists and reads the application's files, writes the spec; no UI
 guide/       a spec told as cards, at four levels; no UI
+component/   what the application is made of, and which files each has; no UI
 material/    documents and other texts for the agent to go by; no UI
 prompt/      what the agent is asked, and its reply read into parts
 project/     projects on disk

@@ -367,6 +367,7 @@ func (page *codePage) rebuild() {
 		add("There are more files than are listed. Connect a folder further in to see the rest.", false)
 	case page.path == "":
 		add(counted(len(listed.Files), "file")+". Pick one at the left, then a line, a function or a type in it.", false)
+		page.header.AddChild(app.flow(&page.width, app.button(componentsName+"…", "The components the application consists of, explained", theme.Accent, theme.OnKind, app.components.open)))
 	}
 
 	var places []widget.PreferredSizeLocateableWidget

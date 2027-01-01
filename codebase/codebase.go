@@ -179,3 +179,14 @@ func Read(folder string, path string) (string, error) {
 	}
 	return strings.ReplaceAll(strings.ToValidUTF8(string(data), "?"), "\r\n", "\n"), nil
 }
+
+// Sizes are how large files are, by their place in the list; 0 for one that is gone.
+func Sizes(folder string, files []string) []int64 {
+	sizes := make([]int64, len(files))
+	for index, each := range files {
+		if info, err := os.Lstat(filepath.Join(folder, filepath.FromSlash(each))); err == nil {
+			sizes[index] = info.Size()
+		}
+	}
+	return sizes
+}

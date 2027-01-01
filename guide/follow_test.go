@@ -15,8 +15,8 @@ import (
 func shop() *Guide {
 	text := "# Shop\n- [x] **Phase 1: Write.** So.\n- [ ] **Phase 2: Send.** So.\n\n## Write\nA line.\nAnother.\n\n## Send\nBy post.\n"
 	return &Guide{Text: text, Sum: Sum(text), Cards: []*Card{
-		{Title: "Write", Status: Done, Says: "- [x] **Phase 1: Write.** So.", Passages: []Passage{{From: 5, To: 7, Text: "## Write\nA line.\nAnother."}}, Told: map[Level]*Telling{Plain: {Text: "w"}}},
-		{Title: "Send", Status: NotBegun, Says: "- [ ] **Phase 2: Send.** So.", Passages: []Passage{{From: 9, To: 10, Text: "## Send\nBy post."}}, Told: map[Level]*Telling{Plain: {Text: "s"}}},
+		{Title: "Write", Status: Done, Says: "- [x] **Phase 1: Write.** So.", Passages: []Passage{{From: 5, To: 7, Text: "## Write\nA line.\nAnother."}}, Explained: Explained{Told: map[Level]*Telling{Plain: {Text: "w"}}}},
+		{Title: "Send", Status: NotBegun, Says: "- [ ] **Phase 2: Send.** So.", Passages: []Passage{{From: 9, To: 10, Text: "## Send\nBy post."}}, Explained: Explained{Told: map[Level]*Telling{Plain: {Text: "s"}}}},
 	}}
 }
 

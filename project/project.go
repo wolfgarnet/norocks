@@ -17,6 +17,7 @@ import (
 	"github.com/wolfgarnet/pixframe/atomicfile"
 
 	"github.com/wolfgarnet/norocks/build"
+	"github.com/wolfgarnet/norocks/component"
 	"github.com/wolfgarnet/norocks/guide"
 	"github.com/wolfgarnet/norocks/material"
 	"github.com/wolfgarnet/norocks/part"
@@ -26,7 +27,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 39
+const version = 40
 
 const fileName = "project.json"
 
@@ -78,6 +79,8 @@ type Project struct {
 	Answers []*question.Answer `json:"answers,omitempty"`
 	// Guides are the specs told to the user, a card at a time.
 	Guides []*guide.Guide `json:"guides,omitempty"`
+	// Components are what the application is made of; nil while they weren't looked for.
+	Components *component.Map `json:"components,omitempty"`
 	// Looked is what the agent looked at for the spec, by its part.
 	Looked map[string]material.Looks `json:"looked,omitempty"`
 	// HideBeside keeps the list of what the agent goes by out of sight.

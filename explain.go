@@ -25,6 +25,8 @@ type explanation struct {
 	gone bool
 	// talk is the conversation it was opened in, "" for none.
 	talk string
+	// components says it was opened among the components.
+	components bool
 }
 
 func (shown *explanation) spot() part.Spot { return shown.spots[shown.at] }
@@ -36,8 +38,10 @@ func (page *codePage) explain(title string, spots []part.Spot) {
 		talk = page.app.talk.key
 		page.app.talk.close()
 	}
+	components := page.app.components.isOpen()
+	page.app.components.close()
 	page.app.lookInto(func() { page.app.show(onCode) })
-	page.explained = &explanation{title: title, spots: spots, from: from, talk: talk}
+	page.explained = &explanation{title: title, spots: spots, from: from, talk: talk, components: components}
 	page.stepTo(0)
 }
 
@@ -106,11 +110,14 @@ func (page *codePage) stopExplaining() bool {
 	if page.explained == nil {
 		return false
 	}
-	from, talk := page.explained.from, page.explained.talk
+	from, talk, components := page.explained.from, page.explained.talk, page.explained.components
 	page.forget()
 	page.app.show(from)
 	if talk != "" {
 		page.app.talk.open(talk)
+	}
+	if components {
+		page.app.components.open()
 	}
 	return true
 }

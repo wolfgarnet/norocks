@@ -37,7 +37,7 @@ func searched(t *testing.T) *app {
 	app.project.Builds = []*build.Build{{Iteration: "job", Log: []build.Entry{{Kind: build.Says, Text: "The lorry is ready"}, {Kind: build.Did, Text: "Ran a lorry"}}}}
 	app.board.AddTo("", part.Part{ID: "card", Kind: part.Decision, Title: "One file each", Body: "For every parcel", State: part.Accepted})
 	app.project.Guides = []*guide.Guide{{Path: "docs/gone/spec.md", Title: "Harbour", Cards: []*guide.Card{
-		{Title: "Ships"}, {Title: "Cranes", Told: map[guide.Level]*guide.Telling{guide.Plain: {Text: "They lift a parcel."}}},
+		{Title: "Ships"}, {Title: "Cranes", Explained: guide.Explained{Told: map[guide.Level]*guide.Telling{guide.Plain: {Text: "They lift a parcel."}}}},
 	}}}
 	app.search.open()
 	until(t, app, "the documents", func() bool { return app.search.loading == nil })

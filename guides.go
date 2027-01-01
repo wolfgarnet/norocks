@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/ebitenui/ebitenui"
-	"github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -80,9 +79,7 @@ type guideWindow struct {
 	sifted  string
 	// all shows every document of a sorted list, which is cut otherwise.
 	all bool
-	// runs is what Claude does for it, and failures why something came to nothing, by name.
-	runs     map[string]*guideRun
-	failures map[string]string
+	errands
 	// linger counts how long the user has been at the card, and asked says the last that
 	// came was the answer to a question.
 	linger int
@@ -96,20 +93,10 @@ type guideWindow struct {
 	names   slot
 }
 
-// guideRun is something Claude does for a guide.
-type guideRun struct {
-	run   *asking
-	does  string
-	take  func(last agent.Event) error
-	label *widget.Text
-	// card is the one it is for, nil for the whole, and words what the spec said on it:
-	// they may be others once it is done.
-	card  *guide.Card
-	words string
-}
-
 func newGuideWindow(app *app) *guideWindow {
-	return &guideWindow{app: app, runs: map[string]*guideRun{}, failures: map[string]string{}, folds: map[string]bool{}}
+	shown := &guideWindow{app: app, folds: map[string]bool{}}
+	shown.errands = newErrands(app, shown.rebuild)
+	return shown
 }
 
 func (shown *guideWindow) register(window *pixframe.Window) {
@@ -132,11 +119,7 @@ func (shown *guideWindow) isOpen() bool { return shown.shows }
 
 // reset closes it and stops what it was at, as for another project.
 func (shown *guideWindow) reset() {
-	for _, each := range shown.runs {
-		each.run.cancel()
-	}
-	clear(shown.runs)
-	clear(shown.failures)
+	shown.stopAll()
 	shown.shows, shown.picked, shown.files, shown.loading = false, false, nil, nil
 }
 
@@ -252,29 +235,14 @@ func (shown *guideWindow) read() {
 	shown.build()
 }
 
-// ask has Claude do something for the guide. take is given its reply.
-func (shown *guideWindow) ask(name string, does string, request agent.Request, take func(last agent.Event) error) {
-	app := shown.app
-	if app.demo || shown.runs[name] != nil || app.busy() {
-		return
-	}
-	delete(shown.failures, name)
-	run, err := app.start(request, nil)
-	if err != nil {
-		shown.failures[name] = sentence(err.Error())
-	} else {
-		shown.runs[name] = &guideRun{run: run, does: does, take: take}
-	}
-	shown.rebuild()
-}
-
 // askOn is ask, for a card.
 func (shown *guideWindow) askOn(made *guide.Guide, card *guide.Card, what string, does string, request agent.Request, take func(last agent.Event) error) {
 	name := cardRun(made, card, what)
 	before := shown.runs[name]
 	shown.ask(name, does, request, take)
 	if begun := shown.runs[name]; begun != nil && begun != before {
-		begun.card, begun.words = card, card.Words()
+		words := card.Words() // they may be others once it is done
+		begun.after = func() { card.MadeOf(words) }
 	}
 }
 
@@ -288,28 +256,7 @@ func (shown *guideWindow) poll() {
 		shown.rebuild()
 	default:
 	}
-	for name, each := range shown.runs {
-		last, ended := each.run.poll()
-		if !ended {
-			if now := app.guideProgress(each); each.label != nil && each.label.Label != now {
-				each.label.Label = now
-				app.relayout()
-			}
-			continue
-		}
-		delete(shown.runs, name)
-		err := last.Err
-		if err == nil {
-			err = each.take(last)
-			if err == nil && each.card != nil {
-				each.card.MadeOf(each.words)
-			}
-		}
-		if err != nil {
-			shown.failures[name] = app.explain(err)
-		}
-		shown.rebuild()
-	}
+	shown.pollRuns()
 	if !shown.shows || !shown.picked || app.demo {
 		return
 	}
@@ -349,10 +296,6 @@ func (shown *guideWindow) lookWhereItStopped(made *guide.Guide) {
 	}
 }
 
-func (app *app) guideProgress(each *guideRun) string {
-	return fmt.Sprintf("Claude is %s… %d s", each.does, app.seconds(each.run))
-}
-
 // The names of what is done for a card.
 func tellingOf(level guide.Level) string { return fmt.Sprintf("tell %d", level) }
 func wayOf(way guide.Way) string         { return "show " + string(way) }
@@ -368,8 +311,7 @@ func cardRun(made *guide.Guide, card *guide.Card, what string) string {
 
 // busyWith says something is under way for a card, or came to nothing.
 func (shown *guideWindow) busyWith(made *guide.Guide, card *guide.Card, what string) bool {
-	name := cardRun(made, card, what)
-	return shown.runs[name] != nil || shown.failures[name] != ""
+	return shown.isOn(cardRun(made, card, what))
 }
 
 // tell has a card told at its level.
@@ -427,18 +369,9 @@ func (shown *guideWindow) show(made *guide.Guide, card *guide.Card, way guide.Wa
 
 // wayItems are the ways a card can be shown in.
 func (shown *guideWindow) wayItems(made *guide.Guide, card *guide.Card) []menu.Item {
-	var items []menu.Item
-	for _, way := range guide.Ways {
-		if way == guide.InCode && shown.app.project.Folder == "" || shown.runs[cardRun(made, card, wayOf(way))] != nil {
-			continue
-		}
-		label := way.String()
-		if slices.ContainsFunc(card.Pictures, func(each *guide.Picture) bool { return each.Way == way }) {
-			label += ", made again"
-		}
-		items = append(items, menu.Item{Name: label, Run: func() { shown.show(made, card, way) }})
-	}
-	return items
+	return wayItems(&card.Explained, guide.Ways, func(way guide.Way) bool {
+		return way == guide.InCode && shown.app.project.Folder == "" || shown.runs[cardRun(made, card, wayOf(way))] != nil
+	}, func(way guide.Way) { shown.show(made, card, way) })
 }
 
 func (shown *guideWindow) question(made *guide.Guide, card *guide.Card) {
@@ -512,27 +445,11 @@ func (shown *guideWindow) build() { shown.app.inDialog(shown.make) }
 func (shown *guideWindow) make() {
 	app, theme, made := shown.app, shown.app.palette, shown.guide()
 	factor := app.kit.Factor()
-	for _, each := range shown.runs {
-		each.label = nil
-	}
+	shown.unlabel()
 	shown.bounds = app.window.Bounds()
-	width, height := int(talkWidth*factor), int(talkHeight*factor)
-	if !shown.bounds.Empty() {
-		width = min(int(guideWidth*factor), int(float64(shown.bounds.Dx())*modalRoom))
-		height = int(float64(shown.bounds.Dy()) * modalRoom)
-	}
+	width := 0
+	shown.panel, width = app.overPanel(shown.bounds)
 	shown.width.width = width - int(2*talkInset*factor)
-	shown.panel = widget.NewContainer(
-		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 12,
-			widget.GridLayoutOpts.Columns(1),
-			widget.GridLayoutOpts.Stretch([]bool{true}, []bool{false, true, false}),
-			widget.GridLayoutOpts.Padding(app.kit.InsetsSimple(talkInset)),
-		)),
-		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(width, height)),
-	)
-	app.kit.Background(shown.panel, func(scale float64) *image.NineSlice {
-		return widgets.RoundedImage(theme.Background, theme.Accent, int(cardRadius*scale), int(5*scale))
-	})
 	guided := shown.picked && made != nil
 	lists := guided && width >= int(guideBoth*factor)
 	room := shown.width.width
@@ -552,7 +469,7 @@ func (shown *guideWindow) make() {
 	case made == nil:
 		at = "reading " + shown.path
 		header.AddChild(app.wrapped(app.large, "Understand a spec", theme.Strong, &shown.width), app.wrapped(app.kit, specName(shown.path), theme.Dim, &shown.width))
-		shown.addRun(outlineOf(shown.path), shown.read)
+		shown.addRun(shown.body, &shown.inside, outlineOf(shown.path), shown.read)
 	default:
 		at = fmt.Sprintf("%s\n%d", made.Path, made.At)
 		shown.makeHeader(header, made)
@@ -624,27 +541,6 @@ func (shown *guideWindow) cardItems(made *guide.Guide) []menu.Item {
 		items = append(items, menu.Item{Name: label, Run: func() { shown.goTo(index + 1) }})
 	}
 	return items
-}
-
-// addRun says how something goes, or why it came to nothing, with a way to try again.
-func (shown *guideWindow) addRun(name string, again func()) {
-	app := shown.app
-	if each := shown.runs[name]; each != nil {
-		holder := app.wrapped(app.kit, app.guideProgress(each), app.palette.Agent, &shown.inside)
-		each.label, _ = holder.Children()[0].(*widget.Text)
-		shown.body.AddChild(holder, app.flow(&shown.inside, app.kit.FlatButton("Stop", "Nothing is changed", func() {
-			each.run.cancel()
-			delete(shown.runs, name)
-			shown.failures[name] = "You stopped it."
-			shown.build()
-		})))
-	}
-	if failure := shown.failures[name]; failure != "" {
-		shown.body.AddChild(app.readable(app.kit, failure, app.palette.Waits, &shown.inside), app.flow(&shown.inside, app.kit.FlatButton("Try again", "", func() {
-			delete(shown.failures, name)
-			again()
-		})))
-	}
 }
 
 // pressed has a line light up under the mouse, and do something when it is pressed.
@@ -801,28 +697,7 @@ func (shown *guideWindow) fillList(made *guide.Guide) {
 	factor, query := app.kit.Factor(), seek.For(shown.sifted)
 	names := &slot{width: int((guideList - 12 - 16 - markSize - 12) * factor)}
 	add := func(at int, title string, icon widget.PreferredSizeLocateableWidget) {
-		ink := color.Color(theme.Text)
-		if at == made.At {
-			ink = theme.Strong
-		}
-		kit := app.kit
-		if at == made.At {
-			kit = app.strong
-		}
-		line := app.column(0, app.kit.Insets(8, 8, 4, 4))
-		row := widget.NewContainer(
-			widget.ContainerOpts.Layout(app.kit.GridLayout(12, 0, widget.GridLayoutOpts.Columns(2), widget.GridLayoutOpts.Stretch([]bool{false, true}, []bool{false}))),
-			widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
-		)
-		row.AddChild(icon, app.wrapped(kit, title, ink, names))
-		line.AddChild(row)
-		app.pressed(line, func() { shown.goTo(at) })
-		if at == made.At {
-			app.kit.Background(line, func(scale float64) *image.NineSlice {
-				return widgets.EdgedImage(theme.Raised, theme.Accent, int(pieceRadius*scale), max(1, int(scale)))
-			})
-		}
-		shown.list.AddChild(line)
+		app.addListed(shown.list, title, icon, at == made.At, names, func() { shown.goTo(at) })
 	}
 	if len(query) == 0 {
 		add(0, "The whole", app.icon(markSpec, theme.Dim))
@@ -881,7 +756,7 @@ func (shown *guideWindow) addPickUp(made *guide.Guide) {
 		}
 		app.pressed(line, func() { shown.goTo(slices.Index(made.Cards, card) + 1) })
 		shown.body.AddChild(line)
-		shown.addRun(cardRun(made, card, checkingOf), func() { shown.check(made, card) })
+		shown.addRun(shown.body, &shown.inside, cardRun(made, card, checkingOf), func() { shown.check(made, card) })
 	}
 	says := "Comes next"
 	if next.Status == guide.UnderWay {
@@ -1067,49 +942,26 @@ func (shown *guideWindow) makeCard(made *guide.Guide, card *guide.Card) {
 	told, name := card.Telling(), cardRun(made, card, tellingOf(card.Level))
 	if told == nil {
 		shown.body.AddChild(app.readable(app.strong, card.Short, theme.Text, &shown.inside))
-		shown.addRun(name, func() { shown.tell(made, card) })
+		shown.addRun(shown.body, &shown.inside, name, func() { shown.tell(made, card) })
 		told = card.Known(card.Level)
 	}
 	if told != nil {
-		shown.addTelling(told)
+		app.addTelling(shown.body, told, &shown.inside)
 	}
 	shown.addActions(made, card)
-	shown.addRun(cardRun(made, card, checkingOf), func() { shown.check(made, card) })
+	shown.addRun(shown.body, &shown.inside, cardRun(made, card, checkingOf), func() { shown.check(made, card) })
 	for _, way := range guide.Ways {
-		shown.addRun(cardRun(made, card, wayOf(way)), func() { shown.show(made, card, way) })
+		shown.addRun(shown.body, &shown.inside, cardRun(made, card, wayOf(way)), func() { shown.show(made, card, way) })
 	}
-	shown.addRun(cardRun(made, card, askingOf), func() { shown.question(made, card) })
+	shown.addRun(shown.body, &shown.inside, cardRun(made, card, askingOf), func() { shown.question(made, card) })
 	shown.addCheck(card)
-	adds := []func(){func() { shown.addPictures(card) }, func() { shown.addThread(card) }}
+	adds := []func(){func() { app.addPictures(shown.body, &card.Explained, &shown.inside, shown.build) }, func() { app.addThread(shown.body, &card.Explained, &shown.inside) }}
 	if shown.asked {
 		slices.Reverse(adds) // what came last is nearest
 	}
 	for _, add := range adds {
 		add()
 	}
-}
-
-func (shown *guideWindow) addTelling(told *guide.Telling) {
-	app, theme := shown.app, shown.app.palette
-	text := told.Text
-	if told.Figure != nil {
-		text = withoutDrawings(text)
-	}
-	shown.body.AddChild(app.markdown(text, &shown.inside)...)
-	app.addFigure(shown.body, told.Figure, nil, &shown.inside)
-	if len(told.Terms) == 0 {
-		return
-	}
-	box := app.column(4, app.kit.InsetsSimple(12))
-	app.kit.Background(box, func(scale float64) *image.NineSlice {
-		return widgets.EdgedImage(theme.Raised, theme.Border, int(pieceRadius*scale), max(1, int(scale)))
-	})
-	inside := &slot{width: shown.inside.width - int(24*app.kit.Factor())}
-	box.AddChild(app.wrapped(app.small, "Words to know", theme.Dim, inside))
-	for _, each := range told.Terms {
-		box.AddChild(app.markdown("**"+plainLine(each.Name)+":** "+each.Means, inside)...)
-	}
-	shown.body.AddChild(box)
 }
 
 // addActions are what can be done with a card.
@@ -1119,14 +971,7 @@ func (shown *guideWindow) addActions(made *guide.Guide, card *guide.Card) {
 	}
 	shown.addGoOn(made, card)
 	app, theme := shown.app, shown.app.palette
-	offered := func(level guide.Level) bool { return level.Within() && (!app.demo || card.Told[level] != nil) }
-	var actions []widget.PreferredSizeLocateableWidget
-	if offered(card.Level - 1) {
-		actions = append(actions, app.button("Simpler", (card.Level-1).String(), theme.Button, theme.Text, func() { shown.level(made, card, card.Level-1) }))
-	}
-	if offered(card.Level + 1) {
-		actions = append(actions, app.button("More technical", (card.Level+1).String(), theme.Button, theme.Text, func() { shown.level(made, card, card.Level+1) }))
-	}
+	actions := app.levelButtons(&card.Explained, func(level guide.Level) { shown.level(made, card, level) })
 	if !app.demo && app.project.Folder != "" && shown.runs[cardRun(made, card, checkingOf)] == nil {
 		label := "Check it in the code"
 		if card.Check != nil {
@@ -1141,35 +986,6 @@ func (shown *guideWindow) addActions(made *guide.Guide, card *guide.Card) {
 	}
 	actions = append(actions, app.kit.FlatButton("The spec's words", card.Lines(), func() { shown.words(made, card) }))
 	shown.body.AddChild(app.wrapped(app.small, "Told now: "+strings.ToLower(card.Level.String()), theme.Dim, &shown.inside), app.flow(&shown.inside, actions...))
-}
-
-// addPictures are the ways it was shown in, the latest first.
-func (shown *guideWindow) addPictures(card *guide.Card) {
-	app, theme := shown.app, shown.app.palette
-	for _, each := range slices.Backward(card.Pictures) {
-		shown.body.AddChild(app.wrapped(app.strong, each.Way.String(), theme.Strong, &shown.inside))
-		if each.Text != "" {
-			shown.body.AddChild(app.markdown(each.Text, &shown.inside)...)
-		}
-		app.addFigure(shown.body, each.Figure, nil, &shown.inside)
-		app.addSketch(shown.body, each.Sketch, &shown.inside, nil)
-		for _, spot := range each.Code {
-			app.addSpot(shown.body, "", spot, &shown.inside)
-		}
-		shown.body.AddChild(app.flow(&shown.inside, app.kit.FlatButton("Remove it", "It can be made again", func() {
-			card.Hide(each.Way)
-			shown.build()
-		})))
-	}
-}
-
-// addThread is what was asked about it, the latest first.
-func (shown *guideWindow) addThread(card *guide.Card) {
-	app, theme := shown.app, shown.app.palette
-	for _, each := range slices.Backward(card.Thread) {
-		shown.body.AddChild(app.readable(app.strong, "You asked: "+each.Asked, theme.Strong, &shown.inside))
-		shown.addTelling(&each.Telling)
-	}
 }
 
 func (shown *guideWindow) update() {

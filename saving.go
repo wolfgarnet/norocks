@@ -135,6 +135,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.suggestFailure = ""
 	clear(app.undrawn)
 	app.guides.reset()
+	app.components.reset()
 	clear(app.excerpts)
 	clear(app.unfolded)
 	clear(app.asksStill)

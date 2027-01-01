@@ -9,7 +9,7 @@ import (
 )
 
 func TestTheNearestTellingIsKnown(t *testing.T) {
-	card := &Card{Level: Plain}
+	card := &Card{Explained: Explained{Level: Plain}}
 	assert.Nil(t, card.Known(Plain))
 	assert.Nil(t, card.Telling())
 	simple, technical := &Telling{Text: "s"}, &Telling{Text: "t"}
@@ -50,8 +50,8 @@ func TestWhereItsWordsAre(t *testing.T) {
 func TestWhatIsAsItWasIsKept(t *testing.T) {
 	words := func(text string) []Passage { return []Passage{{From: 1, To: 1, Text: text}} }
 	before := &Guide{At: 2, Cards: []*Card{
-		{Title: "Send", Passages: words("by post"), Told: map[Level]*Telling{Plain: {Text: "old"}}},
-		{Title: "Write", Passages: words("a line"), Level: Technical, Told: map[Level]*Telling{Technical: {Text: "kept"}}, Thread: []Exchange{{Asked: "Why?"}}},
+		{Title: "Send", Passages: words("by post"), Explained: Explained{Told: map[Level]*Telling{Plain: {Text: "old"}}}},
+		{Title: "Write", Passages: words("a line"), Explained: Explained{Level: Technical, Told: map[Level]*Telling{Technical: {Text: "kept"}}, Thread: []Exchange{{Asked: "Why?"}}}},
 	}}
 	now := &Guide{Cards: []*Card{{Title: "New"}, {Title: "Send", Passages: words("by mail")}, {Title: "Other"}, {Title: "Write", Passages: words("a line")}}}
 	now.Keep(before)

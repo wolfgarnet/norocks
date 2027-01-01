@@ -110,6 +110,8 @@ func (picture *Picture) Empty() bool {
 type Exchange struct {
 	Asked string `json:"asked"`
 	Telling
+	// Code is what the answer shows of it.
+	Code []part.Spot `json:"code,omitempty"`
 }
 
 // Card is one thing in the spec.
@@ -123,49 +125,11 @@ type Card struct {
 	// Says is the line of the spec that the status is from.
 	Says     string    `json:"says,omitempty"`
 	Passages []Passage `json:"passages"`
-	// Level is the one it is told at, and Told what was told, by level.
-	Level    Level              `json:"level"`
-	Told     map[Level]*Telling `json:"told,omitempty"`
-	Pictures []*Picture         `json:"pictures,omitempty"`
-	Thread   []Exchange         `json:"thread,omitempty"`
+	Explained
 	// Check is it looked for in the code; nil for not yet.
 	Check *Check `json:"check,omitempty"`
 	// Was is its words as they were when it was told, while they are others now.
 	Was string `json:"was,omitempty"`
-}
-
-// Telling is what is told at the card's level; nil for nothing yet.
-func (card *Card) Telling() *Telling { return card.Told[card.Level] }
-
-// Tell keeps what was told at a level.
-func (card *Card) Tell(level Level, told *Telling) {
-	if card.Told == nil {
-		card.Told = map[Level]*Telling{}
-	}
-	card.Told[level] = told
-}
-
-// Known is what was told that is nearest to a level, to tell the same anew; nil for nothing.
-func (card *Card) Known(level Level) *Telling {
-	for away := range Technical + 1 {
-		for _, each := range []Level{level - away, level + away} {
-			if told := card.Told[each]; told != nil {
-				return told
-			}
-		}
-	}
-	return nil
-}
-
-// Show keeps a picture, in the place of one made in the same way.
-func (card *Card) Show(picture *Picture) {
-	card.Hide(picture.Way)
-	card.Pictures = append(card.Pictures, picture)
-}
-
-// Hide removes the picture made in a way.
-func (card *Card) Hide(way Way) {
-	card.Pictures = slices.DeleteFunc(card.Pictures, func(each *Picture) bool { return each.Way == way })
 }
 
 // Words are the spec's own on it.
@@ -276,7 +240,7 @@ func (guide *Guide) Keep(before *Guide) {
 			continue
 		}
 		old := before.Cards[place]
-		each.Level, each.Told, each.Pictures, each.Thread = old.Level, old.Told, old.Pictures, old.Thread
+		each.Explained = old.Explained
 		each.Check, each.Was = old.Check, old.Was
 		if old == at {
 			guide.At = index + 1

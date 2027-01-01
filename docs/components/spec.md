@@ -1,0 +1,125 @@
+# Components
+
+Status: approved on 2027-01-01. Phase 1 is built, and is to be tried on real projects.
+
+## Goal
+One should understand how an application is made without reading its code: what it consists of, what each
+part does, and how they work together. It begins with a few large components. The user goes down into the one
+they want to know more of, and only then is it looked at closer and divided into its own parts.
+
+## Non-goals
+- No full account of the code, made at once. What nobody opens is not looked at closer.
+- No judgement of the code, and no suggestions to change it. That can be asked for in a conversation.
+- Nothing is written in the application's folder.
+
+## What there is today
+- **A spec, explained** (`guide/`, `guides.go`): a whole, a card for each thing in it, four levels from very simple
+  to technical, questions, drawings, and a list that is searched. A card's words are cut from the spec by the app.
+- **Code that is named** is found by its text (`part.Spot`), and shown on the Code page place by place.
+- **Flow charts** of 3 to 12 steps are laid out and drawn (`chart.go`), and the paths of an idea as a map (`map.go`).
+- The Code page lists files and answers questions about what is picked, but doesn't say what the application consists of.
+
+## How it works
+
+### The whole
+```
+ What it is made of                                      norocks
+
+ A desktop app in which one steers an agent that builds.
+
+   [Talking with the user] ──> [Asking Claude] ──> [Building]
+             │                                         │
+             └───────────> [Keeping projects] <────────┘
+
+ Talking with the user     What is asked, answered and decided
+ Asking Claude             Sends what is asked, and reads the reply
+ Building                  The work, in a copy of its own
+ Keeping projects          What is saved, and where
+
+ In no component: 6 files
+```
+- **Three to eight components,** the largest there are, named by what they do and not by their folder.
+- **Claude finds them** when the user presses for it: it reads in the connected folder, and only there.
+- **Files in no component** are counted by the app, and can be listed.
+
+### Going down
+```
+ The whole  ›  Building  ›  Keeping it
+
+ Commits the work, merges it and pushes it, each when pressed for.
+ [flow chart: accepted → commit → merge → push]
+
+ Simpler   More technical   Show it ▼   Ask…   Its code
+ Look inside                   Start a conversation about this
+```
+- **Look inside** divides the component on show into its parts, by looking at its files only. Each part is a component like any
+  other, and can be looked inside in turn.
+- **Only what is chosen** is divided, and one step at a time. What was found is kept, so going back and forth costs nothing.
+- **It ends by itself:** Claude says when something has no parts worth telling apart, and why. Then its code is what is left to
+  show. A component of one short file is never divided.
+- **The way down** stands on top, and each place on it can be pressed.
+- **More detail the further down:** the whole is told without a technical word. Each component can still be told at
+  any of the four levels.
+
+### Flow charts
+Each component begins with a picture, before the words. There are two kinds:
+- **What it consists of:** its parts, and which use which. Pressing a part goes to it. Drawn once it was looked inside.
+- **What happens in it:** a flow chart from what sets it off to what comes of it, as when one presses Save. There from the start.
+
+### What the user decides
+- **Rename, join, split off or remove** a component, and move a file to another. It can be undone.
+- **What the user changed stays** when Claude looks again. What it would rather have is suggested, and the user's to take.
+
+### When the code changes
+- A component knows its files as they were. When one of them changes it says "Changed since this was explained", and can be
+  looked at again by itself. New files are shown as in no component until they are placed.
+- Nothing is looked at again without being asked for.
+
+## Design notes
+- **A tree of its own,** in a package without UI as `guide/` is: a component has a name, a line, its files, its parts, what it uses, and what was
+  told. What can be told of a card (levels, pictures, questions) is shared with `guide` and not copied.
+- **Files are the ground.** A part has files of the component it is in, or named places in them where files are too
+  large. The app checks that they exist and that the parts stay within; what doesn't is left out.
+- **A use between two components** names a line of code, which the app finds. One that isn't found isn't drawn. That shows
+  that the line is there, not that it was read right.
+- **Claude gets the list of files** with their sizes, and reads what it needs, through `--restricted` as all else. Files in
+  `agent.Unread` are neither read nor listed.
+- **Shown as the explained specs are,** in a window over the window, if that can be shared without the one getting in the way
+  of the other.
+
+## Phases
+- [x] **Phase 1: The whole.** Finding the large components, the overview, and a card for each: told at four levels, with a
+  flow chart of what happens in it, asked about, and its code shown.
+- [ ] **Tried** on norocks and on one other project, before phase 2.
+- [ ] **Phase 2: Going down.** Look inside, as far as there are parts, with the way down on top.
+- [ ] **Phase 3: The map.** What uses what, backed by code, drawn at each step down and pressed to go there.
+- [ ] **Phase 4: Yours to change.** Rename, join, split off, remove and move, kept when Claude looks again.
+- [ ] **Phase 5: As the code changes.** What changed since, looked at again by itself, and files that are new.
+- [ ] **Phase 6: Used elsewhere.** In the one search, as the subject of a session, and which components a build touched.
+
+### Phase 1, as built
+In `components.go`, `component/` and `prompt/components.go`. What it shares with the explained specs is in `errands.go` and
+`guide/explained.go`.
+- **Opened** from the Code page and under More on Start. Nothing is asked before "Find the components" is pressed.
+- **A file has one home:** the component that names it, or else the one that names the nearest folder it is in. So a new file in such
+  a folder belongs there by itself. One named for two stays with the first, and a component with no files that are there is left out.
+- **Many files:** up to 2,500 are named to Claude with their sizes. Of more, it gets the folders and how much is in each.
+- **Told once one stays at it,** as the cards of a spec are. The flow chart and the code to begin at come along the first time, and
+  stay the same at each level. Code that isn't there word for word is left out.
+- **Show it** has no "In the code", as its code is there already. From the code one goes back to the component.
+- **Start a conversation about this** begins a session with the component's files named. Nothing is planned or changed unless asked for.
+- **Look again** finds them anew. What was told is kept for those that come back with the same name and the same places.
+- **Of another folder:** when the project is connected to other code, what was found before isn't shown.
+- **Not in the demo,** which has no code.
+- The project's file is version 40.
+
+## Settled
+As proposed, on 2027-01-01: it is opened from the Code page and under More; a file has one home; and a flow chart is made when its
+component is opened.
+
+## Open questions
+- **Is the division good enough on large projects?** Not known. Phase 1 is to show it.
+
+## Revision history
+- 2027-01-01: first draft, approved.
+- 2027-01-01: phase 1 built.

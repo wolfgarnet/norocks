@@ -41,7 +41,7 @@ func TestCardsHaveTheirWordsFromTheSpecItself(t *testing.T) {
 }
 
 func TestACardIsAskedForAtItsLevel(t *testing.T) {
-	card := &guide.Card{Title: "Sending", Short: "It goes.", Level: guide.Plain, Passages: []guide.Passage{{Text: "By post."}}}
+	card := &guide.Card{Title: "Sending", Short: "It goes.", Explained: guide.Explained{Level: guide.Plain}, Passages: []guide.Passage{{Text: "By post."}}}
 	whole := &guide.Guide{Title: "Shop", About: "A shop.", Cards: []*guide.Card{{Title: "Writing", Short: "You write."}, card}}
 	seen := map[string]bool{}
 	for level := guide.Simplest; level.Within(); level++ {

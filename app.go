@@ -117,11 +117,13 @@ type app struct {
 	changesShown *changesWindow
 	// guides takes the user through a spec.
 	guides *guideWindow
-	search *searchBox
-	ready  *readyPage
-	works  *buildPage
-	setup  *settingsPage
-	rails  *railsPage
+	// components shows what the application consists of.
+	components *componentsWindow
+	search     *searchBox
+	ready      *readyPage
+	works      *buildPage
+	setup      *settingsPage
+	rails      *railsPage
 	// suggesting is the agent looking for guard rails to suggest, nil for not,
 	// and suggestFailure why it last came to nothing.
 	suggesting     *asking
@@ -313,6 +315,7 @@ func newApp(given options) (*app, error) {
 	result.keeping = newKeepPage(result)
 	result.box, result.reader = &askBox{app: result}, newReader(result)
 	result.changesShown, result.guides = newChangesWindow(result), newGuideWindow(result)
+	result.components = newComponentsWindow(result)
 	result.talks, result.talk = map[string]*asking{}, newTalkWindow(result)
 	result.picker = files.New(result.dialogs.kit)
 	result.specify = newSpecifyPage(result)
@@ -321,6 +324,7 @@ func newApp(given options) (*app, error) {
 	result.menus.Register(result.window)
 	result.help.Register(result.window)
 	result.guides.register(result.window) // what is asked and read from it goes over it
+	result.components.register(result.window)
 	result.forms.Register(result.window)
 	result.talk.register(result.window)
 	result.box.register(result.window)
@@ -482,6 +486,7 @@ func (app *app) refresh() {
 	app.rails.rebuild()
 	app.talk.rebuild()
 	app.guides.rebuild()
+	app.components.rebuild()
 	app.setMenus()
 	app.window.SetTitle(app.project.Name() + " — No Rocks")
 	within := app.board.In(app.scope())
