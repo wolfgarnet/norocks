@@ -60,6 +60,7 @@ var keySections = []help.Section{
 		{Key: "Ctrl+F", Does: "find in a session, or in what is read over the window"},
 		{Key: "Ctrl+Enter", Does: "send the description, or the round"},
 		{Key: "Ctrl+P", Does: "search in all of the project, and what can be done"},
+		{Key: "Shift, Shift", Does: "the same, while nothing is being written"},
 		{Key: "Ctrl+H", Does: "home: ask something, or go on with something"},
 		{Key: "Ctrl+1 to 9", Does: "Describe, Specify, the answers to your questions, the code, Ready, the iterations, the build, its review, keeping it"},
 		{Key: "Ctrl+R", Does: "recap: what is agreed, and what is still needed"},

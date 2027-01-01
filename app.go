@@ -337,6 +337,7 @@ func newApp(given options) (*app, error) {
 	result.window.AddKeyTaker(func() bool { return result.focused() != nil })
 	result.window.AddEscape(result.escape)
 	result.window.AddOpener(result.keys)
+	result.window.AddOpener(result.search.watchShift)
 	result.window.AddPoll(result.poll)
 	result.steps.Register(result.window)
 	result.browser.register(result.window)

@@ -43,6 +43,7 @@ const (
 type searchBox struct {
 	app  *app
 	line *finder.Line
+	taps shiftTaps
 	// things are what can be found, by kind, gathered when it opens.
 	things map[string][]thing
 	// loading gives the documents and the files once they are read.

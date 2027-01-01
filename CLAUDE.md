@@ -80,6 +80,7 @@ touching.go  the components elsewhere: in the search, with the sessions about th
 errands.go   what Claude does for those two windows, and what they both show
 choosing.go  the list of specs to have explained: in groups, and searched
 searching.go the one search for all there is in the project (Ctrl+P)
+tapping.go   Shift pressed twice, which opens it too
 finding.go   finding words in a session, or in a text over the window (Ctrl+F)
 steps.go     a step of a spec as a piece of work, and its box ticked off
 snippet.go   code beside what is said: from its file, suggested, or an example; asked for

@@ -48,7 +48,7 @@ it is kept.
  Files       pdf/invoice.go
  Do          Write a spec…
 ```
-- **From anywhere** with Ctrl+P, and under More on Start as "Search…".
+- **From anywhere** with Ctrl+P, or Shift twice while nothing is being written, and under More on Start as "Search…".
 - **What is searched:** sessions and ideas, with what was said in them; the cards of the spec and of plans;
   specs that were explained, by their cards; documents, by name and text; code files, by name; and what can
   be done in the app.
@@ -126,3 +126,4 @@ In `finding.go`, and for the cards in `guides.go`.
 - 2027-01-01: phase 1 built, and sorting added to it.
 - 2027-01-01: phase 2 built.
 - 2027-01-01: phase 3 built, and the other way round added to the sorting.
+- 2027-01-01: Shift twice opens the one search too, as in pixframe's other apps.
