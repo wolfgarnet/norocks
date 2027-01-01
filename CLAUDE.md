@@ -4,7 +4,7 @@ A desktop app on top of Claude Code in which a product manager steers an AI
 agent through building an application: by asking in their own words, or through
 a spec and its iterations. The agent proposes,
 the product manager decides. Built on pixframe (`../pixframe`). See
-`docs/norocks/spec.md`.
+`docs/norocks/spec.md`, and `docs/` for the specs of later features.
 
 ## Commands
 
@@ -69,6 +69,7 @@ browse.go    the Code page: pixframe's code browser, asking about what is
 explain.go   code shown there to say what a part means, place by place
 changed.go   what a build changed, over the window: its files and their lines
 guides.go    a spec, explained: the page over the window with a card for each thing in it
+choosing.go  the list of specs to have explained: in groups, and searched
 steps.go     a step of a spec as a piece of work, and its box ticked off
 snippet.go   code beside what is said: from its file, suggested, or an example; asked for
 findings.go  what the review says of places in it, as notes under its lines
@@ -100,6 +101,7 @@ icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
 rail/        a project's guard rails, and those suggested; no UI
 reads/       tells a command that only reads from any other; no UI
+seek/        finds texts by the words in them; no UI
 question/    question templates and their answers; no UI
 agent/       runs the agent's command line: one request, events back;
              agenttest/, a stand-in for tests
@@ -224,7 +226,9 @@ docs/        living specs
 
 ## Living specs
 
-- Large work gets a spec in `docs/<topic>/spec.md`. Confirm each phase
+- Every new feature gets a spec of its own in `docs/<topic>/spec.md`, with its own
+  phases, open questions and revision history. `docs/norocks/spec.md` keeps the app as a
+  whole and its phases up to 43: nothing new is added there. Confirm each phase
   before starting it. After a phase: update the spec, report, and wait for
   the user to confirm. Then commit. One phase is one commit.
 - Reports use short labelled bullets: what changed, what differed from the

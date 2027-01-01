@@ -20,6 +20,8 @@ type Sizes struct {
 	// Drawn has plans shown as a picture, and Poster is which of the two.
 	Drawn  bool `json:"drawn,omitempty"`
 	Poster bool `json:"poster,omitempty"`
+	// Sort is how documents are sorted, "" in groups.
+	Sort string `json:"sort,omitempty"`
 }
 
 // LoadSizes reads them; 1 for each when there are none, or none that can be

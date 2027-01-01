@@ -207,8 +207,10 @@ type app struct {
 	// of a path. naming has a plan put in short for that, and namingFailure is
 	// why it wasn't.
 	drawnPlans, posters bool
-	naming              *asking
-	namingFailure       string
+	// sorted is how documents are sorted, by the key of a sorting.
+	sorted        string
+	naming        *asking
+	namingFailure string
 	// draws are the charts being made, by what they are of, and undrawn why
 	// there is none.
 	draws   map[string]*drawing
@@ -530,6 +532,7 @@ func (app *app) switchTheme() {
 	app.describe.rebuild()
 	app.specify.document.Restyle()
 	app.browser.restyle()
+	app.guides.restyle()
 	app.changesShown.browser.Files.Restyle()
 	app.editing.collect()
 	app.editing.rebuild()
@@ -715,6 +718,9 @@ func (app *app) focused() *editor.Editor {
 	}
 	if app.box.editor != nil && app.box.editor.IsFocused() {
 		return app.box.editor
+	}
+	if app.guides.find != nil && app.guides.find.IsFocused() {
+		return app.guides.find
 	}
 	if app.browser.find.IsFocused() {
 		return app.browser.find

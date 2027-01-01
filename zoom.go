@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -113,7 +114,7 @@ func (app *app) saveSizes() {
 	if app.sizesPath == "" {
 		return
 	}
-	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor, Still: app.still, Drawn: app.drawnPlans, Poster: app.posters}).Save(app.sizesPath); err != nil {
+	if err := (config.Sizes{Pages: app.pages.factor, Dialogs: app.dialogs.factor, Still: app.still, Drawn: app.drawnPlans, Poster: app.posters, Sort: app.sorted}).Save(app.sizesPath); err != nil {
 		app.window.Notices.SetProblem(sentence(err.Error()))
 	}
 }
@@ -157,6 +158,9 @@ func (app *app) loadSizes(path string) {
 	app.pages.resize(fit(sizes.Pages))
 	app.dialogs.resize(fit(sizes.Dialogs))
 	app.still, app.drawnPlans, app.posters = sizes.Still, sizes.Drawn, sizes.Poster
+	if slices.ContainsFunc(sortings, func(each sorting) bool { return each.key == sizes.Sort }) {
+		app.sorted = sizes.Sort
+	}
 }
 
 // sizeItems are the ways to resize from a menu.
