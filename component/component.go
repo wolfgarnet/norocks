@@ -36,6 +36,8 @@ type Component struct {
 	Parts []*Component `json:"parts,omitempty"`
 	At    int          `json:"at,omitempty"`
 	Whole string       `json:"whole,omitempty"`
+	// Joins are how its parts are joined; nil while that wasn't looked at.
+	Joins *Joins `json:"joins,omitempty"`
 }
 
 // Map is the whole of them.
@@ -46,6 +48,8 @@ type Map struct {
 	About      string       `json:"about"`
 	Figure     *part.Figure `json:"figure,omitempty"`
 	Components []*Component `json:"components"`
+	// Joins are how those are joined; nil while that wasn't looked at.
+	Joins *Joins `json:"joins,omitempty"`
 	// At is the one the user is at: 1 is the first, and 0 the whole.
 	At   int       `json:"at,omitempty"`
 	When time.Time `json:"when"`
@@ -222,6 +226,9 @@ func (made *Map) Keep(before *Map) {
 		return
 	}
 	made.At = Kept(made.Components, before.Components, before.At)
+	if Same(made.Components, before.Components) {
+		made.Joins = before.Joins
+	}
 }
 
 // Kept puts those of before that have the same name and places in the place of the new, so

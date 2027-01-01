@@ -140,3 +140,34 @@ func TestAFlowChartIsClear(t *testing.T) {
 		}
 	}
 }
+
+func TestAChartMayBeginInSeveralPlaces(t *testing.T) {
+	app := newTestApp(t)
+	to := func(places ...int) []part.FigureNext {
+		var made []part.FigureNext
+		for _, each := range places {
+			made = append(made, part.FigureNext{To: each})
+		}
+		return made
+	}
+	rows := []part.FigureRow{{Name: "One", Next: to(3)}, {Name: "Two", Next: to(1, 3)}, {Name: "Three", Next: to(4)}, {Name: "Four", Next: to(3)}, {Name: "Five", Next: to(6)}, {Name: "Six", Next: to(5)}}
+	_, ranks := ranked(rows)
+	assert.Equal(t, []int{1, 0, 2, 3, 0, 1}, ranks)
+	for _, width := range []int{300, 700, 1200} {
+		made := app.chartFigure(&part.Figure{Shape: part.Chart, Rows: rows}, &slot{width: width})
+		made.layout.arrange(width)
+		if made.layout.listed {
+			assert.Equal(t, 300, width)
+			continue
+		}
+		placed := 0
+		for _, row := range made.layout.rows {
+			for _, each := range row {
+				if each.node >= 0 {
+					placed++
+				}
+			}
+		}
+		assert.Equal(t, len(rows), placed, "%d", width)
+	}
+}

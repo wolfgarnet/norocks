@@ -52,6 +52,7 @@ func atComponents(t *testing.T) (*app, *component.Map) {
 	asked := contents(t, folder, "prompt")
 	assert.Contains(t, asked, "web/page.go (12 bytes)")
 	assert.NotContains(t, asked, ".env", "what is kept from the agent isn't named to it")
+	made.Joins = &component.Joins{} // so that it isn't looked for by itself
 	tick(t, app, 1280, 820)
 	return app, made
 }
@@ -146,6 +147,7 @@ func TestLookingAgainKeepsWhatIsTheSame(t *testing.T) {
 	until(t, app, "the components", foundAll(app))
 	now := window.theMap()
 	require.Len(t, now.Components, 2)
+	assert.Nil(t, now.Joins, "they are others now")
 	assert.Equal(t, "It takes money.", now.Components[0].Telling().Text)
 	require.NoError(t, app.finish())
 	loaded, err := project.Store{Folder: app.store.Folder}.Load(app.project.ID)
@@ -185,6 +187,7 @@ func TestTheComponentsFitWhereTheyAre(t *testing.T) {
 	}
 	made.Components[1].Parts = []*component.Component{{Name: "A part with a name that is long too, as they can be", Places: []string{"pay.go"}, Explained: made.Components[1].Explained}}
 	made.Components[0].Name = "A name that goes on for longer than there is room for in the list"
+	made.Joins = &component.Joins{Unshown: 2, Uses: []component.Use{{From: made.Components[0].Name, To: "Paying", Says: "pays for it there"}, {From: "Paying", To: made.Components[0].Name, Says: "goes back"}}}
 	for _, width := range []int{560, 900, 1500} {
 		for at, one := range []*component.Component{nil, made.Components[0], made.Components[1], made.Components[1].Parts[0]} {
 			window.goOn(made, one)
@@ -227,6 +230,7 @@ func TestOneLooksInsideAComponent(t *testing.T) {
 	until(t, app, "its parts", foundAll(app))
 	tick(t, app, 1280, 820)
 	require.Len(t, one.Parts, 2, window.failures)
+	one.Joins = &component.Joins{}
 	assert.Contains(t, contents(t, folder, "prompt"), "It takes money.")
 	assert.True(t, shows(window.body, "Inside it"))
 	assert.True(t, shows(window.list, "Giving it back"))
@@ -276,4 +280,62 @@ func TestThereIsAnEndToLookingInside(t *testing.T) {
 	tick(t, app, 1280, 820)
 	assert.True(t, shows(window.body, "There are no parts in it worth telling apart. It only takes money."))
 	assert.Nil(t, buttons(window.body)["Look inside"])
+}
+
+func TestWhatUsesWhatIsDrawn(t *testing.T) {
+	app, made := atComponents(t)
+	window := app.components
+	made.Joins = nil
+	require.NoError(t, os.WriteFile(filepath.Join(app.project.Folder, "web", "page.go"), []byte("package web\n\nfunc press() { pay() }\n"), 0o600))
+	folder := next(t, app, `{"uses":[
+		{"from":"Choosing a tractor","to":"Paying","says":"pays for it there","code":[{"file":"web/page.go","first_line":3,"text":"func press() { pay() }","note":"Here."}]},
+		{"from":"Paying","to":"Choosing a tractor","says":"goes back","code":[{"file":"pay.go","first_line":3,"text":"func back() {}","note":"Not there."}]}]}`)
+	window.goTo(0)
+	until(t, app, "what uses what", func() bool { return made.Joins != nil })
+	tick(t, app, 1280, 820)
+	tick(t, app, 1280, 820)
+	assert.Contains(t, contents(t, folder, "prompt"), `"web/page.go"`)
+	require.Len(t, made.Joins.Uses, 1)
+	assert.True(t, shows(window.body, "What uses what"))
+	assert.True(t, shows(window.body, "1 more use named by Claude, but not drawn"))
+	var drawn *chart
+	for _, each := range window.body.Children() {
+		if found, ok := each.(*chart); ok {
+			drawn = found
+		}
+	}
+	require.NotNil(t, drawn)
+	corner := drawn.GetWidget().Rect.Min
+	for index, each := range drawn.layout.steps {
+		assert.Equal(t, index, drawn.stepAt(corner.Add(stdimage.Pt(int(each.middle), each.top+each.high/2))))
+	}
+	assert.Equal(t, -1, drawn.stepAt(corner.Sub(stdimage.Pt(5, 5))))
+
+	for _, each := range made.Components {
+		each.Tell(guide.Plain, &guide.Telling{Text: "It is told."})
+	}
+	window.goTo(2)
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "Used by"))
+	press(t, app, window.body, "Choosing a tractor")
+	assert.Same(t, made.Components[0], made.Component())
+	assert.True(t, shows(window.body, "Uses"))
+	window.goTo(0)
+	press(t, app, window.body, "Show it in the code · 1 place")
+	assert.Equal(t, onCode, app.page)
+	assert.Equal(t, "Choosing a tractor uses Paying: pays for it there", app.browser.explained.spot().Note)
+	assert.True(t, app.browser.stopExplaining())
+	assert.True(t, window.isOpen())
+}
+
+func TestWhatUsesWhatIsOfThePartsThereAre(t *testing.T) {
+	app, made := atComponents(t)
+	window, one := app.components, made.Components[1]
+	one.Parts = []*component.Component{{Name: "A", Places: []string{"pay.go"}}, {Name: "B", Places: []string{"pay.go#pay"}}}
+	next(t, app, `{"uses":[]}`)
+	window.join(made, one)
+	one.Parts = one.Parts[:1]
+	until(t, app, "the reply", foundAll(app))
+	assert.Nil(t, one.Joins)
+	assert.False(t, window.joinsDue(made, one), "one alone uses none")
 }

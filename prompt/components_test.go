@@ -11,6 +11,7 @@ import (
 	"github.com/wolfgarnet/norocks/agent"
 	"github.com/wolfgarnet/norocks/component"
 	"github.com/wolfgarnet/norocks/guide"
+	"github.com/wolfgarnet/norocks/part"
 )
 
 func TestManyFilesAreToldByTheirFolders(t *testing.T) {
@@ -94,4 +95,25 @@ func TestAComponentIsLookedInside(t *testing.T) {
 	assert.Equal(t, "It only takes money.", why)
 	_, _, err = read(`{"parts":[{"name":"A","places":["x"]},{"name":"B","places":["pay.go"]}]}`)
 	require.ErrorIs(t, err, ErrUndivided)
+}
+
+func TestOnlyUsesShownByCodeAreRead(t *testing.T) {
+	pay, keep := &component.Component{Name: "Paying", Short: "Money.", Places: []string{"pay.go"}}, &component.Component{Name: "Keeping", Places: []string{"disk.go"}}
+	whole := &component.Map{Folder: "/code", Components: []*component.Component{pay, keep}}
+	files := func(one *component.Component) []component.File { return []component.File{{Path: one.Places[0]}} }
+	assert.True(t, json.Valid([]byte(joinsSchema)))
+	request := Joins(whole, nil, files)
+	assert.Contains(t, request.Prompt, `"disk.go"`)
+	assert.Equal(t, "/code", request.Folder)
+	use := func(from string, to string, file string, text string) string {
+		return fmt.Sprintf(`{"from":%q,"to":%q,"says":"keeps it there","code":[{"file":%q,"first_line":1,"text":%q,"note":"Here."}]}`, from, to, file, text)
+	}
+	reply := `{"uses":[` + use("paying", "Keeping", "pay.go", "save()") + "," + use("Paying", "Keeping", "pay.go", "save()") + "," +
+		use("Keeping", "Paying", "pay.go", "save()") + "," + use("Keeping", "Paying", "disk.go", "gone()") + "," + use("Paying", "Paying", "pay.go", "save()") + "," + use("Paying", "Nothing", "pay.go", "save()") + `]}`
+	made, err := ReadJoins(agent.Event{Reply: json.RawMessage(reply)}, whole.Components, files, func(spot part.Spot) bool { return spot.Text == "save()" })
+	require.NoError(t, err)
+	require.Len(t, made.Uses, 1)
+	assert.Equal(t, "Paying", made.Uses[0].From)
+	assert.Equal(t, "keeps it there", made.Uses[0].Says)
+	assert.Equal(t, 2, made.Unshown, "one in another's file, and one that isn't there")
 }

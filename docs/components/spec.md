@@ -1,6 +1,6 @@
 # Components
 
-Status: approved on 2027-01-01. Phases 1 and 2 are built, and are to be tried on real projects.
+Status: approved on 2027-01-01. Phases 1 to 3 are built, and are to be tried on real projects.
 
 ## Goal
 One should understand how an application is made without reading its code: what it consists of, what each
@@ -92,7 +92,7 @@ Each component begins with a picture, before the words. There are two kinds:
   flow chart of what happens in it, asked about, and its code shown.
 - [ ] **Tried** on norocks and on one other project.
 - [x] **Phase 2: Going down.** Look inside, as far as there are parts, with the way down on top.
-- [ ] **Phase 3: The map.** What uses what, backed by code, drawn at each step down and pressed to go there.
+- [x] **Phase 3: The map.** What uses what, backed by code, drawn at each step down and pressed to go there.
 - [ ] **Phase 4: Yours to change.** Rename, join, split off, remove and move, kept when Claude looks again.
 - [ ] **Phase 5: As the code changes.** What changed since, looked at again by itself, and files that are new.
 - [ ] **Phase 6: Used elsewhere.** In the one search, as the subject of a session, and which components a build touched.
@@ -128,6 +128,18 @@ In `components.go`, `component/` and `prompt/components.go`. What it shares with
 - **Look inside again** finds the parts anew and keeps those that come back the same, as Look again does for the whole with all that is inside.
 - The project's file is version 41.
 
+### Phase 3, as built
+In `joins.go` and `component/uses.go`.
+- **Looked at by itself** once one stays at the whole, or at a component that was looked inside, and kept until its parts are others.
+- **An arrow** leads from the one that uses to the one that is used. Only those that matter for understanding are asked for, 12 at most.
+  Pressing a component goes to it.
+- **Backed by code:** each has a line in a file of the one that uses, which the app finds. One without isn't drawn, and it says how many
+  there were. "Show it in the code" goes through the lines behind the arrows, with what each is for.
+- **On a component** it says what it uses and what uses it, of those beside it.
+- **Joined with none** are named under the map, and not drawn.
+- **Where there is no room** for the map it is a list that says where each leads, as with the other charts.
+- The project's file is version 42.
+
 ## Settled
 As proposed, on 2027-01-01: it is opened from the Code page and under More; a file has one home; and a flow chart is made when its
 component is opened.
@@ -139,3 +151,4 @@ component is opened.
 - 2027-01-01: first draft, approved.
 - 2027-01-01: phase 1 built.
 - 2027-01-01: phase 2 built, before the trial.
+- 2027-01-01: phase 3 built, before the trial.

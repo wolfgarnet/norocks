@@ -71,6 +71,7 @@ changed.go   what a build changed, over the window: its files and their lines
 guides.go    a spec, explained: the page over the window with a card for each thing in it
 components.go what the application is made of: its components over the window, each told,
              with a flow chart, its code and its files
+joins.go     which of them uses which, drawn, and the code that shows it
 errands.go   what Claude does for those two windows, and what they both show
 choosing.go  the list of specs to have explained: in groups, and searched
 searching.go the one search for all there is in the project (Ctrl+P)

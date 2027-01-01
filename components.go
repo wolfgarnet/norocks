@@ -153,6 +153,7 @@ func (shown *componentsWindow) find() {
 		}
 		made.Folder, made.When = folder, app.now()
 		made.Keep(app.project.Components)
+		delete(shown.failures, joinsRun(nil))
 		app.project.Components, shown.linger = made, 0
 		if !shown.shows {
 			app.window.Notices.Notify("What the application consists of is found: More, " + componentsName)
@@ -181,11 +182,17 @@ func (shown *componentsWindow) poll() {
 		return
 	}
 	one := made.Component()
-	if one == nil || one.Telling() != nil || shown.isOn(componentRun(one, tellingOf(one.Level))) {
+	tells := one != nil && one.Telling() == nil && !shown.isOn(componentRun(one, tellingOf(one.Level)))
+	if !tells && !shown.joinsDue(made, one) {
 		return
 	}
-	if shown.linger++; shown.linger >= lingerTicks && shown.app.running() < asideLimit {
+	if shown.linger++; shown.linger < lingerTicks || shown.app.running() >= asideLimit {
+		return
+	}
+	if tells {
 		shown.tell(made, one)
+	} else {
+		shown.join(made, one)
 	}
 }
 
@@ -206,6 +213,10 @@ func (shown *componentsWindow) lookInside(made *component.Map, one *component.Co
 			return err
 		}
 		one.At = component.Kept(parts, one.Parts, one.At)
+		if !component.Same(parts, one.Parts) {
+			one.Joins = nil
+			delete(shown.failures, joinsRun(one))
+		}
 		one.Parts, one.Whole = parts, why
 		return nil
 	})
@@ -487,6 +498,7 @@ func (shown *componentsWindow) makeWhole(made *component.Map) {
 	app := shown.app
 	app.addFigure(shown.body, made.Figure, nil, &shown.inside)
 	shown.body.AddChild(app.markdown(made.About, &shown.inside)...)
+	shown.addJoins(made, nil)
 	of, left := made.Divide(shown.known())
 	shown.addLines(made, made.Components, func(one *component.Component) int { return len(of[one]) })
 	if len(left) > 0 {
@@ -535,6 +547,7 @@ func (shown *componentsWindow) addInside(made *component.Map, one *component.Com
 	switch {
 	case len(one.Parts) > 0:
 		shown.body.AddChild(app.wrapped(app.large, "Inside it", theme.Strong, &shown.inside))
+		shown.addJoins(made, one)
 		shown.addLines(made, one.Parts, func(part *component.Component) int { return len(shown.filesOf(made, part)) })
 		if left := made.Left(one, shown.known()); len(left) > 0 {
 			shown.body.AddChild(app.wrapped(app.small, counted(len(left), "file")+" of it in none of these: "+brief(pathsOf(left), 200), theme.Dim, &shown.inside))
@@ -595,6 +608,7 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 	if told != nil {
 		app.addTelling(shown.body, told, &shown.inside)
 	}
+	shown.addUses(made, one)
 	shown.addActions(made, one)
 	shown.addInside(made, one)
 	for _, way := range prompt.ComponentWays {

@@ -71,6 +71,9 @@ type chartLayout struct {
 	lines  [][]spot
 	tips   []spot
 	listed bool
+	// plain says none of them is an end: it is what things are joined with, and not what
+	// happens.
+	plain bool
 }
 
 // chart is a flow chart: its lines are under what it holds.
@@ -149,8 +152,30 @@ func (layout *chartLayout) join(rows []part.FigureRow, says func(when string) *p
 			visit(way.To - 1)
 		}
 	}
-	visit(0)
+	for _, at := range firsts(rows) {
+		visit(at)
+	}
 	layout.sort()
+}
+
+// firsts are the steps in the order to begin from: the first, those nothing leads to, and the
+// rest. What happens all follows from the first; what things are joined with may not.
+func firsts(rows []part.FigureRow) []int {
+	led := make([]bool, len(rows))
+	for _, each := range rows {
+		for _, way := range each.Next {
+			led[way.To-1] = true
+		}
+	}
+	order := []int{0}
+	for _, wanted := range []bool{false, true} {
+		for at := 1; at < len(rows); at++ {
+			if led[at] == wanted {
+				order = append(order, at)
+			}
+		}
+	}
+	return order
 }
 
 // ranked is how far down each step is: under all that lead to it, but for the
@@ -173,7 +198,11 @@ func ranked(rows []part.FigureRow) (map[[2]int]bool, []int) {
 		state[at] = 2
 		after = append(after, at)
 	}
-	visit(0)
+	for _, at := range firsts(rows) {
+		if state[at] == 0 {
+			visit(at)
+		}
+	}
 	ranks := make([]int, len(rows))
 	for _, at := range slices.Backward(after) {
 		for place, way := range rows[at].Next {
@@ -493,6 +522,18 @@ func (layout *chartLayout) Layout(_ []widget.PreferredSizeLocateableWidget, rect
 	layout.place(rect.Min, max(1, rect.Dx()), true)
 }
 
+// stepAt is the step at a point of the window, -1 for none.
+func (chart *chart) stepAt(point stdimage.Point) int {
+	layout, corner := chart.layout, chart.GetWidget().Rect.Min
+	return slices.IndexFunc(layout.steps, func(each *chartItem) bool {
+		if layout.listed {
+			return point.In(layout.names[each.node].widget.Rect)
+		}
+		across := int(each.middle) - each.wide/2
+		return point.In(stdimage.Rect(across, each.top, across+each.wide, each.top+each.high).Add(corner))
+	})
+}
+
 // Render draws the ways and the boxes under the words.
 func (chart *chart) Render(screen *ebiten.Image) {
 	chart.draw(screen)
@@ -532,7 +573,7 @@ func (chart *chart) draw(screen *ebiten.Image) {
 		case layout.asks[index]:
 			edge = theme.Question
 			fill = mix(edge, theme.Raised, 0.1)
-		case layout.ends[index]:
+		case layout.ends[index] && !layout.plain:
 			fill = mix(edge, theme.Raised, 0.14)
 		}
 		vector.FillPath(screen, &box, nil, paint(fill))
