@@ -1,6 +1,6 @@
 # Components
 
-Status: approved on 2027-01-01. Phase 1 is built, and is to be tried on real projects.
+Status: approved on 2027-01-01. Phases 1 and 2 are built, and are to be tried on real projects.
 
 ## Goal
 One should understand how an application is made without reading its code: what it consists of, what each
@@ -50,7 +50,7 @@ they want to know more of, and only then is it looked at closer and divided into
  [flow chart: accepted → commit → merge → push]
 
  Simpler   More technical   Show it ▼   Ask…   Its code
- Look inside                   Start a conversation about this
+ Look inside                   Discuss or change this…
 ```
 - **Look inside** divides the component on show into its parts, by looking at its files only. Each part is a component like any
   other, and can be looked inside in turn.
@@ -90,8 +90,8 @@ Each component begins with a picture, before the words. There are two kinds:
 ## Phases
 - [x] **Phase 1: The whole.** Finding the large components, the overview, and a card for each: told at four levels, with a
   flow chart of what happens in it, asked about, and its code shown.
-- [ ] **Tried** on norocks and on one other project, before phase 2.
-- [ ] **Phase 2: Going down.** Look inside, as far as there are parts, with the way down on top.
+- [ ] **Tried** on norocks and on one other project.
+- [x] **Phase 2: Going down.** Look inside, as far as there are parts, with the way down on top.
 - [ ] **Phase 3: The map.** What uses what, backed by code, drawn at each step down and pressed to go there.
 - [ ] **Phase 4: Yours to change.** Rename, join, split off, remove and move, kept when Claude looks again.
 - [ ] **Phase 5: As the code changes.** What changed since, looked at again by itself, and files that are new.
@@ -107,11 +107,26 @@ In `components.go`, `component/` and `prompt/components.go`. What it shares with
 - **Told once one stays at it,** as the cards of a spec are. The flow chart and the code to begin at come along the first time, and
   stay the same at each level. Code that isn't there word for word is left out.
 - **Show it** has no "In the code", as its code is there already. From the code one goes back to the component.
-- **Start a conversation about this** begins a session with the component's files named. Nothing is planned or changed unless asked for.
+- **Discuss or change this…** begins a session with the component's files named. Nothing is planned or changed unless asked for.
 - **Look again** finds them anew. What was told is kept for those that come back with the same name and the same places.
 - **Of another folder:** when the project is connected to other code, what was found before isn't shown.
 - **Not in the demo,** which has no code.
 - The project's file is version 40.
+
+### Phase 2, as built
+- **Look inside** is on a component of more than 6 kB of code that is more than one thing in a file. It asks for 2 to 8 parts out of
+  the component's own files. What was found is kept in the project.
+- **Within a file:** where a file holds several parts, each names the functions or types it has (`store/disk.go#Load`). The app looks for the
+  name in the file, and leaves out what isn't there. Such a file counts for each of its parts.
+- **It ends** where Claude finds one thing only, and says what it is, or with what is too small to divide.
+- **A part is a component** in all: told, drawn, asked about, talked about, and looked inside in turn.
+- **Told closer further down:** a part begins one level more technical than what it is in, up to "With more detail". Where the user is at
+  "Technical", so are the parts.
+- **The way down** is over the name. The list at the left unfolds only what one is in. Next and Back go among the parts beside each other, and
+  Back from the first goes up.
+- **Files of it in no part** are named under the parts.
+- **Look inside again** finds the parts anew and keeps those that come back the same, as Look again does for the whole with all that is inside.
+- The project's file is version 41.
 
 ## Settled
 As proposed, on 2027-01-01: it is opened from the Code page and under More; a file has one home; and a flow chart is made when its
@@ -123,3 +138,4 @@ component is opened.
 ## Revision history
 - 2027-01-01: first draft, approved.
 - 2027-01-01: phase 1 built.
+- 2027-01-01: phase 2 built, before the trial.

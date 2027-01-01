@@ -64,3 +64,34 @@ func TestTheFlowChartIsAskedForOnce(t *testing.T) {
 	assert.Contains(t, request.Prompt, "are shown already")
 	assert.NotContains(t, request.Prompt, "the spec gives")
 }
+
+func TestAComponentIsLookedInside(t *testing.T) {
+	one := &component.Component{Name: "Paying", Short: "Money.", Explained: guide.Explained{Level: guide.Plain}, Places: []string{"pay.go"}}
+	whole := &component.Map{Folder: "/code", Components: []*component.Component{one}}
+	files := []component.File{{Path: "pay.go"}, {Path: "back.go"}}
+	has := func(_ string, name string) bool { return name == "Take" }
+	assert.Contains(t, Inside(whole, one, files).Prompt, `"back.go"`)
+	assert.True(t, json.Valid([]byte(insideSchema)))
+	read := func(reply string) ([]*component.Component, string, error) {
+		return ReadInside(agent.Event{Reply: json.RawMessage(reply)}, one, files, has)
+	}
+	parts, _, err := read(`{"parts":[{"name":"Taking","short":"It takes.","places":["pay.go#Take"]},{"name":"Giving back","short":"It gives.","places":["back.go"]},{"name":"Elsewhere","short":"x","places":["main.go"]}]}`)
+	require.NoError(t, err)
+	require.Len(t, parts, 2)
+	assert.Equal(t, guide.Detailed, parts[0].Level, "a little closer")
+	one.Parts = parts
+	request := TellComponent(whole, parts[0], guide.Plain, files)
+	assert.Contains(t, request.Prompt, "Paying: Money.")
+	assert.Contains(t, request.Prompt, "Giving back: It gives")
+	assert.Contains(t, request.Prompt, `"pay.go#Take"`)
+	one.Level = guide.Technical
+	parts, _, err = read(`{"parts":[{"name":"A","places":["pay.go"]},{"name":"B","places":["back.go"]}]}`)
+	require.NoError(t, err)
+	assert.Equal(t, guide.Technical, parts[0].Level)
+
+	_, why, err := read(`{"parts":[],"why_whole":"It only takes money."}`)
+	require.NoError(t, err)
+	assert.Equal(t, "It only takes money.", why)
+	_, _, err = read(`{"parts":[{"name":"A","places":["x"]},{"name":"B","places":["pay.go"]}]}`)
+	require.ErrorIs(t, err, ErrUndivided)
+}

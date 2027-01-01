@@ -23,13 +23,19 @@ type Component struct {
 	Name string `json:"name"`
 	// Short says in a line what it does.
 	Short string `json:"short"`
-	// Places are where it is: files, and folders with a / after them for all in them.
+	// Places are where it is: files, and folders with a / after them for all in them. A part
+	// of a large file is the file and the name of something in it, with # between.
 	Places []string `json:"places"`
 	// Flow is what happens in it, and Code the places one begins to read it at. Both come
 	// the first time it is told.
 	Flow *part.Figure `json:"flow,omitempty"`
 	Code []part.Spot  `json:"code,omitempty"`
 	guide.Explained
+	// Parts are what was found inside it, and At the one the user is at, as in a Map. Whole
+	// says why there are none worth telling apart; "" while it wasn't looked inside.
+	Parts []*Component `json:"parts,omitempty"`
+	At    int          `json:"at,omitempty"`
+	Whole string       `json:"whole,omitempty"`
 }
 
 // Map is the whole of them.
@@ -45,17 +51,78 @@ type Map struct {
 	When time.Time `json:"when"`
 }
 
-// Component is the one the user is at; nil at the whole.
+// Component is the one the user is at, however far down; nil at the whole.
 func (made *Map) Component() *Component {
-	if made.At < 1 || made.At > len(made.Components) {
+	var found *Component
+	for at, within := made.At, made.Components; at >= 1 && at <= len(within); {
+		found = within[at-1]
+		at, within = found.At, found.Parts
+	}
+	return found
+}
+
+// Way is how one gets to a component: what it is in, the largest first, and itself. None
+// for one that isn't there any more.
+func (made *Map) Way(one *Component) []*Component { return wayTo(made.Components, one) }
+
+func wayTo(within []*Component, one *Component) []*Component {
+	for _, each := range within {
+		if each == one {
+			return []*Component{each}
+		}
+		if further := wayTo(each.Parts, one); further != nil {
+			return append([]*Component{each}, further...)
+		}
+	}
+	return nil
+}
+
+// Beside are what a component is in, nil for the whole, and all that is in that.
+func (made *Map) Beside(one *Component) (*Component, []*Component) {
+	if way := made.Way(one); len(way) > 1 {
+		return way[len(way)-2], way[len(way)-2].Parts
+	}
+	return nil, made.Components
+}
+
+// Show goes to a component, or for nil to the whole.
+func (made *Map) Show(one *Component) {
+	if one == nil {
+		made.At = 0
+		return
+	}
+	at, within := &made.At, made.Components
+	for _, each := range made.Way(one) {
+		*at = slices.Index(within, each) + 1
+		at, within = &each.At, each.Parts
+	}
+	one.At = 0
+}
+
+// Files are those of a component, of all there are.
+func (made *Map) Files(one *Component, files []File) []File {
+	within := made.Components
+	way := made.Way(one)
+	if len(way) == 0 {
 		return nil
 	}
-	return made.Components[made.At-1]
+	for _, each := range way {
+		of, _ := divide(within, files)
+		files, within = of[each], each.Parts
+	}
+	return files
+}
+
+// Left are the files of a component that are in none of its parts.
+func (made *Map) Left(one *Component, files []File) []File {
+	_, left := divide(one.Parts, made.Files(one, files))
+	return left
 }
 
 // Settle keeps of the places named those that are there, and each for one component only,
-// the first that names it. What is left with none has nothing to show, and goes.
-func (made *Map) Settle(files []File) {
+// the first that names it. What is left with none has nothing to show, and goes. has says
+// whether a file has something of a name in it; nil takes no parts of files.
+func Settle(found []*Component, files []File, has func(file string, name string) bool) []*Component {
 	known := map[string]bool{}
 	for _, each := range files {
 		known[each.Path] = true
@@ -64,14 +131,22 @@ func (made *Map) Settle(files []File) {
 		}
 	}
 	taken := map[string]bool{}
-	for _, each := range made.Components {
+	for _, each := range found {
 		var places []string
 		for _, place := range each.Places {
-			place = path.Clean(strings.TrimSpace(place))
-			if !known[place] {
-				place += "/" // a folder, with its / or without
+			file, name, inFile := strings.Cut(strings.TrimSpace(place), "#")
+			file = path.Clean(file)
+			if !known[file] {
+				file += "/" // a folder, with its / or without
 			}
-			if known[place] && !taken[place] {
+			place = file
+			if inFile {
+				if name = strings.TrimSpace(name); has == nil || name == "" || strings.HasSuffix(file, "/") || !known[file] || !has(file, name) {
+					continue
+				}
+				place += "#" + name
+			}
+			if known[file] && !taken[place] {
 				taken[place] = true
 				places = append(places, place)
 			}
@@ -79,16 +154,27 @@ func (made *Map) Settle(files []File) {
 		each.Places = places
 	}
 	// One whose folders hold only what others have is gone too.
-	of, _ := made.Divide(files)
-	made.Components = slices.DeleteFunc(made.Components, func(each *Component) bool { return len(of[each]) == 0 })
+	of, _ := divide(found, files)
+	return slices.DeleteFunc(found, func(each *Component) bool { return len(of[each]) == 0 })
 }
 
-// Divide says which files each has, and which are in none. A file belongs to the one that
-// names it, or else to the one that names the nearest folder it is in.
+// Divide says which files each of the large components has, and which are in none.
 func (made *Map) Divide(files []File) (of map[*Component][]File, left []File) {
-	homes := map[string]*Component{}
-	for _, each := range made.Components {
+	return divide(made.Components, files)
+}
+
+// divide gives each file to the component that names it, or else to the one that names the
+// nearest folder it is in, and a file named in parts to each that has one.
+func divide(among []*Component, files []File) (of map[*Component][]File, left []File) {
+	homes, shared := map[string]*Component{}, map[string][]*Component{}
+	for _, each := range among {
 		for _, place := range each.Places {
+			if file, _, inFile := strings.Cut(place, "#"); inFile {
+				if !slices.Contains(shared[file], each) {
+					shared[file] = append(shared[file], each)
+				}
+				continue
+			}
 			homes[place] = each
 		}
 	}
@@ -98,33 +184,63 @@ func (made *Map) Divide(files []File) (of map[*Component][]File, left []File) {
 		for folder := path.Dir(each.Path); home == nil && folder != "."; folder = path.Dir(folder) {
 			home = homes[folder+"/"]
 		}
-		if home == nil {
-			left = append(left, each)
-			continue
+		if home != nil {
+			of[home] = append(of[home], each)
 		}
-		of[home] = append(of[home], each)
+		for _, other := range shared[each.Path] {
+			if other != home {
+				of[other] = append(of[other], each)
+			}
+		}
+		if home == nil && len(shared[each.Path]) == 0 {
+			left = append(left, each)
+		}
 	}
 	return of, left
 }
 
-// Keep takes over from the map before it what was told of those that are as they were, and
-// where the user was.
+// smallest is how many bytes a component must have to be looked inside.
+const smallest = 6 << 10
+
+// Divisible says a component may have parts worth telling apart: it is more than one short
+// file, or one thing in a file.
+func (one *Component) Divisible(files []File) bool {
+	if len(one.Places) == 1 && strings.Contains(one.Places[0], "#") {
+		return false
+	}
+	size := int64(0)
+	for _, each := range files {
+		size += each.Size
+	}
+	return size >= smallest
+}
+
+// Keep takes over from the map before it the components that are as they were, with what
+// was told of them and what was found inside, and where the user was.
 func (made *Map) Keep(before *Map) {
 	if before == nil || before.Folder != made.Folder {
 		return
 	}
-	at := before.Component()
-	for index, each := range made.Components {
-		place := slices.IndexFunc(before.Components, func(old *Component) bool {
+	made.At = Kept(made.Components, before.Components, before.At)
+}
+
+// Kept puts those of before that have the same name and places in the place of the new, so
+// that what is under way for them still counts. It gives where the one at that place is now,
+// 0 for nowhere.
+func Kept(found []*Component, before []*Component, at int) int {
+	now := 0
+	for index, each := range found {
+		place := slices.IndexFunc(before, func(old *Component) bool {
 			return old.Name == each.Name && slices.Equal(slices.Sorted(slices.Values(old.Places)), slices.Sorted(slices.Values(each.Places)))
 		})
 		if place < 0 {
 			continue
 		}
-		old := before.Components[place]
-		each.Flow, each.Code, each.Explained = old.Flow, old.Code, old.Explained
-		if old == at {
-			made.At = index + 1
+		before[place].Short = each.Short
+		found[index] = before[place]
+		if place+1 == at {
+			now = index + 1
 		}
 	}
+	return now
 }

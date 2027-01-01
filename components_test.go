@@ -5,6 +5,7 @@ import (
 	stdimage "image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ebitenui/ebitenui/widget"
@@ -182,10 +183,11 @@ func TestTheComponentsFitWhereTheyAre(t *testing.T) {
 		each.Tell(guide.Plain, &guide.Telling{Text: "It takes money, and gives back what is too much of it."})
 		each.Flow = &part.Figure{Shape: part.Flow, Rows: []part.FigureRow{{Name: "It is chosen"}, {Name: "It is paid"}, {Name: "It is sent"}}}
 	}
+	made.Components[1].Parts = []*component.Component{{Name: "A part with a name that is long too, as they can be", Places: []string{"pay.go"}, Explained: made.Components[1].Explained}}
 	made.Components[0].Name = "A name that goes on for longer than there is room for in the list"
 	for _, width := range []int{560, 900, 1500} {
-		for at := range len(made.Components) + 1 {
-			window.goTo(at)
+		for at, one := range []*component.Component{nil, made.Components[0], made.Components[1], made.Components[1].Parts[0]} {
+			window.goOn(made, one)
 			window.files = true
 			window.build()
 			for range 3 {
@@ -204,4 +206,74 @@ func TestTheComponentsFitWhereTheyAre(t *testing.T) {
 			assert.Equal(t, width > 900, window.list != nil, where)
 		}
 	}
+}
+
+func TestOneLooksInsideAComponent(t *testing.T) {
+	app, made := atComponents(t)
+	window, one := app.components, made.Components[1]
+	for _, each := range made.Components {
+		each.Tell(guide.Plain, &guide.Telling{Text: "It takes money."})
+	}
+	window.goTo(2)
+	tick(t, app, 1280, 820)
+	assert.Nil(t, buttons(window.body)["Look inside"], "it is one short file")
+	text := "package shop\n\nfunc pay() {}\n\nfunc giveBack() {}\n" + strings.Repeat("// More.\n", 900)
+	require.NoError(t, os.WriteFile(filepath.Join(app.project.Folder, "pay.go"), []byte(text), 0o600))
+	window.open()
+	until(t, app, "the files", foundAll(app))
+
+	folder := next(t, app, `{"parts":[{"name":"Taking money","short":"It takes.","places":["pay.go#pay"]},{"name":"Giving it back","short":"It gives.","places":["pay.go#giveBack"]},{"name":"Lending","short":"It isn't there.","places":["pay.go#lend"]}]}`)
+	press(t, app, window.body, "Look inside")
+	until(t, app, "its parts", foundAll(app))
+	tick(t, app, 1280, 820)
+	require.Len(t, one.Parts, 2, window.failures)
+	assert.Contains(t, contents(t, folder, "prompt"), "It takes money.")
+	assert.True(t, shows(window.body, "Inside it"))
+	assert.True(t, shows(window.list, "Giving it back"))
+	assert.Nil(t, one.Parts[0].Telling(), "only what one goes to is told")
+
+	folder = next(t, app, payTold)
+	window.goOn(made, one.Parts[0])
+	until(t, app, "the part is told", func() bool { return one.Parts[0].Telling() != nil })
+	assert.Contains(t, contents(t, folder, "prompt"), "pay.go#pay")
+	assert.Contains(t, contents(t, folder, "prompt"), "it_is_part_of")
+	assert.Equal(t, guide.Detailed, one.Parts[0].Level)
+	tick(t, app, 1280, 820)
+	assert.Nil(t, buttons(window.body)["Look inside"], "it is one thing")
+	one.Parts[1].Tell(guide.Detailed, &guide.Telling{Text: "It gives."})
+	press(t, app, window.panel, "Next →")
+	assert.Same(t, one.Parts[1], made.Component())
+	assert.Nil(t, buttons(window.panel)["Next →"])
+	press(t, app, window.panel, "← Back")
+	press(t, app, window.panel, "← Back")
+	assert.Same(t, one, made.Component(), "before the first is what they are in")
+	window.goOn(made, one.Parts[1])
+	window.close()
+	window.open()
+	assert.Same(t, one.Parts[1], window.theMap().Component(), "where one was")
+	press(t, app, window.body, "›  Paying")
+	assert.Same(t, one, made.Component())
+	window.goTo(0)
+	assert.True(t, shows(window.body, "2 parts inside"))
+	assert.False(t, shows(window.list, "Giving it back"), "only what one is in is unfolded")
+
+	kept := one.Parts[0]
+	window.goOn(made, one)
+	next(t, app, `{"parts":[{"name":"Giving","short":"x","places":["pay.go#giveBack"]},{"name":"Taking money","short":"It takes.","places":["pay.go#pay"]}]}`)
+	press(t, app, window.body, "Look inside again")
+	until(t, app, "its parts", foundAll(app))
+	assert.Same(t, kept, one.Parts[1])
+}
+
+func TestThereIsAnEndToLookingInside(t *testing.T) {
+	app, made := atComponents(t)
+	window, one := app.components, made.Components[1]
+	one.Tell(guide.Plain, &guide.Telling{Text: "It takes money."})
+	window.goTo(2)
+	next(t, app, `{"parts":[],"why_whole":"It only takes money."}`)
+	window.lookInside(made, one)
+	until(t, app, "the reply", foundAll(app))
+	tick(t, app, 1280, 820)
+	assert.True(t, shows(window.body, "There are no parts in it worth telling apart. It only takes money."))
+	assert.Nil(t, buttons(window.body)["Look inside"])
 }

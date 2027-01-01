@@ -138,7 +138,7 @@ func (shown *guideWindow) addGoOn(made *guide.Guide, card *guide.Card) {
 }
 
 const (
-	talkAboutIt   = "Start a conversation about this"
+	talkAboutIt   = "Discuss or change this…"
 	talkAboutSays = "It seems to be done. Claude says how it stands, and you say what you want to talk about"
 )
 

@@ -113,6 +113,13 @@ func Uses(folder string, files []string, name string, own string, first int, las
 	return Found{Text: lead + "\n" + strings.TrimSpace(out.String()), Count: count}
 }
 
+// Names says a file has a name in it, as a word of its own. Of "page.next" it is "next".
+func Names(folder string, file string, name string) bool {
+	text, err := Read(folder, file)
+	name = name[strings.LastIndex(name, ".")+1:]
+	return err == nil && name != "" && hasWord(text, name)
+}
+
 // hasWord says a line has a name as a word of its own.
 func hasWord(line string, name string) bool {
 	inName := func(letter rune) bool {

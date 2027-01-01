@@ -32,6 +32,9 @@ const (
 	filesMost = 200
 	// findingOf is what finding the components is called.
 	findingOf = "components"
+	// listedStep is how far in the parts of a component are in the list, down to listedDeep.
+	listedStep = 12
+	listedDeep = 4
 )
 
 // componentsWindow shows what the application consists of, a component at a time, over the
@@ -187,8 +190,25 @@ func (shown *componentsWindow) poll() {
 }
 
 func (shown *componentsWindow) filesOf(made *component.Map, one *component.Component) []component.File {
-	of, _ := made.Divide(shown.known())
-	return of[one]
+	return made.Files(one, shown.known())
+}
+
+// insideOf is what looking inside a component is called.
+const insideOf = "inside"
+
+// lookInside has a component divided into its parts. Those found before that come back are
+// kept as they are.
+func (shown *componentsWindow) lookInside(made *component.Map, one *component.Component) {
+	files, folder := shown.filesOf(made, one), made.Folder
+	shown.ask(componentRun(one, insideOf), "looking inside it", prompt.Inside(made, one, files), func(last agent.Event) error {
+		parts, why, err := prompt.ReadInside(last, one, files, func(file string, name string) bool { return codebase.Names(folder, file, name) })
+		if err != nil {
+			return err
+		}
+		one.At = component.Kept(parts, one.Parts, one.At)
+		one.Parts, one.Whole = parts, why
+		return nil
+	})
 }
 
 // real keeps the code that is there word for word.
@@ -286,7 +306,7 @@ func (shown *componentsWindow) talkAbout(one *component.Component) {
 	fmt.Fprintf(&out, "I want to talk about this component of the application: %s\n\n%s\n\n", one.Name, one.Short)
 	out.WriteString("Don't plan or change anything unless I ask for it. Say in short what it does, and then ask me what I want to talk about.\n\nIt is made of:\n\n")
 	for _, each := range one.Places {
-		out.WriteString("- " + each + "\n")
+		out.WriteString("- " + strings.Replace(each, "#", ": ", 1) + "\n")
 	}
 	asked := question.Ask(app.project.Answers, &question.Template{Title: one.Name}, strings.TrimSpace(out.String()), app.now())
 	asked.Free = true
@@ -294,14 +314,33 @@ func (shown *componentsWindow) talkAbout(one *component.Component) {
 	app.ask(asked)
 }
 
-// goTo shows a component: 0 is the whole.
+// goTo shows one of those beside the one on show: 1 is the first, and 0 what they are in.
 func (shown *componentsWindow) goTo(at int) {
 	made := shown.theMap()
-	if made == nil || at < 0 || at > len(made.Components) {
+	if made == nil {
 		return
 	}
-	made.At, shown.linger, shown.asked, shown.files = at, 0, false, false
+	holder, beside := made.Beside(made.Component())
+	switch {
+	case at == 0:
+		shown.goOn(made, holder)
+	case at > 0 && at <= len(beside):
+		shown.goOn(made, beside[at-1])
+	}
+}
+
+// goOn shows a component, or for nil the whole.
+func (shown *componentsWindow) goOn(made *component.Map, one *component.Component) {
+	made.Show(one)
+	shown.linger, shown.asked, shown.files = 0, false, false
 	shown.build()
+}
+
+// placeOf is where a component is among those beside it, and how many they are. The whole is
+// before the first.
+func placeOf(made *component.Map, one *component.Component) (int, int) {
+	_, beside := made.Beside(one)
+	return slices.Index(beside, one) + 1, len(beside)
 }
 
 func (shown *componentsWindow) rebuild() {
@@ -334,7 +373,10 @@ func (shown *componentsWindow) make() {
 		header.AddChild(app.wrapped(app.kit, "Claude looks at the application's code and finds the large components it consists of. Then you go through them one at a time, as simply or as technically as you want. Nothing is changed.", theme.Dim, &shown.width))
 		shown.makeNothing()
 	} else {
-		at = fmt.Sprint("at ", made.At)
+		at = "at"
+		for _, each := range made.Way(made.Component()) {
+			at += "\n" + each.Name
+		}
 		shown.makeHeader(header, made)
 		if one := made.Component(); one != nil {
 			shown.makeComponent(made, one)
@@ -407,19 +449,32 @@ func (shown *componentsWindow) makeHeader(header *widget.Container, made *compon
 func (shown *componentsWindow) makeList(made *component.Map) widget.PreferredSizeLocateableWidget {
 	app, theme := shown.app, shown.app.palette
 	factor := app.kit.Factor()
-	names := &slot{width: int((guideList - 12 - 16 - markSize - 12) * factor)}
 	shown.list = app.column(0, app.kit.Insets(0, 12, 0, 0))
-	add := func(at int, title string, icon glyph) {
+	now := made.Component()
+	way := made.Way(now)
+	add := func(one *component.Component, title string, icon glyph, deep int) {
 		ink := theme.Dim
-		if at == made.At {
+		if one == now {
 			ink = theme.Accent
 		}
-		app.addListed(shown.list, title, app.icon(icon, ink), at == made.At, names, func() { shown.goTo(at) })
+		in := float64(min(deep, listedDeep) * listedStep)
+		names := &slot{width: int((guideList - 12 - 16 - markSize - 12 - in) * factor)}
+		onto := app.column(0, app.kit.Insets(in, 0, 0, 0))
+		app.addListed(onto, title, app.icon(icon, ink), one == now, names, func() { shown.goOn(made, one) })
+		shown.list.AddChild(onto)
 	}
-	add(0, "The whole", markSpec)
-	for index, each := range made.Components {
-		add(index+1, each.Name, markCode)
+	add(nil, "The whole", markSpec, 0)
+	// Only what one is in is unfolded.
+	var addAll func(all []*component.Component, deep int)
+	addAll = func(all []*component.Component, deep int) {
+		for _, each := range all {
+			add(each, each.Name, markCode, deep)
+			if slices.Contains(way, each) {
+				addAll(each.Parts, deep+1)
+			}
+		}
 	}
+	addAll(made.Components, 0)
 	holder := widget.NewContainer(
 		widget.ContainerOpts.Layout(app.kit.GridLayout(0, 0, widget.GridLayoutOpts.Columns(1), widget.GridLayoutOpts.Stretch([]bool{true}, []bool{true}))),
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.MinSize(int(guideList*factor), 1)),
@@ -429,27 +484,75 @@ func (shown *componentsWindow) makeList(made *component.Map) widget.PreferredSiz
 }
 
 func (shown *componentsWindow) makeWhole(made *component.Map) {
-	app, theme := shown.app, shown.app.palette
+	app := shown.app
 	app.addFigure(shown.body, made.Figure, nil, &shown.inside)
 	shown.body.AddChild(app.markdown(made.About, &shown.inside)...)
 	of, left := made.Divide(shown.known())
-	inside := &slot{width: shown.inside.width - int(24*app.kit.Factor())}
-	for index, each := range made.Components {
-		line := app.column(4, app.kit.Insets(12, 12, 8, 8))
-		line.AddChild(app.wrapped(app.strong, each.Name, theme.Strong, inside), app.wrapped(app.kit, each.Short, theme.Text, inside))
-		if shown.listed != nil {
-			says := counted(len(of[each]), "file")
-			if len(of[each]) == 0 {
-				says = "Its files are gone: look again"
-			}
-			line.AddChild(app.wrapped(app.small, says, theme.Dim, inside))
-		}
-		app.pressed(line, func() { shown.goTo(index + 1) })
-		shown.body.AddChild(line)
-	}
+	shown.addLines(made, made.Components, func(one *component.Component) int { return len(of[one]) })
 	if len(left) > 0 {
 		shown.addFiles("In no component: "+counted(len(left), "file"), "As documents and settings, or what was missed", left)
 	}
+}
+
+// addLines has components to go to, each with what it does.
+func (shown *componentsWindow) addLines(made *component.Map, all []*component.Component, count func(one *component.Component) int) {
+	app, theme := shown.app, shown.app.palette
+	inside := &slot{width: shown.inside.width - int(24*app.kit.Factor())}
+	for _, each := range all {
+		line := app.column(4, app.kit.Insets(12, 12, 8, 8))
+		line.AddChild(app.wrapped(app.strong, each.Name, theme.Strong, inside), app.wrapped(app.kit, each.Short, theme.Text, inside))
+		if shown.listed != nil {
+			says := "Its files are gone: look again"
+			if files := count(each); files > 0 {
+				says = counted(files, "file")
+			}
+			if len(each.Parts) > 0 {
+				says += " · " + counted(len(each.Parts), "part") + " inside"
+			}
+			line.AddChild(app.wrapped(app.small, says, theme.Dim, inside))
+		}
+		app.pressed(line, func() { shown.goOn(made, each) })
+		shown.body.AddChild(line)
+	}
+}
+
+// addWay is how one got to a component, each place to be pressed.
+func (shown *componentsWindow) addWay(made *component.Map, one *component.Component) {
+	app := shown.app
+	row := []widget.PreferredSizeLocateableWidget{app.small.FlatButton("The whole", "", func() { shown.goOn(made, nil) })}
+	way := made.Way(one)
+	for _, each := range way[:len(way)-1] {
+		row = append(row, app.small.FlatButton("›  "+brief(each.Name, 40), "", func() { shown.goOn(made, each) }))
+	}
+	at, count := placeOf(made, one)
+	shown.body.AddChild(app.flow(&shown.inside, row...), app.wrapped(app.small, fmt.Sprintf("%d of %d", at, count), app.palette.Dim, &shown.inside))
+}
+
+// addInside is what was found inside a component, or why there is nothing.
+func (shown *componentsWindow) addInside(made *component.Map, one *component.Component) {
+	app, theme, name := shown.app, shown.app.palette, componentRun(one, insideOf)
+	shown.addRun(shown.body, &shown.inside, name, func() { shown.lookInside(made, one) })
+	switch {
+	case len(one.Parts) > 0:
+		shown.body.AddChild(app.wrapped(app.large, "Inside it", theme.Strong, &shown.inside))
+		shown.addLines(made, one.Parts, func(part *component.Component) int { return len(shown.filesOf(made, part)) })
+		if left := made.Left(one, shown.known()); len(left) > 0 {
+			shown.body.AddChild(app.wrapped(app.small, counted(len(left), "file")+" of it in none of these: "+brief(pathsOf(left), 200), theme.Dim, &shown.inside))
+		}
+		if !shown.isOn(name) {
+			shown.body.AddChild(app.flow(&shown.inside, app.kit.FlatButton("Look inside again", "Its parts are found anew. Those that come back the same are kept", func() { shown.lookInside(made, one) })))
+		}
+	case one.Whole != "":
+		shown.body.AddChild(app.readable(app.kit, "There are no parts in it worth telling apart. "+one.Whole, theme.Dim, &shown.inside))
+	}
+}
+
+func pathsOf(files []component.File) string {
+	var paths []string
+	for _, each := range files {
+		paths = append(paths, each.Path)
+	}
+	return strings.Join(paths, ", ")
 }
 
 // addFiles is a button that lists files, each to be opened.
@@ -481,8 +584,8 @@ func (shown *componentsWindow) addFiles(label string, tip string, files []compon
 
 func (shown *componentsWindow) makeComponent(made *component.Map, one *component.Component) {
 	app, theme := shown.app, shown.app.palette
-	shown.body.AddChild(app.wrapped(app.small, fmt.Sprintf("%d of %d", made.At, len(made.Components)), theme.Dim, &shown.inside),
-		app.readable(app.large, one.Name, theme.Strong, &shown.inside), app.readable(app.strong, one.Short, theme.Text, &shown.inside))
+	shown.addWay(made, one)
+	shown.body.AddChild(app.readable(app.large, one.Name, theme.Strong, &shown.inside), app.readable(app.strong, one.Short, theme.Text, &shown.inside))
 	app.addFigure(shown.body, one.Flow, nil, &shown.inside)
 	told := one.Telling()
 	if told == nil {
@@ -493,6 +596,7 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 		app.addTelling(shown.body, told, &shown.inside)
 	}
 	shown.addActions(made, one)
+	shown.addInside(made, one)
 	for _, way := range prompt.ComponentWays {
 		shown.addRun(shown.body, &shown.inside, componentRun(one, wayOf(way)), func() { shown.show(made, one, way) })
 	}
@@ -519,7 +623,11 @@ func (shown *componentsWindow) makeComponent(made *component.Map, one *component
 // addActions are what can be done with a component.
 func (shown *componentsWindow) addActions(made *component.Map, one *component.Component) {
 	app, theme := shown.app, shown.app.palette
-	actions := app.levelButtons(&one.Explained, func(level guide.Level) { shown.level(made, one, level) })
+	var actions []widget.PreferredSizeLocateableWidget
+	if len(one.Parts) == 0 && one.Whole == "" && !shown.isOn(componentRun(one, insideOf)) && one.Divisible(shown.filesOf(made, one)) {
+		actions = append(actions, app.button("Look inside", "Claude finds the parts it consists of", theme.Accent, theme.OnKind, func() { shown.lookInside(made, one) }))
+	}
+	actions = append(actions, app.levelButtons(&one.Explained, func(level guide.Level) { shown.level(made, one, level) })...)
 	actions = append(actions,
 		app.menuButton("Show it ▼", "Drawn, or as an example", func() []menu.Item { return shown.wayItems(made, one) }),
 		app.button("Ask…", "What you want to know about it", theme.Button, theme.Text, func() { shown.question(made, one) }),
@@ -532,18 +640,19 @@ func (shown *componentsWindow) buttons(made *component.Map, lists bool) []widget
 	app, theme := shown.app, shown.app.palette
 	var buttons []widget.PreferredSizeLocateableWidget
 	if made != nil {
-		if made.At > 0 {
-			buttons = append(buttons, app.button("← Back", "The left arrow key", theme.Button, theme.Text, func() { shown.goTo(made.At - 1) }))
+		at, count := placeOf(made, made.Component())
+		if at > 0 {
+			buttons = append(buttons, app.button("← Back", "The left arrow key", theme.Button, theme.Text, func() { shown.goTo(at - 1) }))
 		}
-		if made.At < len(made.Components) {
+		if at < count {
 			label := "Next →"
-			if made.At == 0 {
+			if at == 0 {
 				label = "Begin →"
 			}
-			buttons = append(buttons, app.button(label, "The right arrow key", theme.Accent, theme.OnKind, func() { shown.goTo(made.At + 1) }))
+			buttons = append(buttons, app.button(label, "The right arrow key", theme.Accent, theme.OnKind, func() { shown.goTo(at + 1) }))
 		}
 		if !lists {
-			buttons = append(buttons, app.menuButton(fmt.Sprintf("%d of %d ▼", made.At, len(made.Components)), "All of them", func() []menu.Item { return shown.items(made) }))
+			buttons = append(buttons, app.menuButton(fmt.Sprintf("%d of %d ▼", at, count), "All of them", func() []menu.Item { return shown.items(made) }))
 		}
 		if shown.runs[findingOf] == nil && len(shown.known()) > 0 {
 			buttons = append(buttons, app.kit.FlatButton("Look again", "The components are found anew. What was told of one that comes back with the same name and files is kept", shown.find))
@@ -552,11 +661,12 @@ func (shown *componentsWindow) buttons(made *component.Map, lists bool) []widget
 	return append(buttons, app.button("Close", "Escape", theme.Button, theme.Text, shown.close))
 }
 
-// items is the list of components where there is no room for it.
+// items are the components beside the one on show, where there is no room for the list.
 func (shown *componentsWindow) items(made *component.Map) []menu.Item {
-	items := []menu.Item{{Name: "The whole", Run: func() { shown.goTo(0) }}, menu.Separator}
-	for index, each := range made.Components {
-		items = append(items, menu.Item{Name: each.Name, Run: func() { shown.goTo(index + 1) }})
+	items := []menu.Item{{Name: "The whole", Run: func() { shown.goOn(made, nil) }}, menu.Separator}
+	_, beside := made.Beside(made.Component())
+	for _, each := range beside {
+		items = append(items, menu.Item{Name: each.Name, Run: func() { shown.goOn(made, each) }})
 	}
 	return items
 }
@@ -569,9 +679,11 @@ func (shown *componentsWindow) update() {
 		shown.close()
 		return
 	case made != nil && inpututil.IsKeyJustPressed(ebiten.KeyArrowRight):
-		shown.goTo(made.At + 1)
+		at, _ := placeOf(made, made.Component())
+		shown.goTo(at + 1)
 	case made != nil && inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft):
-		shown.goTo(made.At - 1)
+		at, _ := placeOf(made, made.Component())
+		shown.goTo(at - 1)
 	}
 	if shown.app.window.Bounds() != shown.bounds {
 		shown.build()
