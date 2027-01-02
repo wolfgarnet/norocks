@@ -12,6 +12,8 @@ the product manager decides. Built on pixframe (`../pixframe`). See
 GOWORK=off go build ./...
 GOWORK=off go test ./...
 GOWORK=off go vet ./...
+scripts/test.sh              # everything, in about a minute: before every commit
+scripts/test.sh Kit          # the packages, and the window's tests with such a name
 ```
 
 Use `GOWORK=off`: a local `go.work` may point at a sibling `../pixframe`.
@@ -137,6 +139,7 @@ project/     projects on disk
 config/      the user's settings file, and the sizes they zoomed to
 lettering/   the font, Inter, and its licence
 sample/      an example description, and the made-up replies of -demo
+scripts/     what runs all the tests
 docs/        living specs
 ```
 
@@ -232,7 +235,7 @@ docs/        living specs
 - What is new on a screen is told by its name (`news.came`): give anything new
   that is shown one. Tests run with `app.still`, but for those of movement.
 - Tests of the window keep all they draw in memory: run the whole suite in small
-  groups, a few at a time.
+  groups, a few at a time, as `scripts/test.sh` does.
 - Text to read is `app.readable` or `app.markdown`, which can be selected where the
   scroll was given to `app.selects`. `app.wrapped` is for labels.
 - A dialog is made in `app.inDialog`, for its own size. `app.kit` is then the

@@ -1,6 +1,7 @@
 # Kits
 
-Status: approved on 2027-01-02. Phases 1 to 3 are built.
+Status: approved on 2027-01-02. Phases 1 to 3 are built. **Phase 4 waits:** the user tries the first
+three on a real game first, and says whether to go on. What they find goes under "The trial", and may change what is next.
 
 ## Goal
 Some projects can make new things without new code: a board game, a level, a tower, a report. One should be able to
@@ -174,6 +175,56 @@ In `walking.go`, `question/walk.go` and `prompt/walk.go`.
 
 After phase 3 it is worth stopping to see whether ideas are better with a kit than without. If not, the rest isn't worth building.
 
+### The trial
+Not done yet. What is to be found out, on a game the user wants to make in pixelmaster:
+- Were the right kits found, and was anything in them wrong?
+- Was something said to be shown or said where the place doesn't show it, or to need new code when it doesn't?
+- Did the walk stop at gaps that matter?
+- Is the idea better than the same one without a kit?
+
+### Phase 4, in detail
+Proposed on 2027-01-02, and not agreed on: to be confirmed by the user before it is begun. What it builds on was looked up in the code.
+
+**What a thing is.** `kit.Thing`, in the set of kits: an ID, the kit's ID, a name, its folder or files, the ID of the idea it came of (`""` for
+one that was there before), and when it was made. It holds no state of its own: the work is found as it is today, by `Answer.From`, which leads
+from a session to its idea, and `Answer.Jobs` and `app.build`, which lead from there to the work. One idea can become several things, as each path can.
+
+**Making one.**
+- A fourth `outcome` beside `toSpec`, `toWork` and `toPaper` in `outcome.go`, offered when `app.kitOf` gives a kit. `makeOf` has the form already:
+  what goes along, what is open and what is ruled out. It asks for a name too, which the folder is made of, and shows the path before anything is asked.
+- A name that is taken is refused. So is one that leads out of the kit's place.
+- It becomes a session through `app.madeOf` and `app.ask`, as `workOf` does, so that plan, copy, review and keeping are as they are. What is asked says
+  the kit's guides, its nearest example, what to begin from, the place, and that the check is to pass once there is one.
+- The open points go along as open: the plan asks about them, and the agent doesn't settle them by itself.
+- What a walk filled in and the user didn't agree to is told as open too.
+
+**Staying in its place.**
+- What changed is told from git by `app.seen(made).changes`, as `crossedByFiles` in `crossing.go` does for the guard rails. Files out of the thing's place
+  become one part in the review that the user settles: allow it, or have it put back. `app.railsSettled` is where keeping waits for that.
+- It is best made as a crossing of its own kind, and not as a guard rail the user never wrote: it must not show on the Guard rails page.
+- Nothing is refused during the work, as settled below. `app.limits` stays as it is.
+
+**A thing in several files.** A tower defence level is a level file in `assets/levels/`, which names a map, a rules file and a scene that others share. `Home` is one
+folder, which doesn't fit that. Proposed: `Home` stays what it is, and a kit gets a list of other places that new files may go in, as `assets/maps/` and
+`assets/rules/`. New files there are in place. A file there that was changed, and not added, is out of place: others may use it. So a shared
+scene that is changed is asked about.
+
+**Those there are.** Under a kit are its things: those made here, then what the app finds itself.
+- With `<name>` as a folder in `Home`, each folder there that has the file in `Begins` is one. Without it, each file of the kind in `Begins` is.
+- They are looked for in the background and never by Claude, as the images are (`lookAtImages` in `gallery.go`), and aren't kept in the project's file.
+- A thing whose folder is gone says so, and can be taken off the list.
+
+**What it shows.** The kit's card in `making.go` lists them. Pressing one leads to what there is: its idea, its work, its files on the Code page. Running
+anything is phase 5.
+
+**Tests.** With `agenttest`, a folder of the test's own and a real git in it, as `keep_test.go` and `crossing_test.go` have. At least: what goes along, a name that is taken,
+a file out of place that holds back keeping until it is settled, a shared file that was changed, and things found in both forms of `Home`.
+
+**To ask the user first:**
+1. Is a file out of place only asked about, or may the user say once that a kit's work can always touch it? Proposed: only asked about.
+2. Can an idea without a kit's reminders all settled be made? Proposed: yes, and the form says how many are open.
+3. Is a thing renamed here when its folder is? Proposed: no. It says that the folder is gone, and the one found can be taken instead.
+
 ## Settled
 1. **Where is a kit kept?** In norocks. Writing it to the repository, as guard rails can be, comes later if it proves useful.
 2. **What is it called?** "Kit", and the page "What can be made here". Other words: workshop, recipe.
@@ -187,3 +238,4 @@ After phase 3 it is worth stopping to see whether ideas are better with a kit th
 - 2027-01-02: phase 1 built.
 - 2027-01-02: phase 2 built.
 - 2027-01-02: phase 3 built.
+- 2027-01-02: phase 4 in detail, proposed. It waits for the trial.
