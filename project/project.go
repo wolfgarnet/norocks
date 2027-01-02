@@ -19,6 +19,7 @@ import (
 	"github.com/wolfgarnet/norocks/build"
 	"github.com/wolfgarnet/norocks/component"
 	"github.com/wolfgarnet/norocks/guide"
+	"github.com/wolfgarnet/norocks/kit"
 	"github.com/wolfgarnet/norocks/material"
 	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/question"
@@ -27,7 +28,7 @@ import (
 
 // version is the file's format. A file of a later one is refused, as saving
 // it would lose what this app doesn't know.
-const version = 46
+const version = 47
 
 const fileName = "project.json"
 
@@ -89,6 +90,8 @@ type Project struct {
 	// application's folder.
 	Rails        rail.Set `json:"rails,omitzero"`
 	RailsWritten Written  `json:"rails_written,omitzero"`
+	// Kits are what can be made in it without new code.
+	Kits kit.Set `json:"kits,omitzero"`
 	// Conclusions are those of conversations not used or dropped yet, by
 	// what they are about.
 	Conclusions map[string]string `json:"conclusions,omitempty"`
@@ -152,7 +155,7 @@ func (project *Project) SpecTitle() string {
 // Empty says there is nothing in it to keep.
 func (project *Project) Empty() bool {
 	return project.Title == "" && strings.TrimSpace(project.Description) == "" && len(project.Parts) == 0 &&
-		len(project.Answers) == 0 && project.Folder == "" && project.Rails.IsZero()
+		len(project.Answers) == 0 && project.Folder == "" && project.Rails.IsZero() && project.Kits.IsZero()
 }
 
 // Store is the folder the projects are in.

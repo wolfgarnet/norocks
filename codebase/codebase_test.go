@@ -89,3 +89,13 @@ func TestAStampFollowsTheFile(t *testing.T) {
 		assert.Empty(t, Stamp(folder, each), each)
 	}
 }
+
+func TestWhatIsThere(t *testing.T) {
+	folder := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(folder, "games"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, "a.md"), nil, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, ".env"), nil, 0o600))
+	for path, there := range map[string]bool{"a.md": true, "games/": true, "games": true, "a.md/": false, "b.md": false, "": false, "../": false, "/": false, ".env": false} {
+		assert.Equal(t, there, There(folder, path), path)
+	}
+}

@@ -67,6 +67,8 @@ const (
 	onKeep
 	// onRails is what the agent stays within, in all of the project.
 	onRails
+	// onMaking is what can be made in the project without new code.
+	onMaking
 )
 
 // app is the window and the project it shows.
@@ -231,6 +233,8 @@ type app struct {
 	squares    squares
 	// reading holds back how many images are read at a time.
 	reading chan struct{}
+	// making is the page of the project's kits.
+	making *makingPage
 	// shelf is what is known of all the project's images, and gallery shows them.
 	shelf    shelf
 	gallery  *gallery
@@ -324,7 +328,7 @@ func newApp(given options) (*app, error) {
 	result.browser, result.ready = newCodePage(result), newReadyPage(result)
 	result.works = newBuildPage(result)
 	result.setup = newSettingsPage(result)
-	result.rails = newRailsPage(result)
+	result.rails, result.making = newRailsPage(result), newMakingPage(result)
 	result.keeping = newKeepPage(result)
 	result.box, result.reader = &askBox{app: result}, newReader(result)
 	result.changesShown, result.guides = newChangesWindow(result), newGuideWindow(result)
@@ -435,6 +439,8 @@ func (app *app) show(page page) {
 		app.body.AddChild(app.keeping.container)
 	case onRails:
 		app.body.AddChild(app.rails.container)
+	case onMaking:
+		app.body.AddChild(app.making.container)
 	}
 	app.refresh()
 }
@@ -500,6 +506,7 @@ func (app *app) refresh() {
 	app.setup.rebuild()
 	app.keeping.rebuild()
 	app.rails.rebuild()
+	app.making.rebuild()
 	app.talk.rebuild()
 	app.guides.rebuild()
 	app.components.rebuild()
@@ -843,7 +850,7 @@ func (app *app) makeStrip() *widget.Container {
 		app.stripWidth.width = max(0, app.root.GetWidget().Rect.Dx()-int(40*app.kit.Factor()))
 	}
 	switch app.page {
-	case onCode, onQuestions, onTemplates, onSettings, onRails:
+	case onCode, onQuestions, onTemplates, onSettings, onRails, onMaking:
 		row.AddChild(app.flow(&app.stripWidth, steps...))
 		return row
 	}

@@ -137,6 +137,7 @@ func (app *app) use(opened *project.Project, saved []byte) {
 	app.guides.reset()
 	app.components.reset()
 	app.gallery.reset()
+	app.making.stopAll()
 	clear(app.excerpts)
 	clear(app.unfolded)
 	clear(app.asksStill)

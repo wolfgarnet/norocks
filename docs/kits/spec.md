@@ -1,6 +1,6 @@
 # Kits
 
-Status: approved on 2027-01-02. Nothing is built.
+Status: approved on 2027-01-02. Phase 1 is built.
 
 ## Goal
 Some projects can make new things without new code: a board game, a level, a tower, a report. One should be able to
@@ -123,7 +123,7 @@ Looked at in pixelmaster, the first project this is for:
 - **Simulated players** aren't people, and a kit can have a note on what its numbers don't tell. Claude is given it with them.
 
 ## Phases
-- [ ] **Phase 1: The kit.** Suggested from the repository, taken, changed and dropped, on a page under More. Its places are checked.
+- [x] **Phase 1: The kit.** Suggested from the repository, taken, changed and dropped, on a page under More. Its places are checked.
 - [ ] **Phase 2: Designing with it.** An idea for a kit, with what each way on takes and what is settled.
 - [ ] **Phase 3: Walk me through it.** An example told step by step, and the gaps it finds as questions.
 - [ ] **Phase 4: Making it.** From an idea to a thing in its place, and the list of things under a kit.
@@ -131,6 +131,20 @@ Looked at in pixelmaster, the first project this is for:
 - [ ] **Phase 6: Promises.** What is to hold, read against what was measured, with the line that shows it.
 - [ ] **Phase 7: Going on.** Notes from playing, and variants side by side.
 - [ ] **Tried** by making one real board game, and on one kit that is no game.
+
+### Phase 1, as built
+In `kit/`, `making.go` and `prompt/kit.go`.
+- **"What can be made here"** is a page under More, when the project has its code connected. "Find what can be made" has Claude look, and
+  a kit can be written by hand too.
+- **What isn't there isn't suggested:** the app looks for each guide, example and folder Claude names, and leaves out those it doesn't
+  find. A kit with no guide and no example left isn't shown.
+- **What is gone later** is said to be, on the kit. What is there opens on the Code page.
+- **Changed in two forms:** what it is, and its places and commands. Taking, changing, turning down and removing can be undone.
+- **Turned down** is remembered by its name, and Claude is told to leave it out under others too.
+- **Commands** are only shown. They can be written with `<file>`, `<folder>` and `<name>` for what differs. Whether one works isn't known
+  before phase 5, as nothing is run.
+- The project's file is version 47.
+- Not tried with the real Claude.
 
 After phase 3 it is worth stopping to see whether ideas are better with a kit than without. If not, the rest isn't worth building.
 
@@ -144,3 +158,4 @@ After phase 3 it is worth stopping to see whether ideas are better with a kit th
 
 ## Revision history
 - 2027-01-02: first draft, approved with what it proposed.
+- 2027-01-02: phase 1 built.

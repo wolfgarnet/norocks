@@ -231,3 +231,18 @@ func Sums(folder string, files []string) map[string]string {
 
 // sumLetters is how much of a sum is enough to tell a file from what it was.
 const sumLetters = 16
+
+// There says a file, or for a path that ends with / a folder, is in the folder and may be
+// read.
+func There(folder string, path string) bool {
+	if path == "" || agent.Unread(path) {
+		return false
+	}
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return false
+	}
+	defer root.Close()
+	info, err := root.Stat(filepath.FromSlash(strings.TrimSuffix(path, "/")))
+	return err == nil && (info.IsDir() || !strings.HasSuffix(path, "/"))
+}

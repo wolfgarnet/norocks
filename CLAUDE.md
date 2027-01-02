@@ -58,6 +58,7 @@ reader.go    something to read over the window
 next.go      accepting what is presented, the recap
 rails.go     the Guard rails page: what the agent stays within, suggested, in the
              repository
+making.go    what can be made without new code: the kits, suggested, taken, changed
 crossing.go  a guard rail that is crossed, in a plan or in work: asked about, and
              kept, allowed or changed; nothing is kept before
 limits.go    what work is held back from by the guard rails, and the commands that
@@ -115,6 +116,7 @@ motion.go    what is new comes in, the dots beat, what was settled lights up
 theme.go     the light and dark themes, a colour for each kind of part
 icon.go      the app's icon, drawn
 part/        parts, what can be done with them, the spec from them; no UI
+kit/         what can be made in a project without new code, and by what; no UI
 rail/        a project's guard rails, and those suggested; no UI
 reads/       tells a command that only reads from any other; no UI
 seek/        finds texts by the words in them; no UI
@@ -166,6 +168,8 @@ docs/        living specs
 - A guard rail is the user's: the agent's are `Set.Suggested` until taken. All that is
   asked passes `app.compose`, which adds them. One that is crossed is a part with a
   `Rail`, which the user settles; `app.railsSettled` holds back the work until then.
+- norocks knows nothing of the kinds of things a project makes: what is special to one is in its `kit.Kit`, which is the
+  user's as a rail is. What it names is looked for in the folder (`codebase.There`), and said to be gone when it is.
 - Work begins with its rails as the agent's own rules (`agent.Limits`), and not without. A
   command is let through only by `reads.Only`: what it can't tell for certain is asked.
 - A change to the board goes through `app.change`, so it can be undone. One to the components goes
