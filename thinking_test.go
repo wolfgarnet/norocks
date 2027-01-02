@@ -49,7 +49,7 @@ func TestClaudeArguesAgainstAnIdea(t *testing.T) {
 
 	folder = next(t, app, compares)
 	send := app.thinkItems(answer, func(text string, mode question.Mode) { app.exploreAs(answer, text, mode) })
-	assert.Equal(t, []string{"Argue against it", "What would it mean?", whatIsMissing, surpriseMe, "Only listen, and ask me"}, named(send))
+	assert.Equal(t, []string{"Argue against it", "What would it mean?", walkThrough + "…", whatIsMissing, surpriseMe, "Only listen, and ask me"}, named(send))
 	send[1].Run()
 	until(t, app, "what it means", answered(app))
 	tick(t, app, 1280, 820)

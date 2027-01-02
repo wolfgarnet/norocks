@@ -221,7 +221,7 @@ func (app *app) saidIn(answer *question.Answer) string {
 		}
 	}
 	for _, turn := range answer.Turns {
-		out = append(out, turn.Asked, turn.Gist, turn.Reply, turn.Plan)
+		out = append(out, turn.Asked, turn.Gist, turn.Reply, turn.Walk.Words(), turn.Plan)
 		add(turn.Sections)
 	}
 	for _, job := range answer.Jobs {

@@ -42,7 +42,7 @@ func (app *app) explored(answer *question.Answer, last agent.Event) error {
 		return err
 	}
 	app.taken(answer, &made)
-	if made.Ways = answer.Fresh(made.Ways); len(made.Ways) == 0 && made.Reply == "" {
+	if made.Ways = answer.Fresh(made.Ways); len(made.Ways) == 0 && made.Reply == "" && made.Walk == nil {
 		return prompt.ErrNoWays
 	}
 	app.takeWays(answer, made)
@@ -55,6 +55,7 @@ func (app *app) takeWays(answer *question.Answer, made prompt.Explored) {
 	}
 	turn := answer.Last()
 	turn.Sections, turn.Gist, turn.Reply = made.Ways, made.Gist, made.Reply
+	app.walked(answer, made.Walk)
 }
 
 // explore goes on with an idea: with what the user made of the ways on, and what
@@ -262,6 +263,8 @@ func whoSays(mode question.Mode) string {
 		return "Claude, on what it would mean"
 	case question.Listens:
 		return "Claude, listening"
+	case question.Walks:
+		return "Claude, walking through it"
 	}
 	return "Claude"
 }
@@ -276,6 +279,7 @@ func (app *app) thinkItems(answer *question.Answer, send func(text string, mode 
 	return []menu.Item{
 		{Name: "Argue against it", Run: func() { send("Argue against it", question.Against) }},
 		{Name: "What would it mean?", Run: func() { send("What would it mean?", question.Means) }},
+		{Name: walkThrough + "…", Run: func() { app.askWalk(answer) }},
 		{Name: whatIsMissing, Run: func() { send(whatIsMissing, question.Partner) }},
 		{Name: surpriseMe, Run: func() { send(surpriseMe, question.Partner) }},
 		menu.Separator,
@@ -322,6 +326,7 @@ func (page *sessionPage) makeWays(answer *question.Answer, turn int) {
 		}
 		page.content.AddChild(app.markdown(told.Gist, &page.inside)...)
 	}
+	app.addWalk(page.content, &page.inside, answer, told.Walk, true)
 	page.addView(answer)
 	for place := range answer.Turns[turn].Sections {
 		page.addWay(page.content, &page.ways, answer, []int{turn, place}, true)
@@ -351,6 +356,9 @@ func (page *sessionPage) makeWays(answer *question.Answer, turn int) {
 		app.menuButton("Think with me ▼", "Have Claude argue against it, say what it would mean, or only listen", func() []menu.Item { return app.thinkItems(answer, send) }),
 		app.menuButton("Show it ▼", "In a few lines, as a chart, as a sketch of a screen or as code", func() []menu.Item { return app.viewItems(answer) }),
 		app.menuButton("Make something of it ▼", "A spec, a piece of work or a document. The idea stays", func() []menu.Item { return app.makeItems(answer) }),
+	}
+	if told.Walk != nil {
+		buttons = append(buttons, app.button(walkLabel(answer), "The same example, with what you agreed on since", app.palette.Button, app.palette.Text, func() { send(walkLabel(answer), question.Walks) }))
 	}
 	if !page.beside.shows() {
 		buttons = append(buttons, app.menuButton("The idea so far ▼", "What is agreed on, maybe, open and ruled out", func() []menu.Item { return app.ideaItems(answer) }))

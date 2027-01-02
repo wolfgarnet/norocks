@@ -347,6 +347,7 @@ func (page *sessionPage) addOne(onto *widget.Container, answer *question.Answer,
 		} else if gist := answer.Turns[each.turn].Gist; gist != "" {
 			onto.AddChild(app.markdown(gist, &page.theirs)...)
 		}
+		app.addWalk(onto, &page.theirs, answer, answer.Turns[each.turn].Walk, false)
 		for place := range answer.Turns[each.turn].Sections {
 			path := []int{each.turn, place}
 			if answer.Section(path...).Way != nil {
@@ -379,6 +380,7 @@ func (app *app) wordsOf(answer *question.Answer, all []said) string {
 		default:
 			add(answer.Turns[each.turn].Reply)
 			add(answer.Turns[each.turn].Gist)
+			add(answer.Turns[each.turn].Walk.Words())
 			for _, section := range answer.Turns[each.turn].Sections {
 				add(section.Title + "\n\n" + section.Body)
 			}

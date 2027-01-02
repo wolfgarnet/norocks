@@ -67,6 +67,7 @@ Each way on:
 var modes = map[question.Mode]string{
 	question.Against: `They want the devil's advocate. Make the strongest honest case against what they name, or against the idea as a whole: whom it fails, what it costs, what is better already, what has to be true and may not be. Go for what would really sink it, not for details. In "reply" make the case, and end with what would convince you of the opposite. Give the 1 to 3 weightiest as ways on of the kind objection, and none of other kinds. If little speaks against it, say that instead of making something up.`,
 	question.Means:   `They want to know what it would mean. Follow what they name, or the idea as a whole, to what comes of it: for those who use it, for those who make and run it, for what the application does already, and for what can't be done afterwards. Good and bad alike. In "reply" say the one that matters most. Give 2 to 5 as ways on of the kind implication, and none of other kinds. A flowchart of what leads to what may show it best.`,
+	question.Walks:   walkMode,
 	question.Listens: `They want to think aloud, and you to listen. In "reply" say back in one or two sentences what you heard, so that they hear it themselves, and then ask one single question that makes them explain or decide something. No views of your own, no suggestions, no list. "ways" is empty, but for one of the kind worth_keeping when they came to something themselves.`,
 }
 
@@ -198,11 +199,12 @@ func Explore(answer *question.Answer, made *kit.Kit, description string, spec st
 		Passed      []wayTold    `json:"passed_over,omitempty"`
 		Others      []pathTold   `json:"other_paths,omitempty"`
 		Talk        []saidBefore `json:"said_before,omitempty"`
+		Walked      *walkTold    `json:"walked_before,omitempty"`
 		Now         string       `json:"they_write_now"`
 	}{
 		strings.TrimSpace(description), strings.TrimSpace(spec), answer.Gist(), here, joins,
 		append([]wayTold{}, told(so.Agreed, true)...), told(so.Maybe, true), told(so.Open, true), told(so.RuledOut, false), told(so.Passed, false),
-		others, talk, answer.Turns[last].Asked,
+		others, talk, walkedBefore(answer), answer.Turns[last].Asked,
 	}, "", " ")
 	if err != nil {
 		// Strings of our own: it can't fail.
@@ -212,7 +214,7 @@ func Explore(answer *question.Answer, made *kit.Kit, description string, spec st
 	if how := modes[answer.Turns[last].Mode]; how != "" {
 		asks += "\nHow to take part now: " + how + "\n"
 	}
-	return reading(withKit(agent.Request{System: ideaSystem, Schema: ideaSchema, Prompt: asks}, made), folder)
+	return reading(withWalk(withKit(agent.Request{System: ideaSystem, Schema: ideaSchema, Prompt: asks}, made), answer.Turns[last].Mode), folder)
 }
 
 // Explored is what came back for an idea.
@@ -224,6 +226,8 @@ type Explored struct {
 	Ways  []question.Section
 	// Sorted is what things agreed on before settle, by their title.
 	Sorted map[string]string
+	// Walk is an example told step by step; nil for none.
+	Walk *question.Walk
 }
 
 // ReadExplored reads it. Plain text is all said to the user.
@@ -250,6 +254,10 @@ func ReadExplored(done agent.Event) (Explored, error) {
 			Shown   *part.Spot       `json:"shown_in"`
 			Settles string           `json:"settles"`
 		} `json:"ways"`
+		Walk *struct {
+			question.Walk
+			Figure json.RawMessage `json:"figure"`
+		} `json:"walk"`
 		Sorted []struct {
 			Title   string `json:"title"`
 			Settles string `json:"settles"`
@@ -259,6 +267,10 @@ func ReadExplored(done agent.Event) (Explored, error) {
 		return Explored{}, fmt.Errorf("reading the reply: %w", err)
 	}
 	made := Explored{Title: strings.TrimSpace(read.Title), Reply: strings.TrimSpace(read.Said), Gist: strings.TrimSpace(read.Idea), Sorted: map[string]string{}}
+	if read.Walk != nil {
+		read.Walk.Walk.Figure = readFigure(read.Walk.Figure, 0, true)
+		made.Walk = read.Walk.Walk.Clean()
+	}
 	for _, each := range read.Sorted {
 		made.Sorted[each.Title] = each.Settles
 	}
@@ -288,7 +300,7 @@ func ReadExplored(done agent.Event) (Explored, error) {
 		}
 		made.Ways = append(made.Ways, question.Section{Title: title, Body: body, Figure: readFigure(each.Figure, len(way.Choices), len(way.Choices) == 0), Code: readSpots(each.Code), Way: way})
 	}
-	if len(made.Ways) == 0 && made.Reply == "" {
+	if len(made.Ways) == 0 && made.Reply == "" && made.Walk == nil {
 		return Explored{}, ErrNoWays
 	}
 	return made, nil

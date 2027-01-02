@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -41,8 +42,10 @@ func TestExploringAnIdea(t *testing.T) {
 	}
 	assert.Contains(t, request.Prompt, `"you_said": "I like it"`)
 	assert.NotContains(t, request.Prompt, "How to take part now")
-	for mode, words := range map[question.Mode]string{question.Against: "devil's advocate", question.Means: "what it would mean", question.Listens: "you to listen"} {
+	for mode, words := range map[question.Mode]string{question.Against: "devil's advocate", question.Means: "what it would mean", question.Listens: "you to listen", question.Walks: "one example"} {
 		answer.Last().Mode = mode
+		assert.True(t, json.Valid([]byte(Explore(answer, nil, "", "", "").Schema)))
+		assert.Equal(t, mode == question.Walks, strings.Contains(Explore(answer, nil, "", "", "").Schema, `"idea", "walk", "ways"]`))
 		assert.Contains(t, Explore(answer, nil, "", "", "").Prompt, words)
 	}
 }

@@ -1,6 +1,6 @@
 # Kits
 
-Status: approved on 2027-01-02. Phases 1 and 2 are built.
+Status: approved on 2027-01-02. Phases 1 to 3 are built.
 
 ## Goal
 Some projects can make new things without new code: a board game, a level, a tower, a report. One should be able to
@@ -125,7 +125,7 @@ Looked at in pixelmaster, the first project this is for:
 ## Phases
 - [x] **Phase 1: The kit.** Suggested from the repository, taken, changed and dropped, on a page under More. Its places are checked.
 - [x] **Phase 2: Designing with it.** An idea for a kit, with what each way on takes and what is settled.
-- [ ] **Phase 3: Walk me through it.** An example told step by step, and the gaps it finds as questions.
+- [x] **Phase 3: Walk me through it.** An example told step by step, and the gaps it finds as questions.
 - [ ] **Phase 4: Making it.** From an idea to a thing in its place, and the list of things under a kit.
 - [ ] **Phase 5: Trying it.** Commands allowed and run: Check, Measure and Open.
 - [ ] **Phase 6: Promises.** What is to hold, read against what was measured, with the line that shows it.
@@ -159,6 +159,19 @@ In `designing.go`, `question/facet.go`, `part/quote.go` and `prompt/kit.go`.
 - **Changed words** lose what was said of what they take.
 - The project's file is version 48. Not tried with the real Claude.
 
+### Phase 3, as built
+In `walking.go`, `question/walk.go` and `prompt/walk.go`.
+- **"Walk me through it"** asks which example, which can be left empty. It is beside an idea that has a kit, and under "Think with me ▼" for every
+  idea, as nothing in it is about kits.
+- **Each step says what it rests on:** something agreed on, something the user wrote, the steps before, or nothing, as Claude filled it in. The first two
+  are tested by the app: what isn't agreed on or written is said not to be. It follows what the user makes of things afterwards.
+- **What was filled in** is told as a rule, and "Agree to this" makes it part of the idea.
+- **Where it stops** is a question to answer. Claude gives answers to pick from, and the app puts the question when Claude didn't.
+- **"Walk on"** tells the same example with what was answered since, and is "Walk again" when it got to its end.
+- **A drawing** is a figure as elsewhere, when Claude finds that it shows more than the steps.
+- **Not tested by the app:** whether a step that is to follow from those before does, and whether the sums are right.
+- The project's file is version 49. Not tried with the real Claude.
+
 After phase 3 it is worth stopping to see whether ideas are better with a kit than without. If not, the rest isn't worth building.
 
 ## Settled
@@ -173,3 +186,4 @@ After phase 3 it is worth stopping to see whether ideas are better with a kit th
 - 2027-01-02: first draft, approved with what it proposed.
 - 2027-01-02: phase 1 built.
 - 2027-01-02: phase 2 built.
+- 2027-01-02: phase 3 built.

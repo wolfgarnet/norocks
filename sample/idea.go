@@ -30,6 +30,14 @@ func Ways(round int, mode question.Mode) prompt.Explored {
 			way(question.Implication, "It has to work in a cellar shop", "Two lists that differ have to be brought together afterwards."),
 			way(question.Implication, "Everybody at home needs it", "One who doesn't have it on their phone breaks the list for all."),
 		}}
+	case question.Walks:
+		return prompt.Explored{Reply: "It holds until two people are in the shop at once. *No agent here: this is made up.*", Gist: "A list a household shares.",
+			Walk: &question.Walk{Title: "Maria shops for her family", Stops: "Jonas is in another shop at the same time, and both see that milk is missing.", Steps: []question.Stride{
+				{Says: "Maria opens the list at the door of the shop.", Rests: question.Follows},
+				{Says: "Apples are on top, as the fruit is by the door.", Rests: question.OnAgreed, By: "The list sorts itself by aisle"},
+				{Says: "She ticks them off, and Jonas sees it on his phone.", Rests: question.Assumed, By: "A tick is seen by everybody at once"},
+			}},
+			Ways: []question.Section{way(question.Asks, "Who takes the milk when two people shop at once?", "", "The first who ticks it", "They agree by themselves")}}
 	case question.Listens:
 		return prompt.Explored{Reply: "So what bothers you is the walking back and forth, not the forgetting. What happened the last time you did the shopping?", Gist: "A list a household shares."}
 	}

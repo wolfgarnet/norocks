@@ -85,6 +85,8 @@ type Turn struct {
 	// part.
 	Reply string `json:"reply,omitempty"`
 	Mode  Mode   `json:"mode,omitempty"`
+	// Walk is an example of an idea told step by step; nil for none.
+	Walk *Walk `json:"walk,omitempty"`
 	// Path is the path of an idea it is on.
 	Path int       `json:"path,omitempty"`
 	When time.Time `json:"when,omitzero"`

@@ -308,7 +308,11 @@ func (list *besideList) addDesign(answer *question.Answer) {
 		label = "Kit: " + brief(now.Name, 24) + " ▼"
 	}
 	list.content.AddChild(app.flow(&list.inside, app.smallMenu(label, "What the project can make without new code: Claude then goes by its guide and examples", func() []menu.Item { return app.kitItems(answer) })))
-	if now == nil || len(now.Settles) == 0 {
+	if now == nil {
+		return
+	}
+	list.content.AddChild(app.flow(&list.inside, app.kit.FlatButton(walkThrough+"…", "One example from begin to end, to see where the idea doesn't say what happens", func() { app.askWalk(answer) })))
+	if len(now.Settles) == 0 {
 		return
 	}
 	facets := answer.Facets(now.Settles)
