@@ -153,6 +153,8 @@ type Answer struct {
 	From string `json:"from,omitempty"`
 	// Step is the step of a spec it goes on with; nil for none.
 	Step *Step `json:"step,omitempty"`
+	// Kit is the ID of the kit an idea is designed with, "" for none.
+	Kit string `json:"kit,omitempty"`
 	// Component is the number of the application's component it is about, 0 for none.
 	Component int   `json:"component,omitempty"`
 	Held      *Held `json:"held,omitempty"`

@@ -41,6 +41,7 @@ func (app *app) explored(answer *question.Answer, last agent.Event) error {
 	if err != nil {
 		return err
 	}
+	app.taken(answer, &made)
 	if made.Ways = answer.Fresh(made.Ways); len(made.Ways) == 0 && made.Reply == "" {
 		return prompt.ErrNoWays
 	}
@@ -172,6 +173,7 @@ func (app *app) reword(answer *question.Answer, path []int, title string, body s
 		section.Earlier = slices.Clip(section.Earlier)
 		section.Rewrite(strings.TrimSpace(title), strings.TrimSpace(body))
 		section.Way.Stand, section.Way.Said = question.Agreed, ""
+		section.Way.Takes, section.Way.Basis = "", nil // that was said of other words
 	})
 }
 
@@ -379,6 +381,7 @@ func (page *sessionPage) addWay(onto *widget.Container, inside *slot, answer *qu
 	if says := standSays(way); says != "" {
 		pills = append(pills, app.pill(says, mix(colour, theme.Raised, 0.15), theme.Text))
 	}
+	pills = append(pills, app.takesPills(section)...)
 	if !now {
 		label := "Change ▼"
 		if way.Stand == question.NoStand {
@@ -461,6 +464,7 @@ func (page *sessionPage) addMarks(box *widget.Container, inside *slot, answer *q
 		if apart && !way.Forks() {
 			items = append(items, menu.Item{Name: apartLabel(way), Run: func() { app.partWay(answer, path) }})
 		}
+		items = append(append(items, app.takesItems(answer, path)...), app.settleItems(answer, path)...)
 		return append(items, menu.Item{Name: "Say it your way…", Run: func() { app.changeWay(answer, path) }})
 	}))
 	box.AddChild(app.flow(inside, marks...))
@@ -525,6 +529,7 @@ func (app *app) wayItems(answer *question.Answer, path []int) []menu.Item {
 		add(apartLabel(way), false, func() { app.partWay(answer, path) })
 	}
 	add("Say it your way…", false, func() { app.changeWay(answer, path) })
+	items = append(append(items, app.takesItems(answer, path)...), app.settleItems(answer, path)...)
 	return append(append(items, app.challengeItems(answer, path)...), menu.Separator)
 }
 
@@ -551,7 +556,7 @@ type soFarList struct {
 
 // ideaItems are the idea so far as a menu.
 func (app *app) ideaItems(answer *question.Answer) []menu.Item {
-	var items []menu.Item
+	items := app.designItems(answer)
 	for _, list := range soFarLists(answer) {
 		var inside []menu.Item
 		for _, each := range slices.Backward(list.ways) {
@@ -573,6 +578,7 @@ func (app *app) readIdea(answer *question.Answer) {
 // addIdea is the idea so far, the latest of each kind first.
 func (list *besideList) addIdea(answer *question.Answer) {
 	app := list.app
+	list.addDesign(answer)
 	if len(answer.Paths) > 0 {
 		for _, id := range answer.PathIDs() {
 			says := strings.TrimRight(answer.PathName(id)+" · "+inWordsShort(answer, id), " ·")

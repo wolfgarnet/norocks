@@ -83,3 +83,59 @@ func ReadKits(done agent.Event) ([]kit.Kit, error) {
 	}
 	return read.Kits, nil
 }
+
+// kitRules are for an idea of something that is made with a kit.
+const kitRules = `
+What they think through now is one thing of the kind in <kit>: what this project can make without new code. Know it before you suggest how the thing is to work:
+- Read the parts of its guides that matter here, and the examples closest to the idea. Look for what it can do, and for what it can't.
+- Every way on that says how the thing works has "takes": "example" when one of the kit's examples does this already, "guide" when a guide says it can be done, "likely" when you think so and nothing you read shows it, and "new_code" when the kit can't do it. Leave it out of questions, scenes, objections and whatever says nothing of how it works.
+- "example" and "guide" need "shown_in": the place that shows it, in the example or the guide, the sentence or the 1 to 12 lines that say it, copied word for word. The window looks for them there. Without them it counts as likely. The place has to show that very thing, and not only something of its kind.
+- "likely" is an honest answer, and better than a place that doesn't quite show it. Say "new_code" as plainly, and where there is one give a way that does without beside it.
+- Don't let the kit make the idea smaller than it is: what makes it good may be worth new code. Say what it would cost the idea to do without.
+- "settles" of a way on is which of the kit's "to_settle" it would decide, in the same words as there, or "" for none. Look at what is agreed on for each: give ways on for what nothing is agreed on about before more of what is settled, and say in "against" when two of them don't fit together.
+- "sorted" is for what they have agreed on or as a maybe that has no "settles" yet and does decide one of these: its title word for word, and which one. Empty when there is none.
+- Talk of the thing as those who use it will see it. File formats and names of fields don't belong in what you say, but in "shown_in".
+`
+
+const (
+	againstSchema = `"against": {"type": "string"},`
+	takesSchema   = `
+    "takes": {"type": "string", "enum": ["example", "guide", "likely", "new_code"]},
+    "shown_in": {"type": "object", "additionalProperties": false, "required": ["file", "first_line", "text"], "properties": {
+      "file": {"type": "string", "description": "From the working folder"},
+      "first_line": {"type": "integer"},
+      "text": {"type": "string", "description": "The lines, word for word"}}},
+    "settles": {"type": "string"},`
+	waysSchema   = `"ways": {"type": "array", "items"`
+	sortedSchema = `"sorted": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["title", "settles"], "properties": {
+    "title": {"type": "string"},
+    "settles": {"type": "string"}}}},
+  `
+)
+
+// withKit has an idea explored as something that is made with a kit.
+func withKit(request agent.Request, made *kit.Kit) agent.Request {
+	if made == nil {
+		return request
+	}
+	data, err := json.MarshalIndent(struct {
+		Name     string   `json:"kind_of_thing"`
+		About    string   `json:"about,omitempty"`
+		Guides   []string `json:"guides,omitempty"`
+		Examples []string `json:"examples,omitempty"`
+		Starts   []string `json:"templates,omitempty"`
+		Home     string   `json:"each_lives_in,omitempty"`
+		Begins   string   `json:"beginning_with,omitempty"`
+		Settles  []string `json:"to_settle,omitempty"`
+		Beyond   string   `json:"beyond_it,omitempty"`
+	}{made.Name, made.About, made.Guides, made.Examples, made.Starts, made.Home, made.Begins, made.Settles, made.Beyond}, "", " ")
+	if err != nil {
+		// Strings of our own: it can't fail.
+		panic(fmt.Errorf("writing a kit for the agent: %w", err))
+	}
+	request.Prompt = "<kit>\n" + string(data) + "\n</kit>\n\n" + request.Prompt
+	request.System += kitRules
+	request.Schema = strings.Replace(request.Schema, againstSchema, againstSchema+takesSchema, 1)
+	request.Schema = strings.Replace(request.Schema, waysSchema, sortedSchema+waysSchema, 1)
+	return request
+}

@@ -264,7 +264,7 @@ const askAtOnce = "Enter asks at once. Write here if there is something it shoul
 func (app *app) openQuestion(template *question.Template, place *question.Place, asks boxed) {
 	make := func(input string, choice material.Choice) *question.Answer {
 		asked, _ := app.newAnswer(template, place, input, asks.optional)
-		asked.Goes = choice
+		asked.Goes, asked.Kit = choice, asks.kit
 		return asked
 	}
 	_, asks.along = app.newAnswer(template, place, "", asks.optional)
@@ -333,7 +333,7 @@ func (app *app) questionRequest(answer *question.Answer) agent.Request {
 		return prompt.Paper(answer, description, spec, folder)
 	}
 	if answer.Idea {
-		return prompt.Explore(answer, description, spec, folder)
+		return prompt.Explore(answer, app.kitOf(answer), description, spec, folder)
 	}
 	return prompt.Question(answer, description, spec, folder)
 }

@@ -3,6 +3,8 @@ package question
 import (
 	"slices"
 	"strings"
+
+	"github.com/wolfgarnet/norocks/part"
 )
 
 // WayKind is how a way on takes an idea further.
@@ -80,7 +82,12 @@ type Way struct {
 	Choices []string `json:"choices,omitempty"`
 	// Against is what agreed on, or what guard rail, it goes against.
 	Against string `json:"against,omitempty"`
-	Stand   Stand  `json:"stand,omitempty"`
+	// Takes is what it takes to make it with the kit the idea is for, and Basis the place
+	// that shows it, where it is shown. About is what of that kit it settles.
+	Takes Takes      `json:"takes,omitempty"`
+	Basis *part.Spot `json:"basis,omitempty"`
+	About string     `json:"about,omitempty"`
+	Stand Stand      `json:"stand,omitempty"`
 	// Said is what the user picked or answered.
 	Said string `json:"said,omitempty"`
 	// Deeper says they want more of it the next time the agent is asked, and

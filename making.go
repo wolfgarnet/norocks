@@ -204,6 +204,7 @@ func (page *makingPage) kitButtons(shown kit.Kit, suggested bool) []widget.Prefe
 		}
 	}
 	return []widget.PreferredSizeLocateableWidget{
+		app.button("Design one…", "An idea is thought through with Claude, who goes by this kit", theme.Accent, theme.OnKind, func() { app.design(shown) }),
 		app.button("Change…", "What it is called, what to go by, and what to settle", theme.Button, theme.Text, func() { app.writeKit(shown, shown.ID) }),
 		app.button("Places and commands…", "Where new ones go, and how they are tried", theme.Button, theme.Text, func() { app.placeKit(shown) }),
 		app.kit.FlatButton("Remove", "Ctrl+Z brings it back. Nothing in your app's folder is touched", func() {

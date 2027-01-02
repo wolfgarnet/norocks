@@ -72,3 +72,19 @@ func TestOnlyWhatIsThereIsSuggested(t *testing.T) {
 	assert.Equal(t, "levels/", Kit{Home: "levels/level-<name>/"}.Within())
 	assert.Equal(t, "levels/", Kit{Home: "levels/"}.Within())
 }
+
+func TestWhatAFileIsToAKit(t *testing.T) {
+	kit := Kit{Guides: []string{"docs/games.md"}, Examples: []string{"old/pig/"}, Starts: []string{"templates/dice"}, Home: "games/<name>/"}
+	for file, says := range map[string][2]bool{
+		"docs/games.md": {true, false}, "docs/games.md.old": {false, false}, "old/pig/game.json": {false, true}, "old/pigs/game.json": {false, false},
+		"templates/dice/a.json": {false, true}, "games/new/game.json": {false, true}, "main.go": {false, false},
+	} {
+		guide, example := kit.Shows(file)
+		assert.Equal(t, says, [2]bool{guide, example}, file)
+	}
+	_, example := Kit{Home: "<name>/"}.Shows("main.go")
+	assert.False(t, example, "all of the folder shows nothing")
+	set := Set{Kits: []Kit{{ID: "kit-1"}}}
+	assert.NotNil(t, set.Find("kit-1"))
+	assert.Nil(t, set.Find(""))
+}

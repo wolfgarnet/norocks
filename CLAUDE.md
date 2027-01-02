@@ -59,6 +59,7 @@ next.go      accepting what is presented, the recap
 rails.go     the Guard rails page: what the agent stays within, suggested, in the
              repository
 making.go    what can be made without new code: the kits, suggested, taken, changed
+designing.go an idea for a kit: what each way on takes, and what is settled
 crossing.go  a guard rail that is crossed, in a plan or in work: asked about, and
              kept, allowed or changed; nothing is kept before
 limits.go    what work is held back from by the guard rails, and the commands that

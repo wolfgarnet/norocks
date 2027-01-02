@@ -35,6 +35,8 @@ type boxed struct {
 	along along
 	// optional says nothing need be written.
 	optional bool
+	// kit is the one an idea is for, "" for none.
+	kit string
 }
 
 // askBox is a box over the window to write or paste a question in.

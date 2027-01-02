@@ -1,6 +1,6 @@
 # Kits
 
-Status: approved on 2027-01-02. Phase 1 is built.
+Status: approved on 2027-01-02. Phases 1 and 2 are built.
 
 ## Goal
 Some projects can make new things without new code: a board game, a level, a tower, a report. One should be able to
@@ -124,7 +124,7 @@ Looked at in pixelmaster, the first project this is for:
 
 ## Phases
 - [x] **Phase 1: The kit.** Suggested from the repository, taken, changed and dropped, on a page under More. Its places are checked.
-- [ ] **Phase 2: Designing with it.** An idea for a kit, with what each way on takes and what is settled.
+- [x] **Phase 2: Designing with it.** An idea for a kit, with what each way on takes and what is settled.
 - [ ] **Phase 3: Walk me through it.** An example told step by step, and the gaps it finds as questions.
 - [ ] **Phase 4: Making it.** From an idea to a thing in its place, and the list of things under a kit.
 - [ ] **Phase 5: Trying it.** Commands allowed and run: Check, Measure and Open.
@@ -146,6 +146,19 @@ In `kit/`, `making.go` and `prompt/kit.go`.
 - The project's file is version 47.
 - Not tried with the real Claude.
 
+### Phase 2, as built
+In `designing.go`, `question/facet.go`, `part/quote.go` and `prompt/kit.go`.
+- **"Design one…"** on a kit begins an idea for it. An idea there is can get a kit, another one or none at any time, from the list beside it.
+- **What it takes** is on each way on that says how the thing works. "Where…" shows the place on the Code page.
+- **Shown and said are put to the test:** the words must be in the file, and the file must be the kit's. A guide counts as said, and an example
+  or a template as shown, whatever Claude called it. All else is likely. That the place says what Claude takes it to say isn't tested.
+- **To settle** is beside the idea, with how many are settled. It follows from what the user agreed on, and never from what Claude thinks.
+  Claude says which of them a way on is about, and the user can put that right with "It settles".
+- **Against each other:** marked when something agreed on was said to go against something else. This is Claude's reading.
+- **Needs new code:** Claude can be asked for another way without it, or the code be asked for as work of its own. "No" puts it aside.
+- **Changed words** lose what was said of what they take.
+- The project's file is version 48. Not tried with the real Claude.
+
 After phase 3 it is worth stopping to see whether ideas are better with a kit than without. If not, the rest isn't worth building.
 
 ## Settled
@@ -159,3 +172,4 @@ After phase 3 it is worth stopping to see whether ideas are better with a kit th
 ## Revision history
 - 2027-01-02: first draft, approved with what it proposed.
 - 2027-01-02: phase 1 built.
+- 2027-01-02: phase 2 built.

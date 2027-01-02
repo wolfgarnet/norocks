@@ -261,3 +261,21 @@ func (set *Set) Suggest(made []Kit) int {
 	}
 	return count
 }
+
+// Find is a kit by its ID; nil for none.
+func (set *Set) Find(id string) *Kit {
+	if index := at(set.Kits, id); index >= 0 {
+		return &set.Kits[index]
+	}
+	return nil
+}
+
+// Shows says what a file is to the kit: one of its guides, or of what was made with it.
+func (kit Kit) Shows(file string) (guide bool, example bool) {
+	in := func(places []string) bool {
+		return slices.ContainsFunc(places, func(each string) bool {
+			return each != "" && (each == file || strings.HasPrefix(file, strings.TrimRight(each, "/")+"/"))
+		})
+	}
+	return in(kit.Guides), in(kit.Examples) || in(kit.Starts) || in([]string{kit.Within()})
+}

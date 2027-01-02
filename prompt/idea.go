@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/wolfgarnet/norocks/agent"
+	"github.com/wolfgarnet/norocks/kit"
+	"github.com/wolfgarnet/norocks/part"
 	"github.com/wolfgarnet/norocks/question"
 )
 
@@ -144,13 +146,15 @@ type wayTold struct {
 	Choices   []string           `json:"choices,omitempty"`
 	Said      string             `json:"they_said,omitempty"`
 	Concluded []question.Section `json:"they_concluded_about_it,omitempty"`
+	Settles   string             `json:"settles,omitempty"`
+	Takes     question.Takes     `json:"takes,omitempty"`
 }
 
 func waysTold(ways []question.Placed, whole bool) []wayTold {
 	var told []wayTold
 	for _, each := range ways {
 		section, way := each.Section, each.Section.Way
-		one := wayTold{Kind: way.Kind, Title: section.Title, Said: way.Said}
+		one := wayTold{Kind: way.Kind, Title: section.Title, Said: way.Said, Settles: way.About, Takes: way.Takes}
 		if whole {
 			one.Body, one.Choices, one.Concluded = section.Body, way.Choices, section.Under
 		}
@@ -160,8 +164,9 @@ func waysTold(ways []question.Placed, whole bool) []wayTold {
 }
 
 // Explore asks for ways on with an idea. The agent may read in folder, "" for
-// nowhere. description and spec say what the application is.
-func Explore(answer *question.Answer, description string, spec string, folder string) agent.Request {
+// nowhere. description and spec say what the application is, and made the kit it is for, nil
+// for none.
+func Explore(answer *question.Answer, made *kit.Kit, description string, spec string, folder string) agent.Request {
 	so, last := answer.SoFar(), len(answer.Turns)-1
 	var talk []saidBefore
 	for _, index := range answer.Line(answer.At) {
@@ -207,7 +212,7 @@ func Explore(answer *question.Answer, description string, spec string, folder st
 	if how := modes[answer.Turns[last].Mode]; how != "" {
 		asks += "\nHow to take part now: " + how + "\n"
 	}
-	return reading(agent.Request{System: ideaSystem, Schema: ideaSchema, Prompt: asks}, folder)
+	return reading(withKit(agent.Request{System: ideaSystem, Schema: ideaSchema, Prompt: asks}, made), folder)
 }
 
 // Explored is what came back for an idea.
@@ -217,6 +222,8 @@ type Explored struct {
 	Reply string
 	Gist  string
 	Ways  []question.Section
+	// Sorted is what things agreed on before settle, by their title.
+	Sorted map[string]string
 }
 
 // ReadExplored reads it. Plain text is all said to the user.
@@ -239,12 +246,22 @@ func ReadExplored(done agent.Event) (Explored, error) {
 			Against string           `json:"against"`
 			Figure  json.RawMessage  `json:"figure"`
 			Code    json.RawMessage  `json:"code"`
+			Takes   question.Takes   `json:"takes"`
+			Shown   *part.Spot       `json:"shown_in"`
+			Settles string           `json:"settles"`
 		} `json:"ways"`
+		Sorted []struct {
+			Title   string `json:"title"`
+			Settles string `json:"settles"`
+		} `json:"sorted"`
 	}
 	if err := json.Unmarshal(done.Reply, &read); err != nil {
 		return Explored{}, fmt.Errorf("reading the reply: %w", err)
 	}
-	made := Explored{Title: strings.TrimSpace(read.Title), Reply: strings.TrimSpace(read.Said), Gist: strings.TrimSpace(read.Idea)}
+	made := Explored{Title: strings.TrimSpace(read.Title), Reply: strings.TrimSpace(read.Said), Gist: strings.TrimSpace(read.Idea), Sorted: map[string]string{}}
+	for _, each := range read.Sorted {
+		made.Sorted[each.Title] = each.Settles
+	}
 	for _, each := range read.Ways {
 		title, body := strings.TrimSpace(each.Title), strings.TrimSpace(each.Body)
 		if title == "" {
@@ -253,7 +270,16 @@ func ReadExplored(done agent.Event) (Explored, error) {
 		if title == "" || len(made.Ways) == mostWays {
 			continue
 		}
-		way := &question.Way{Kind: each.Kind, Against: strings.TrimSpace(each.Against)}
+		way := &question.Way{Kind: each.Kind, Against: strings.TrimSpace(each.Against), About: strings.TrimSpace(each.Settles)}
+		if slices.Contains(question.AllTakes, each.Takes) {
+			way.Takes = each.Takes
+		}
+		if each.Shown != nil {
+			each.Shown.Note, each.Shown.Instead, each.Shown.Example = title, nil, false
+			if each.Shown.Fits() {
+				way.Basis = each.Shown
+			}
+		}
 		if !slices.Contains(question.WayKinds, way.Kind) {
 			way.Kind = question.Shape
 		}
